@@ -10,5 +10,13 @@ fi
 
 AC_CONFIG_FILES([Makefile])
 AC_CONFIG_FILES([pre-inst-env], [chmod +x pre-inst-env])
+AC_CONFIG_FILES(
+  [scripts/guix-build-coordinator],
+  [chmod +x scripts/guix-build-coordinator]
+)
+AC_CONFIG_FILES(
+  [scripts/guix-build-coordinator-agent],
+  [chmod +x scripts/guix-build-coordinator-agent]
+)
 
 AC_OUTPUT
