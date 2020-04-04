@@ -20,3 +20,5 @@ pre-inst-env
 
 scripts/guix-build-coordinator
 scripts/guix-build-coordinator-agent
+
+guix-build-coordinator/config.scm

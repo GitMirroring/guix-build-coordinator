@@ -10,6 +10,7 @@ fi
 
 AC_CONFIG_FILES([Makefile])
 AC_CONFIG_FILES([pre-inst-env], [chmod +x pre-inst-env])
+AC_CONFIG_FILES([guix-build-coordinator/config.scm])
 AC_CONFIG_FILES(
   [scripts/guix-build-coordinator],
   [chmod +x scripts/guix-build-coordinator]
