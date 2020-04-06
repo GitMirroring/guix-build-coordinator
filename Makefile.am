@@ -5,5 +5,14 @@ bin_SCRIPTS =						\
   scripts/guix-build-coordinator-agent
 
 SOURCES =						\
+  guix-build-coordinator/agent-messaging/http.scm	\
   guix-build-coordinator/agent.scm			\
-  guix-build-coordinator/config.scm
+  guix-build-coordinator/build-allocator.scm		\
+  guix-build-coordinator/config.scm			\
+  guix-build-coordinator/coordinator.scm		\
+  guix-build-coordinator/datastore.scm			\
+  guix-build-coordinator/datastore/abstract.scm	\
+  guix-build-coordinator/datastore/postgresql.scm	\
+  guix-build-coordinator/datastore/sqlite.scm		\
+  guix-build-coordinator/hooks.scm			\
+  guix-build-coordinator/utils.scm

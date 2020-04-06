@@ -1,0 +1,18 @@
+(define-module (guix-build-coordinator datastore)
+  #:use-module (oop goops)
+  #:duplicates (merge-generics)
+  #:use-module (guix-build-coordinator datastore abstract)
+  #:use-module (guix-build-coordinator datastore sqlite)
+  ;; #:use-module (guix-build-coordinator datastore postgresql)
+  #:re-export (datastore-store-derivation)
+  #:export (database-uri->datastore))
+
+(define (database-uri->datastore database)
+  (cond
+   ((string-prefix? "pg://" database)
+    (postgresql-datastore database))
+   ((string-prefix? "sqlite://" database)
+    (sqlite-datastore database))
+   (else
+    (error
+     (simple-format #f "Unknown database ~A" database)))))

@@ -1,0 +1,190 @@
+(define-module (guix-build-coordinator datastore sqlite)
+  #:use-module (oop goops)
+  #:use-module (srfi srfi-1)
+  #:use-module (ice-9 match)
+  #:use-module (ice-9 threads)
+  #:use-module (sqlite3)
+  #:use-module (guix derivations)
+  #:use-module (guix-build-coordinator utils)
+  #:use-module (guix-build-coordinator config)
+  #:use-module (guix-build-coordinator datastore abstract)
+  #:export (sqlite-datastore
+            datastore-store-derivation))
+
+(define-class <sqlite-datastore> (<abstract-datastore>)
+  worker-thread-channel)
+
+(define* (sqlite-datastore database-uri #:key update-database?)
+  (define database-file
+    (string-drop database-uri
+                 (string-length "sqlite://")))
+
+  (when update-database?
+    (run-sqitch database-file))
+
+  (let ((datastore (make <sqlite-datastore>)))
+
+    (slot-set!
+     datastore
+     'worker-thread-channel
+     (make-worker-thread-channel (lambda ()
+                                   (list (db-open database-file)))
+                                 #:parallelism
+                                 (min (current-processor-count) 4)))
+
+    datastore))
+
+(define-method (datastore-store-derivation
+                (datastore <sqlite-datastore>)
+                derivation)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (sqlite-exec db "BEGIN TRANSACTION;")
+     (insert-derivation-and-return-outputs db derivation)
+     (sqlite-exec db "COMMIT TRANSACTION;")))
+  #t)
+
+(define (db-open database)
+  (define flags
+    (list SQLITE_OPEN_READWRITE
+          SQLITE_OPEN_NOMUTEX))
+
+  (unless (file-exists? database)
+    (run-sqitch database))
+
+  (sqlite-open database (apply logior flags)))
+
+(define (run-sqitch database-file)
+  (let ((command
+         (list (%config 'sqitch)
+               "deploy"
+               "--db-client" (%config 'sqitch-sqlite)
+               "--chdir" (dirname (dirname (%config 'sqitch-plan)))
+               "--plan-file" (%config 'sqitch-plan)
+               (string-append "db:sqlite:" database-file))))
+
+    (simple-format #t "running command: ~A\n"
+                   (string-join command))
+    (unless (zero? (apply system* command))
+      (simple-format
+       (current-error-port)
+       "error: sqitch command failed\n")
+      (exit 1))))
+
+(define (changes-count db)
+  (let ((statement
+         (sqlite-prepare
+          db
+          "SELECT changes();")))
+    (let ((count
+           (vector-ref (sqlite-step statement)
+                       0)))
+
+      (sqlite-reset statement)
+
+      count)))
+
+(define (select-derivation-outputs db derivation-name)
+  (let ((statement
+         (sqlite-prepare
+          db
+          "
+SELECT name, id FROM derivation_outputs WHERE derivation_name = :derivation_name")))
+
+    (sqlite-bind-arguments
+     statement
+     #:derivation_name derivation-name)
+
+    (let ((outputs (sqlite-map
+                    (match-lambda
+                      (#(name output-id)
+                       (cons name output-id)))
+                    statement)))
+      (sqlite-reset statement)
+
+      outputs)))
+
+(define (insert-derivation-and-return-outputs db derivation)
+  (define derivation-name
+    (derivation-file-name derivation))
+
+  (define (insert-derivation)
+    (let ((statement
+           (sqlite-prepare
+            db
+            "
+INSERT OR IGNORE INTO derivations (name, system) VALUES (:name, :system)")))
+
+      (sqlite-bind-arguments
+       statement
+       #:name derivation-name
+       #:system (derivation-system derivation))
+
+      (sqlite-step statement)
+      (sqlite-reset statement)
+
+      (changes-count db)))
+
+  (let ((changes (insert-derivation)))
+    (unless (eq? changes 0)
+      (insert-derivation-inputs
+       db
+       derivation-name
+       (derivation-inputs derivation))
+
+      (insert-derivation-outputs
+       db
+       derivation-name
+       (derivation-outputs derivation)))
+
+    (select-derivation-outputs db derivation-name)))
+
+(define (insert-derivation-inputs db derivation-name derivation-inputs)
+  (unless (null? derivation-inputs)
+    (let ((derivation-output-ids
+           (append-map
+            (lambda (derivation-input)
+              (let ((output-ids-by-name
+                     (insert-derivation-and-return-outputs
+                      db
+                      (derivation-input-derivation derivation-input))))
+                (map
+                 (lambda (output-name)
+                   (assoc-ref output-ids-by-name output-name))
+                 (derivation-input-sub-derivations derivation-input))))
+            derivation-inputs)))
+      (sqlite-exec
+       db
+       (string-append
+        "
+INSERT INTO derivation_inputs (derivation_name, derivation_output_id) VALUES "
+        (string-join
+         (map (lambda (derivation-output-id)
+                (simple-format
+                 #f
+                 "('~A', ~A)"
+                 derivation-name
+                 derivation-output-id))
+              derivation-output-ids)
+         ", ")
+        ";")))))
+
+(define (insert-derivation-outputs db derivation-name derivation-outputs)
+  (sqlite-exec
+   db
+   (string-append
+    "
+INSERT INTO derivation_outputs (derivation_name, name, output) VALUES "
+    (string-join
+     (map (match-lambda
+            ((name . derivation-output)
+             (simple-format
+              #f
+              "('~A', '~A', '~A')"
+              derivation-name
+              name
+              (derivation-output-path derivation-output))))
+          derivation-outputs)
+     ", ")
+    ";")))

@@ -22,9 +22,11 @@
 ;;; along with the guix-data-service.  If not, see
 ;;; <http://www.gnu.org/licenses/>.
 
-(use-modules (srfi srfi-37)
+(use-modules (srfi srfi-1)
+             (srfi srfi-37)
              (ice-9 match)
              (guix-build-coordinator config)
+             (guix-build-coordinator datastore)
              (guix-build-coordinator coordinator))
 
 (define %options
@@ -39,6 +41,11 @@
                   (alist-cons 'secret-key-base
                               (string-trim-right
                                (call-with-input-file arg get-string-all))
+                              result)))
+        (option '("database") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'database
+                              arg
                               result)))
         (option '("update-database") #f #f
                 (lambda (opt name _ result)
@@ -77,7 +84,12 @@
   (("build" rest ...)
    (let ((opts (parse-options rest)))
 
-     (peek "BUILD" rest)))
+     (match (assq-ref opts 'arguments)
+       ((derivation-file)
+        (submit-build
+         (database-uri->datastore
+          (assq-ref opts 'database))
+         derivation-file)))))
   ((arguments ...)
    (let ((opts (parse-options arguments)))
 

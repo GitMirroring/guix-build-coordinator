@@ -19,4 +19,12 @@
 ;;; <http://www.gnu.org/licenses/>.
 
 (define-module (guix-build-coordinator coordinator)
-  )
+  #:use-module (guix derivations)
+  #:use-module (guix-build-coordinator datastore)
+  #:export (submit-build))
+
+(define (submit-build datastore derivation-file)
+  (let ((derivation
+         (read-derivation-from-file derivation-file)))
+
+    (datastore-store-derivation datastore derivation)))
