@@ -57,6 +57,7 @@
 (define %default-options
   ;; Alist of default option values
   `((update-database                      . #f)
+    (database . "sqlite://guix_build_coordinator.db")
     (show-error-details
      . ,(match (getenv "GUIX_BUILD_COORDINATOR_SHOW_ERROR_DETAILS")
           (#f #f)
