@@ -9,7 +9,8 @@
   #:use-module (guix-build-coordinator config)
   #:use-module (guix-build-coordinator datastore abstract)
   #:export (sqlite-datastore
-            datastore-store-derivation))
+            datastore-store-derivation
+            datastore-store-build))
 
 (define-class <sqlite-datastore> (<abstract-datastore>)
   worker-thread-channel)
@@ -42,6 +43,19 @@
    (lambda (db)
      (sqlite-exec db "BEGIN TRANSACTION;")
      (insert-derivation-and-return-outputs db derivation)
+     (sqlite-exec db "COMMIT TRANSACTION;")))
+  #t)
+
+(define-method (datastore-store-build
+                (datastore <sqlite-datastore>)
+                derivation-name
+                uuid
+                priority)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (sqlite-exec db "BEGIN TRANSACTION;")
+     (insert-build db uuid derivation-name priority)
      (sqlite-exec db "COMMIT TRANSACTION;")))
   #t)
 
@@ -188,3 +202,20 @@ INSERT INTO derivation_outputs (derivation_name, name, output) VALUES "
           derivation-outputs)
      ", ")
     ";")))
+
+(define (insert-build db uuid derivation-name priority)
+  (let ((statement
+         (sqlite-prepare
+          db
+          "
+INSERT INTO builds (uuid, derivation_name, priority)
+VALUES (:uuid, :derivation_name, :priority)")))
+
+    (sqlite-bind-arguments
+     statement
+     #:uuid uuid
+     #:derivation_name derivation-name
+     #:priority priority)
+
+    (sqlite-step statement)
+    (sqlite-reset statement)))

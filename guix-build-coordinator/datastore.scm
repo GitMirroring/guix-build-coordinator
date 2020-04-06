@@ -4,7 +4,8 @@
   #:use-module (guix-build-coordinator datastore abstract)
   #:use-module (guix-build-coordinator datastore sqlite)
   ;; #:use-module (guix-build-coordinator datastore postgresql)
-  #:re-export (datastore-store-derivation)
+  #:re-export (datastore-store-derivation
+               datastore-store-build)
   #:export (database-uri->datastore))
 
 (define (database-uri->datastore database)

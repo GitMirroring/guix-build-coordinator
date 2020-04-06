@@ -86,10 +86,12 @@
 
      (match (assq-ref opts 'arguments)
        ((derivation-file)
-        (submit-build
-         (database-uri->datastore
-          (assq-ref opts 'database))
-         derivation-file)))))
+
+        (let ((uuid (submit-build
+                     (database-uri->datastore
+                      (assq-ref opts 'database))
+                     derivation-file)))
+          (simple-format #t "build submitted as ~A\n" uuid))))))
   ((arguments ...)
    (let ((opts (parse-options arguments)))
 

@@ -20,11 +20,24 @@
 
 (define-module (guix-build-coordinator coordinator)
   #:use-module (guix derivations)
+  #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator datastore)
   #:export (submit-build))
 
-(define (submit-build datastore derivation-file)
+(define* (submit-build datastore derivation-file
+                       #:key
+                       requested-uuid
+                       (priority 0))
   (let ((derivation
-         (read-derivation-from-file derivation-file)))
+         (read-derivation-from-file derivation-file))
+        (uuid
+         (or requested-uuid (random-v4-uuid))))
 
-    (datastore-store-derivation datastore derivation)))
+    (datastore-store-derivation datastore derivation)
+
+    (datastore-store-build datastore
+                           derivation-file
+                           uuid
+                           priority)
+
+    uuid))
