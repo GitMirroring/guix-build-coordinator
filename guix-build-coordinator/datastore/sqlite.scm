@@ -13,6 +13,7 @@
             datastore-store-build))
 
 (define-class <sqlite-datastore> (<abstract-datastore>)
+  database-file
   worker-thread-channel)
 
 (define* (sqlite-datastore database-uri #:key update-database?)
@@ -24,6 +25,8 @@
     (run-sqitch database-file))
 
   (let ((datastore (make <sqlite-datastore>)))
+
+    (slot-set! datastore 'database-file database-file)
 
     (slot-set!
      datastore
