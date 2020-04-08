@@ -9,6 +9,7 @@
   #:use-module (guix-build-coordinator config)
   #:use-module (guix-build-coordinator datastore abstract)
   #:export (sqlite-datastore
+            datastore-update
             datastore-store-derivation
             datastore-store-build))
 
@@ -60,6 +61,13 @@
      (sqlite-exec db "BEGIN TRANSACTION;")
      (insert-build db uuid derivation-name priority)
      (sqlite-exec db "COMMIT TRANSACTION;")))
+  #t)
+
+(define-method (datastore-update
+                (datastore <sqlite-datastore>))
+  (run-sqitch
+   (slot-ref datastore 'database-file))
+
   #t)
 
 (define (db-open database)
