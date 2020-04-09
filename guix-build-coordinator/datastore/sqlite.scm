@@ -12,7 +12,8 @@
             datastore-update
             datastore-store-derivation
             datastore-store-build
-            datastore-new-agent))
+            datastore-new-agent
+            datastore-list-agents))
 
 (define-class <sqlite-datastore> (<abstract-datastore>)
   database-file
@@ -49,6 +50,27 @@
    (lambda (db)
      (insert-agent db uuid description)))
   #t)
+
+(define-method (datastore-list-agents
+                (datastore <sqlite-datastore>))
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT id, description FROM agents ORDER BY id")))
+
+       (let ((agents (sqlite-map
+                       (match-lambda
+                         (#(id description)
+                          `((uuid        . ,id)
+                            (description . ,description))))
+                       statement)))
+         (sqlite-reset statement)
+
+         agents)))))
 
 (define-method (datastore-store-derivation
                 (datastore <sqlite-datastore>)

@@ -135,6 +135,17 @@
                             #:requested-uuid (assq-ref opts 'uuid)
                             #:description (assq-ref opts 'description))))
        (simple-format #t "agent created as as ~A\n" uuid))))
+  (("agent" "list" rest ...)
+   (let ((opts (parse-options %base-options %base-option-defaults rest)))
+     (for-each (lambda (agent)
+                 (simple-format
+                  #t "~A: ~A\n"
+                  (assq-ref agent 'uuid)
+                  (or (assq-ref agent 'description)
+                      "(no description)")))
+               (datastore-list-agents
+                (database-uri->datastore
+                 (assq-ref opts 'database))))))
   ((arguments ...)
    (let* ((opts (parse-options (append %service-options
                                        %base-options)

@@ -6,7 +6,8 @@
   ;; #:use-module (guix-build-coordinator datastore postgresql)
   #:re-export (datastore-store-derivation
                datastore-store-build
-               datastore-new-agent)
+               datastore-new-agent
+               datastore-list-agents)
   #:export (database-uri->datastore))
 
 (define (database-uri->datastore database)
