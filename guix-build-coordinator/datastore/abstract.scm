@@ -5,7 +5,8 @@
             datastore-store-derivation
             datastore-store-build
             datastore-list-agents
-            datastore-new-agent))
+            datastore-new-agent
+            datastore-new-agent-password))
 
 (define-class <abstract-datastore> ())
 
@@ -13,4 +14,5 @@
 (define-generic datastore-store-build)
 (define-generic datastore-new-agent)
 (define-generic datastore-list-agents)
+(define-generic datastore-new-agent-password)
 (define-generic datastore-update)

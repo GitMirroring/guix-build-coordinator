@@ -7,7 +7,8 @@
   #:re-export (datastore-store-derivation
                datastore-store-build
                datastore-new-agent
-               datastore-list-agents)
+               datastore-list-agents
+               datastore-new-agent-password)
   #:export (database-uri->datastore))
 
 (define (database-uri->datastore database)

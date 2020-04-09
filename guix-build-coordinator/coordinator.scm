@@ -19,11 +19,13 @@
 ;;; <http://www.gnu.org/licenses/>.
 
 (define-module (guix-build-coordinator coordinator)
+  #:use-module (gcrypt random)
   #:use-module (guix derivations)
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator datastore)
   #:export (submit-build
-            new-agent))
+            new-agent
+            new-agent-password))
 
 (define* (submit-build datastore derivation-file
                        #:key
@@ -54,3 +56,12 @@
                          description)
 
     uuid))
+
+(define* (new-agent-password datastore
+                             #:key
+                             agent)
+  (let ((password (random-token)))
+    (datastore-new-agent-password datastore
+                                  agent
+                                  password)
+    password))

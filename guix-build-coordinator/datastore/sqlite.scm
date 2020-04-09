@@ -13,7 +13,8 @@
             datastore-store-derivation
             datastore-store-build
             datastore-new-agent
-            datastore-list-agents))
+            datastore-list-agents
+            datastore-new-agent-password))
 
 (define-class <sqlite-datastore> (<abstract-datastore>)
   database-file
@@ -71,6 +72,16 @@ SELECT id, description FROM agents ORDER BY id")))
          (sqlite-reset statement)
 
          agents)))))
+
+(define-method (datastore-new-agent-password
+                (datastore <sqlite-datastore>)
+                agent-uuid
+                password)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (insert-agent-password db agent-uuid password)))
+  #t)
 
 (define-method (datastore-store-derivation
                 (datastore <sqlite-datastore>)
@@ -276,6 +287,22 @@ VALUES (:id, :description)")))
      statement
      #:id uuid
      #:description description)
+
+    (sqlite-step statement)
+    (sqlite-reset statement)))
+
+(define (insert-agent-password db uuid password)
+  (let ((statement
+         (sqlite-prepare
+          db
+          "
+INSERT INTO agent_passwords (agent_id, password)
+VALUES (:agent_id, :password)")))
+
+    (sqlite-bind-arguments
+     statement
+     #:agent_id uuid
+     #:password password)
 
     (sqlite-step statement)
     (sqlite-reset statement)))
