@@ -1,0 +1,10 @@
+;;; Directory Local Variables
+;;; For more information see (info "(emacs) Directory Variables")
+
+((nil
+  (fill-column . 78)
+  (tab-width . 8))
+ (scheme-mode
+  (indent-tabs-mode)
+  (eval put 'make-parameter 'scheme-indent-function 1)
+  (eval put 'with-db-worker-thread 'scheme-indent-function 1)))
