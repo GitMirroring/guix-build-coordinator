@@ -27,6 +27,7 @@
   #:use-module (web request)
   #:use-module (web response)
   #:use-module (web uri)
+  #:use-module (guix-build-coordinator datastore)
   #:export (http-agent-messaging-start-server))
 
 (define (http-agent-messaging-start-server port host secret-key-base
@@ -44,7 +45,8 @@
                                  (split-and-decode-uri-path
                                   (uri-path (request-uri request))))
                            body
-                           secret-key-base)))
+                           secret-key-base
+                           datastore)))
       #:host host
       #:port port))
    #:on-error 'backtrace
@@ -78,12 +80,20 @@ port. Also, the port used can be changed by passing the --port option.\n"
 (define (controller request
                     method-and-path-components
                     body
-                    secret-key-base)
+                    secret-key-base
+                    datastore)
   (define (controller-thunk)
     (match method-and-path-components
       (('GET "agent" uuid)
-       (render-json
-        `((agent . ,uuid))))
+       (let ((agent (datastore-find-agent datastore uuid)))
+         (if agent
+             (render-json
+              `((agent . ,uuid)
+                ,@agent))
+             (render-json
+              (simple-format #f "no agent found with id: ~A"
+                             uuid)
+              #:code 404))))
       (('PATCH "agent" uuid)
        (no-content))
       (_
