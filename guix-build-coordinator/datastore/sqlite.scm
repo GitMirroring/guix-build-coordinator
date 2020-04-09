@@ -14,6 +14,7 @@
             datastore-store-build
             datastore-new-agent
             datastore-list-agents
+            datastore-find-agent
             datastore-new-agent-password))
 
 (define-class <sqlite-datastore> (<abstract-datastore>)
@@ -41,6 +42,34 @@
                                  (min (current-processor-count) 4)))
 
     datastore))
+
+(define-method (datastore-find-agent
+                (datastore <sqlite-datastore>)
+                uuid)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT description FROM agents WHERE id = :id")))
+
+       (sqlite-bind-arguments
+        statement
+        #:id uuid)
+
+       (let ((result
+              (match (sqlite-map
+                      (match-lambda
+                        (#(description)
+                         `((description . ,description))))
+                      statement)
+                (() #f)
+                ((agent) agent))))
+         (sqlite-reset statement)
+
+         result)))))
 
 (define-method (datastore-new-agent
                 (datastore <sqlite-datastore>)

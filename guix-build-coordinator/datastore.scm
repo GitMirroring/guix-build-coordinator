@@ -8,6 +8,7 @@
                datastore-store-build
                datastore-new-agent
                datastore-list-agents
+               datastore-find-agent
                datastore-new-agent-password)
   #:export (database-uri->datastore))
 
