@@ -11,7 +11,8 @@
   #:export (sqlite-datastore
             datastore-update
             datastore-store-derivation
-            datastore-store-build))
+            datastore-store-build
+            datastore-new-agent))
 
 (define-class <sqlite-datastore> (<abstract-datastore>)
   database-file
@@ -38,6 +39,16 @@
                                  (min (current-processor-count) 4)))
 
     datastore))
+
+(define-method (datastore-new-agent
+                (datastore <sqlite-datastore>)
+                uuid
+                description)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (insert-agent db uuid description)))
+  #t)
 
 (define-method (datastore-store-derivation
                 (datastore <sqlite-datastore>)
@@ -227,6 +238,22 @@ VALUES (:uuid, :derivation_name, :priority)")))
      #:uuid uuid
      #:derivation_name derivation-name
      #:priority priority)
+
+    (sqlite-step statement)
+    (sqlite-reset statement)))
+
+(define (insert-agent db uuid description)
+  (let ((statement
+         (sqlite-prepare
+          db
+          "
+INSERT INTO agents (id, description)
+VALUES (:id, :description)")))
+
+    (sqlite-bind-arguments
+     statement
+     #:id uuid
+     #:description description)
 
     (sqlite-step statement)
     (sqlite-reset statement)))

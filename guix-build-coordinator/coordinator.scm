@@ -22,7 +22,8 @@
   #:use-module (guix derivations)
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator datastore)
-  #:export (submit-build))
+  #:export (submit-build
+            new-agent))
 
 (define* (submit-build datastore derivation-file
                        #:key
@@ -39,5 +40,17 @@
                            derivation-file
                            uuid
                            priority)
+
+    uuid))
+
+(define* (new-agent datastore
+                    #:key
+                    requested-uuid
+                    description)
+  (let ((uuid (or requested-uuid
+                  (random-v4-uuid))))
+    (datastore-new-agent datastore
+                         uuid
+                         description)
 
     uuid))
