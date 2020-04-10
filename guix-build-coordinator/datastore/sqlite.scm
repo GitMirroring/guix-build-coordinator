@@ -18,7 +18,9 @@
             datastore-new-agent-password
             datastore-agent-password-exists?
             datastore-list-unprocessed-builds
-            datastore-replace-build-allocation-plan))
+            datastore-replace-build-allocation-plan
+            datastore-allocate-builds-to-agent
+            datastore-list-allocation-plan-builds))
 
 (define-class <sqlite-datastore> (<abstract-datastore>)
   database-file
@@ -230,6 +232,83 @@ INSERT INTO build_allocation_plan (build_id, agent_id, ordering) VALUES "
      (insert-new-plan db planned-builds)
      (sqlite-exec db "COMMIT TRANSACTION;")))
   #t)
+
+(define-method (datastore-allocate-builds-to-agent
+                (datastore <sqlite-datastore>)
+                agent-id
+                build-ids)
+  (define (insert-to-allocated-builds db agent-id build-ids)
+    (sqlite-exec
+     db
+     (string-append
+      "
+INSERT INTO allocated_builds (build_id, agent_id) VALUES "
+      (string-join
+       (map (lambda (build-id)
+              (simple-format
+               #f
+               "('~A', '~A')"
+               build-id
+               agent-id))
+            build-ids)
+       ", ")
+      ";")))
+
+  (define (remove-builds-from-plan db build-ids)
+    (sqlite-exec
+     db
+     (string-append
+      "
+DELETE FROM build_allocation_plan
+WHERE build_id IN ("
+      (string-join
+       (map (lambda (build-id)
+              (string-append "'" build-id "'"))
+            build-ids)
+       ", ")
+      ")")))
+
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (sqlite-exec db "BEGIN TRANSACTION;")
+     (insert-to-allocated-builds db agent-id build-ids)
+     (remove-builds-from-plan db build-ids)
+     (sqlite-exec db "COMMIT TRANSACTION;")))
+  #t)
+
+(define-method (datastore-list-allocation-plan-builds
+                (datastore <sqlite-datastore>)
+                agent-id
+                limit)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT builds.uuid, builds.derivation_name
+FROM builds
+INNER JOIN build_allocation_plan
+  ON builds.uuid = build_allocation_plan.build_id
+WHERE build_allocation_plan.agent_id = :agent_id
+LIMIT :limit")))
+
+       (sqlite-bind-arguments
+        statement
+        #:agent_id agent-id
+        #:limit limit)
+
+       (let ((builds (sqlite-map
+                      (match-lambda
+                        (#(uuid derivation_name)
+                         `((uuid            . ,uuid)
+                           (derivation-name . ,derivation_name))))
+                      statement)))
+         (sqlite-reset statement)
+
+         builds)))))
 
 (define (db-open database)
   (define flags
