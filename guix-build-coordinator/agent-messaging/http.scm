@@ -22,13 +22,18 @@
   #:use-module (ice-9 match)
   #:use-module (system repl error-handling)
   #:use-module (fibers web server)
+  #:use-module (rnrs bytevectors)
   #:use-module (json)
   #:use-module (web http)
+  #:use-module (web client)
   #:use-module (web request)
   #:use-module (web response)
   #:use-module (web uri)
+  #:use-module (guix base64)
   #:use-module (guix-build-coordinator datastore)
-  #:export (http-agent-messaging-start-server))
+  #:export (http-agent-messaging-start-server
+
+            submit-status))
 
 (define (http-agent-messaging-start-server port host secret-key-base
                                            datastore)
@@ -82,6 +87,23 @@ port. Also, the port used can be changed by passing the --port option.\n"
                     body
                     secret-key-base
                     datastore)
+  (define (authenticated? uuid request)
+    (let* ((authorization-base64
+            (match (assq-ref (request-headers request)
+                             'authorization)
+              (('basic . s) s)))
+           (authorization
+            (utf8->string
+             (base64-decode authorization-base64))))
+      (match (string-split authorization #\:)
+        ((auth-uuid auth-password)
+         (and
+          (string=? auth-uuid uuid)
+          (datastore-agent-password-exists? datastore
+                                            uuid
+                                            auth-password)))
+        (_ #f))))
+
   (define (controller-thunk)
     (match method-and-path-components
       (('GET "agent" uuid)
@@ -94,8 +116,12 @@ port. Also, the port used can be changed by passing the --port option.\n"
               (simple-format #f "no agent found with id: ~A"
                              uuid)
               #:code 404))))
-      (('PATCH "agent" uuid)
-       (no-content))
+      (('PUT "agent" uuid)
+       (if (authenticated? uuid request)
+           (no-content)
+           (render-json
+            "access denied"
+            #:code 403)))
       (_
        (render-json
         "not-found"
@@ -108,3 +134,41 @@ port. Also, the port used can be changed by passing the --port option.\n"
                   (render-json
                    `((error . ,(simple-format #f "~A" args)))
                    #:code 500))))
+
+(define (coordinator-uri-for-path base-uri-string agent-path)
+  (let* ((base-uri (string->uri base-uri-string))
+         (scheme (uri-scheme base-uri))
+         (host   (uri-host base-uri))
+         (port   (uri-port base-uri))
+         (path   (uri-path base-uri)))
+    (build-uri scheme
+               #:host host
+               #:port port
+               #:path
+               (string-append
+                path
+                (if (string-suffix? path "/")
+                    agent-path
+                    (string-drop agent-path 1))))))
+
+(define (submit-status coordinator-uri agent-uuid password
+                       status)
+  (define auth-value
+    (string-append
+     "Basic "
+     (base64-encode
+      (string->utf8
+       (string-append agent-uuid ":" password)))))
+
+  (define uri
+    (coordinator-uri-for-path
+     coordinator-uri
+     (string-append "/agent/" agent-uuid)))
+
+  (http-request
+   uri
+   #:method 'PUT                        ; TODO Should be PATCH
+   #:body (scm->json-string
+           `((status . ,status)))
+   #:headers
+   `((Authorization . ,auth-value))))
