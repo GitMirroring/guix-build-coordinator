@@ -7,7 +7,8 @@
             datastore-list-agents
             datastore-find-agent
             datastore-new-agent
-            datastore-new-agent-password))
+            datastore-new-agent-password
+            datastore-agent-password-exists?))
 
 (define-class <abstract-datastore> ())
 
@@ -18,3 +19,4 @@
 (define-generic datastore-find-agent)
 (define-generic datastore-new-agent-password)
 (define-generic datastore-update)
+(define-generic datastore-agent-password-exists?)

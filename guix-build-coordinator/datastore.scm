@@ -9,7 +9,8 @@
                datastore-new-agent
                datastore-list-agents
                datastore-find-agent
-               datastore-new-agent-password)
+               datastore-new-agent-password
+               datastore-agent-password-exists?)
   #:export (database-uri->datastore))
 
 (define (database-uri->datastore database)

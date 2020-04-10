@@ -15,7 +15,8 @@
             datastore-new-agent
             datastore-list-agents
             datastore-find-agent
-            datastore-new-agent-password))
+            datastore-new-agent-password
+            datastore-agent-password-exists?))
 
 (define-class <sqlite-datastore> (<abstract-datastore>)
   database-file
@@ -111,6 +112,33 @@ SELECT id, description FROM agents ORDER BY id")))
    (lambda (db)
      (insert-agent-password db agent-uuid password)))
   #t)
+
+(define-method (datastore-agent-password-exists?
+                (datastore <sqlite-datastore>)
+                uuid
+                password)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT 1 FROM agent_passwords \
+WHERE agent_id = :agent_id AND password = :password")))
+
+       (sqlite-bind-arguments
+        statement
+        #:agent_id uuid
+        #:password password)
+
+       (let ((result
+              (match (sqlite-step statement)
+                (#f #f)
+                (#(1) #t))))
+         (sqlite-reset statement)
+
+         result)))))
 
 (define-method (datastore-store-derivation
                 (datastore <sqlite-datastore>)
