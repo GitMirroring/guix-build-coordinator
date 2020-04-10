@@ -10,7 +10,9 @@
                datastore-list-agents
                datastore-find-agent
                datastore-new-agent-password
-               datastore-agent-password-exists?)
+               datastore-agent-password-exists?
+               datastore-list-unprocessed-builds
+               datastore-replace-build-allocation-plan)
   #:export (database-uri->datastore))
 
 (define (database-uri->datastore database)

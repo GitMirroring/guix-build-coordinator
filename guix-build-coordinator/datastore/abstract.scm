@@ -20,3 +20,5 @@
 (define-generic datastore-new-agent-password)
 (define-generic datastore-update)
 (define-generic datastore-agent-password-exists?)
+(define-generic datastore-agent-list-unprocessed-builds)
+(define-generic datastore-agent-replace-build-allocation-plan)
