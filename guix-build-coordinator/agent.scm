@@ -24,4 +24,6 @@
 
 (define (run-agent uuid coordinator-uri password)
   (submit-status coordinator-uri uuid password
-                 'idle))
+                 'idle)
+
+  (fetch-builds-for-agent coordinator-uri uuid password))

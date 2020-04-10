@@ -19,13 +19,16 @@
 ;;; <http://www.gnu.org/licenses/>.
 
 (define-module (guix-build-coordinator coordinator)
+  #:use-module (srfi srfi-1)
+  #:use-module (ice-9 match)
   #:use-module (gcrypt random)
   #:use-module (guix derivations)
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator datastore)
   #:export (submit-build
             new-agent
-            new-agent-password))
+            new-agent-password
+            fetch-builds))
 
 (define* (submit-build datastore derivation-file
                        #:key
@@ -87,3 +90,18 @@
              (assq-ref agent 'uuid))
            agents))))
   #t)
+
+(define (fetch-builds datastore agent)
+  (let ((builds (datastore-list-allocation-plan-builds
+                 datastore
+                 agent
+                 1)))
+    (unless (null? builds)
+      (datastore-allocate-builds-to-agent
+       datastore
+       agent
+       (map (lambda (build)
+              (assq-ref build 'uuid))
+            builds)))
+
+    builds))
