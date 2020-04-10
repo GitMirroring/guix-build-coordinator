@@ -43,6 +43,8 @@
                            uuid
                            priority)
 
+    (allocate-builds datastore)
+
     uuid))
 
 (define* (new-agent datastore
@@ -65,3 +67,23 @@
                                   agent
                                   password)
     password))
+
+(define (allocate-builds datastore)
+  (let ((agents (datastore-list-agents datastore))
+        (builds (datastore-list-unprocessed-builds datastore)))
+    (datastore-replace-build-allocation-plan
+     datastore
+     (append-map
+      (lambda (agent-id)
+        (map (lambda (build-id ordering)
+               (list build-id
+                     agent-id
+                     ordering))
+             (map (lambda (build)
+                    (assq-ref build 'uuid))
+                  builds)
+             (iota (length builds))))
+      (map (lambda (agent)
+             (assq-ref agent 'uuid))
+           agents))))
+  #t)
