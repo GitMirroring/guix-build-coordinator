@@ -18,6 +18,7 @@
             datastore-new-agent-password
             datastore-agent-password-exists?
             datastore-list-unprocessed-builds
+            datastore-list-agent-builds
             datastore-replace-build-allocation-plan
             datastore-allocate-builds-to-agent
             datastore-list-allocation-plan-builds))
@@ -305,6 +306,37 @@ LIMIT :limit")))
                         (#(uuid derivation_name)
                          `((uuid            . ,uuid)
                            (derivation-name . ,derivation_name))))
+                      statement)))
+         (sqlite-reset statement)
+
+         builds)))))
+
+(define-method (datastore-list-agent-builds
+                (datastore <sqlite-datastore>)
+                agent-id)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT builds.uuid, builds.derivation_name, builds.priority
+FROM builds
+INNER JOIN allocated_builds
+  ON builds.uuid = allocated_builds.build_id
+WHERE allocated_builds.agent_id = :agent_id")))
+
+       (sqlite-bind-arguments
+        statement
+        #:agent_id agent-id)
+
+       (let ((builds (sqlite-map
+                      (match-lambda
+                        (#(uuid derivation_name priority)
+                         `((uuid            . ,uuid)
+                           (derivation-name . ,derivation_name)
+                           (priority        . ,priority))))
                       statement)))
          (sqlite-reset statement)
 
