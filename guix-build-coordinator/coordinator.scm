@@ -28,7 +28,8 @@
   #:export (submit-build
             new-agent
             new-agent-password
-            fetch-builds))
+            fetch-builds
+            agent-details))
 
 (define* (submit-build datastore derivation-file
                        #:key
@@ -105,3 +106,9 @@
             builds)))
 
     builds))
+
+(define (agent-details datastore agent-id)
+  (let ((agent (datastore-find-agent datastore agent-id))
+        (allocated-builds (datastore-list-agent-builds datastore agent-id)))
+    `(,@agent                           ; description
+      (builds . ,(list->vector allocated-builds)))))
