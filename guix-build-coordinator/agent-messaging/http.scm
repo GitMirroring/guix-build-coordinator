@@ -121,7 +121,10 @@ port. Also, the port used can be changed by passing the --port option.\n"
               #:code 404))))
       (('PUT "agent" uuid)
        (if (authenticated? uuid request)
-           (no-content)
+           (begin
+             ;; TODO Update status
+             (render-json
+              (agent-details datastore uuid)))
            (render-json
             "access denied"
             #:code 403)))
@@ -176,13 +179,15 @@ port. Also, the port used can be changed by passing the --port option.\n"
      coordinator-uri
      (string-append "/agent/" agent-uuid)))
 
-  (http-request
-   uri
-   #:method 'PUT                        ; TODO Should be PATCH
-   #:body (scm->json-string
-           `((status . ,status)))
-   #:headers
-   `((Authorization . ,auth-value))))
+  (let-values (((response body)
+                (http-request
+                 uri
+                 #:method 'PUT                        ; TODO Should be PATCH
+                 #:body (scm->json-string
+                         `((status . ,status)))
+                 #:headers
+                 `((Authorization . ,auth-value)))))
+    (json-string->scm (utf8->string body))))
 
 (define (fetch-builds-for-agent coordinator-uri agent-uuid password)
   (define auth-value
