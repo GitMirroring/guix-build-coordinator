@@ -35,6 +35,7 @@
   #:use-module (guix lzlib)
   #:use-module (guix base64)
   #:use-module (guix serialization)
+  #:use-module (guix build utils)
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator datastore)
   #:use-module (guix-build-coordinator coordinator)
@@ -168,8 +169,10 @@ port. Also, the port used can be changed by passing the --port option.\n"
        (let ((agent-id-for-build
               (datastore-agent-for-build datastore uuid)))
          (if (authenticated? agent-id-for-build request)
-             (begin
-               (call-with-output-file "/dev/null"
+             (let ((output-file-name
+                    (build-output-file-location datastore uuid output-name)))
+               (mkdir-p (dirname output-file-name))
+               (call-with-output-file output-file-name
                  (lambda (output-port)
                    (let loop ((line (get-line body)))
                      (unless (eof-object? line)
