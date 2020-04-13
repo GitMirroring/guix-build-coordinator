@@ -26,6 +26,14 @@
   (let ((config
          `((guix          . "@guix@")
 
+           (builds-dir    . ,(let ((install-dir
+                                    "/var/lib/guix-build-coordinator/builds")
+                                   (dev-dir
+                                    (string-append (getcwd) "/data/builds")))
+                               (if (file-exists? install-dir)
+                                   install-dir
+                                   dev-dir)))
+
            (sqitch        . "@sqitch@")
            (sqitch-psql   . "@psql@")
            (sqitch-sqlite . "@sqlite3@")
