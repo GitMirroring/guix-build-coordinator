@@ -9,13 +9,17 @@
   #:use-module (gcrypt random)
   #:use-module (fibers)
   #:use-module (fibers channels)
+  #:use-module (guix store)
+  #:use-module (guix status)
   #:use-module (guix base64)
   #:export (make-worker-thread-channel
             call-with-worker-thread
 
             random-v4-uuid
 
-            make-base64-output-port))
+            make-base64-output-port
+
+            substitute-derivation))
 
 (define %worker-thread-args
   (make-parameter #f))
@@ -153,3 +157,25 @@ If already in the worker thread, call PROC immediately."
    #f
    #f
    close))
+
+  (define (substitute-derivation derivation-name)
+    (catch #t
+      (lambda ()
+        (with-store store
+          (set-build-options store
+                             #:print-extended-build-trace? #t
+                             #:multiplexed-build-output? #t)
+          (with-status-report
+              (lambda (event status new)
+                (print-build-event event status new)
+                (match event
+                  (('substituter-succeeded substituted-drv)
+                   (when (string=? derivation-name
+                                   substituted-drv)
+                     (close-connection store)))
+                  (_ #t)))
+            (build-things store (list derivation-name)))))
+      (lambda (key . args)
+        ;; This is a hack, to ignore errors relating to closing the store
+        ;; connection.
+        #f)))

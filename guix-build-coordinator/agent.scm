@@ -25,8 +25,8 @@
   #:use-module (rnrs bytevectors)
   #:use-module (web http)
   #:use-module (guix store)
-  #:use-module (guix status)
   #:use-module (guix derivations)
+  #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator agent-messaging http)
   #:export (run-agent))
 
@@ -50,28 +50,6 @@
               builds)))
 
 (define (pre-build-process derivation-name)
-  (define (substitute-derivation derivation-name)
-    (catch #t
-      (lambda ()
-        (with-store store
-          (set-build-options store
-                             #:print-extended-build-trace? #t
-                             #:multiplexed-build-output? #t)
-          (with-status-report
-              (lambda (event status new)
-                (print-build-event event status new)
-                (match event
-                  (('substituter-succeeded substituted-drv)
-                   (when (string=? derivation-name
-                                   substituted-drv)
-                     (close-connection store)))
-                  (_ #t)))
-            (build-things store (list derivation-name)))))
-      (lambda (key . args)
-        ;; This is a hack, to ignore errors relating to closing the store
-        ;; connection.
-        #f)))
-
   (let ((derivation
          (if (file-exists? derivation-name)
              (read-derivation-from-file derivation-name)
