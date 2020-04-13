@@ -104,4 +104,7 @@
       (submit-output coordinator-uri uuid password
                      build-id output-name
                      (derivation-output-path output))))
-   (derivation-outputs (read-derivation-from-file derivation))))
+   (derivation-outputs (read-derivation-from-file derivation)))
+
+  (submit-build-result coordinator-uri uuid password build-id
+                       '((result . success))))

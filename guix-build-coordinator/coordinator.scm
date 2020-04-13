@@ -32,7 +32,8 @@
             fetch-builds
             agent-details
 
-            build-output-file-location))
+            build-output-file-location
+            handle-build-result))
 
 (define* (submit-build datastore derivation-file
                        #:key
@@ -125,3 +126,13 @@
                    build-id "/outputs/" output-name "/"
                    (basename output)
                    ".nar.lz")))
+
+(define (handle-build-result datastore agent-id build-id result-json)
+  (let ((result (assoc-ref result-json "result")))
+    (datastore-store-build-result datastore
+                                  build-id
+                                  agent-id
+                                  (if (string=? result "success")
+                                      "success"
+                                      "failure")
+                                  #f))) ; TODO
