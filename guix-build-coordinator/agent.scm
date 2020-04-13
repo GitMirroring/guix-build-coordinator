@@ -31,25 +31,28 @@
   #:export (run-agent))
 
 (define (run-agent uuid coordinator-uri password)
-  (let* ((details (submit-status coordinator-uri uuid password
-                                 'idle))
-         (builds (let ((already-allocated-builds
-                        (vector->list
-                         (assoc-ref details "builds"))))
-                   (if (null? already-allocated-builds)
-                       (fetch-builds-for-agent
-                        coordinator-uri uuid password)
-                       already-allocated-builds))))
-    (for-each (lambda (build)
-                (let ((derivation-name (assoc-ref build "derivation-name")))
-                  (let ((pre-build-status (pre-build-process derivation-name)))
-                    (if (eq? (assq-ref pre-build-status 'result) 'success)
-                        (let ((result (perform-build derivation-name)))
-                          (post-build uuid coordinator-uri password
-                                      (assoc-ref build "uuid")
-                                      derivation-name))
-                        (simple-format #t "failure: ~A\n" pre-build-status)))))
-              builds)))
+  (while #t
+    (let* ((details (submit-status coordinator-uri uuid password
+                                   'idle))
+           (builds (let ((already-allocated-builds
+                          (vector->list
+                           (assoc-ref details "builds"))))
+                     (if (null? already-allocated-builds)
+                         (fetch-builds-for-agent
+                          coordinator-uri uuid password)
+                         already-allocated-builds))))
+      (for-each (lambda (build)
+                  (let ((derivation-name (assoc-ref build "derivation-name")))
+                    (let ((pre-build-status (pre-build-process derivation-name)))
+                      (if (eq? (assq-ref pre-build-status 'result) 'success)
+                          (let ((result (perform-build derivation-name)))
+                            (post-build uuid coordinator-uri password
+                                        (assoc-ref build "uuid")
+                                        derivation-name))
+                          (simple-format #t "failure: ~A\n" pre-build-status)))))
+                builds))
+
+    (sleep 5)))
 
 (define (pre-build-process derivation-name)
   (define (find-missing-inputs inputs)
