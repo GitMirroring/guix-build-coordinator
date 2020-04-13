@@ -21,16 +21,20 @@
 (define-module (guix-build-coordinator coordinator)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 match)
+  #:use-module (ice-9 threads)
   #:use-module (gcrypt random)
+  #:use-module (fibers channels)
   #:use-module (guix derivations)
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator config)
   #:use-module (guix-build-coordinator datastore)
+  #:use-module (guix-build-coordinator build-allocator)
   #:export (submit-build
             new-agent
             new-agent-password
             fetch-builds
             agent-details
+            make-build-allocator-channel
 
             build-output-file-location
             handle-build-result
@@ -81,45 +85,20 @@
     password))
 
 (define (allocate-builds datastore)
-  (let ((agents (datastore-list-agents datastore))
-        (builds (datastore-list-unprocessed-builds datastore))
-        (setup-failures
-         (datastore-fetch-setup-failures datastore)))
-
-    (define (filter-builds-for-agent agent-id)
-      (lambda (build)
-        (let* ((build-id (assq-ref build 'uuid))
-               (setup-failures-for-build
-                (or (assoc-ref setup-failures build-id)
-                    '())))
-          (if (any (lambda (setup-failure)
-                     (string=? (assq-ref setup-failure 'agent-id)
-                               agent-id))
-                   setup-failures-for-build)
-              ;; Don't allocated builds to agents where the setup has failed
-              ;; in the past
-              #f
-              #t))))
-
-    (datastore-replace-build-allocation-plan
-     datastore
-     (append-map
-      (lambda (agent-id)
-        (let ((builds-for-agent
-               (filter (filter-builds-for-agent agent-id)
-                       builds)))
-          (map (lambda (build-id ordering)
-                 (list build-id
-                       agent-id
-                       ordering))
-               (map (lambda (build)
-                      (assq-ref build 'uuid))
-                    builds-for-agent)
-               (iota (length builds-for-agent)))))
-      (map (lambda (agent)
-             (assq-ref agent 'uuid))
-           agents))))
+  (datastore-replace-build-allocation-plan
+   datastore
+   (basic-build-allocation-strategy datastore))
   #t)
+
+(define (make-build-allocator-channel datastore)
+  (let ((channel (make-channel)))
+    (call-with-new-thread
+     (lambda ()
+       (let loop ((message (get-message channel)))
+         (allocate-builds datastore)
+         (loop (get-message channel)))))
+
+    channel))
 
 (define (fetch-builds datastore agent)
   (let ((builds (datastore-list-allocation-plan-builds

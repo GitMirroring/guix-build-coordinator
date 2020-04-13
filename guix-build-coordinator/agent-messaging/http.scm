@@ -33,6 +33,7 @@
   #:use-module (web request)
   #:use-module (web response)
   #:use-module (web uri)
+  #:use-module (fibers channels)
   #:use-module (guix lzlib)
   #:use-module (guix base64)
   #:use-module (guix serialization)
@@ -71,6 +72,12 @@ if there was no request body."
 
 (define (http-agent-messaging-start-server port host secret-key-base
                                            datastore)
+  (define build-allocator-channel
+    (make-build-allocator-channel datastore))
+
+  (define (trigger-build-allocation)
+    (put-message build-allocator-channel #t))
+
   (call-with-error-handling
    (lambda ()
      (run-server
@@ -86,7 +93,8 @@ if there was no request body."
                                   (uri-path (request-uri request))))
                            body
                            secret-key-base
-                           datastore)))
+                           datastore
+                           trigger-build-allocation)))
       'http
       (list #:host host
             #:port port)))
@@ -122,7 +130,8 @@ port. Also, the port used can be changed by passing the --port option.\n"
                     method-and-path-components
                     body
                     secret-key-base
-                    datastore)
+                    datastore
+                    trigger-build-allocation)
   (define (authenticated? uuid request)
     (let* ((authorization-base64
             (match (assq-ref (request-headers request)
@@ -176,6 +185,9 @@ port. Also, the port used can be changed by passing the --port option.\n"
              (begin
                (handle-build-result datastore agent-id-for-build uuid
                                     (json-string->scm (utf8->string body)))
+               ;; Trigger build allocation, as the result of this build could
+               ;; change the allocation
+               (trigger-build-allocation)
                (render-json
                 "message received"))
              (render-json
@@ -189,6 +201,9 @@ port. Also, the port used can be changed by passing the --port option.\n"
                (handle-setup-failure-report
                 datastore agent-id-for-build uuid
                 (json-string->scm (utf8->string body)))
+               ;; Trigger build allocation, so that the allocator can handle
+               ;; this setup failure
+               (trigger-build-allocation)
                (render-json
                 "message received"))
              (render-json
