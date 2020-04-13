@@ -22,7 +22,7 @@
   #:use-module (srfi srfi-11)
   #:use-module (ice-9 match)
   #:use-module (system repl error-handling)
-  #:use-module (fibers web server)
+  #:use-module (web server)
   #:use-module (rnrs bytevectors)
   #:use-module (json)
   #:use-module (web http)
@@ -55,8 +55,9 @@
                            body
                            secret-key-base
                            datastore)))
-      #:host host
-      #:port port))
+      'http
+      (list #:host host
+            #:port port)))
    #:on-error 'backtrace
    #:post-error (lambda (key . args)
                   (when (eq? key 'system-error)
