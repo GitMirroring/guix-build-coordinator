@@ -17,6 +17,7 @@
             datastore-new-agent
             datastore-list-agents
             datastore-find-agent
+            datastore-fetch-setup-failures
             datastore-store-setup-failure
             datastore-store-setup-failure/missing-inputs
             datastore-find-derivation-outputs
@@ -335,6 +336,37 @@ WHERE uuid = :uuid")))
    (slot-ref datastore 'database-file))
 
   #t)
+
+(define-method (datastore-fetch-setup-failures
+                (datastore <sqlite-datastore>))
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT id, build_id, agent_id, failure_reason FROM setup_failures")))
+
+       (let ((result (sqlite-fold
+                      (lambda (row result)
+                        (match row
+                          (#(id build-id agent-id failure-reason)
+                           (let ((failures-for-build-id
+                                  (or (assoc-ref result build-id)
+                                      '())))
+                             (alist-cons
+                              build-id
+                              (cons `((id  . ,id)
+                                      (agent-id . ,agent-id)
+                                      (failure-reason . ,failure-reason))
+                                    failures-for-build-id)
+                              (alist-delete build-id result))))))
+                      '()
+                      statement)))
+         (sqlite-reset statement)
+
+         result)))))
 
 (define-method (datastore-list-unprocessed-builds
                 (datastore <sqlite-datastore>))

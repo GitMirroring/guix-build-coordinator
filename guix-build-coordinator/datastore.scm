@@ -11,6 +11,7 @@
                datastore-list-agents
                datastore-find-agent
                datastore-store-build-result
+               datastore-fetch-setup-failures
                datastore-store-setup-failure
                datastore-store-setup-failure/missing-inputs
                datastore-new-agent-password
