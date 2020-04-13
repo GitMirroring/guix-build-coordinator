@@ -422,7 +422,8 @@ INSERT INTO build_allocation_plan (build_id, agent_id, ordering) VALUES "
    (lambda (db)
      (sqlite-exec db "BEGIN TRANSACTION;")
      (clear-current-plan db)
-     (insert-new-plan db planned-builds)
+     (unless (null? planned-builds)
+       (insert-new-plan db planned-builds))
      (sqlite-exec db "COMMIT TRANSACTION;")))
   #t)
 
