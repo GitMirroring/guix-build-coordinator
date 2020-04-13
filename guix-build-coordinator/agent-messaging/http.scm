@@ -21,6 +21,7 @@
 (define-module (guix-build-coordinator agent-messaging http)
   #:use-module (srfi srfi-11)
   #:use-module (ice-9 match)
+  #:use-module (ice-9 binary-ports)
   #:use-module (system repl error-handling)
   #:use-module (web server)
   #:use-module (rnrs bytevectors)
@@ -37,6 +38,27 @@
 
             submit-status
             fetch-builds-for-agent))
+
+(define (fixed/read-request-body r)
+  "Reads the request body from R, as a bytevector.  Return ‘#f’
+if there was no request body."
+  (cond
+   ((member '(chunked) (request-transfer-encoding r))
+    (make-chunked-input-port (request-port r)
+                             ;; closing the port is handled elsewhere
+                             #:keep-alive? #t))
+   (else
+    (let ((nbytes (request-content-length r)))
+      (and nbytes
+           (let ((bv (get-bytevector-n (request-port r) nbytes)))
+             (if (= (bytevector-length bv) nbytes)
+                 bv
+                 (bad-request "EOF while reading request body: ~a bytes of ~a"
+                              (bytevector-length bv) nbytes))))))))
+
+(module-set! (resolve-module '(web request))
+             'read-request-body
+             fixed/read-request-body)
 
 (define (http-agent-messaging-start-server port host secret-key-base
                                            datastore)
