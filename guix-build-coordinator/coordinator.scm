@@ -38,6 +38,9 @@
                        #:key
                        requested-uuid
                        (priority 0))
+  (unless (file-exists? derivation-file)
+    (substitute-derivation derivation-file))
+
   (let ((derivation
          (read-derivation-from-file derivation-file))
         (uuid
