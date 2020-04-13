@@ -13,6 +13,7 @@
             datastore-store-derivation
             datastore-store-build
             datastore-find-build
+            datastore-store-build-result
             datastore-new-agent
             datastore-list-agents
             datastore-find-agent
@@ -169,6 +170,56 @@ WHERE agent_id = :agent_id AND password = :password")))
    (lambda (db)
      (sqlite-exec db "BEGIN TRANSACTION;")
      (insert-build db uuid derivation-name priority)
+     (sqlite-exec db "COMMIT TRANSACTION;")))
+  #t)
+
+(define-method (datastore-store-build-result
+                (datastore <sqlite-datastore>)
+                build-id
+                agent-id
+                result
+                failure-reason)
+  (define (insert-build-result db build-id agent-id result failure-reason)
+    (sqlite-exec
+     db
+     (string-append
+      "
+INSERT INTO build_results (
+  build_id, agent_id, result, failure_reason
+) VALUES ('"
+      build-id "', '"
+      agent-id "', '"
+      result "', "
+      (if failure-reason
+          (string-append "'" failure-reason "'")
+          "NULL")
+      ")")))
+
+  (define (remove-build-allocation db build-id agent-id)
+    (sqlite-exec
+     db
+     (string-append
+      "
+DELETE FROM allocated_builds WHERE build_id = '"
+      build-id
+      "' AND agent_id = '"
+      agent-id
+      "'")))
+
+  (define (mark-build-as-processed db build-id)
+    (sqlite-exec
+     db
+     (string-append
+      "
+UPDATE builds SET processed = 1 WHERE uuid = '" build-id "'")))
+
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (sqlite-exec db "BEGIN TRANSACTION;")
+     (insert-build-result db build-id agent-id result failure-reason)
+     (remove-build-allocation db build-id agent-id)
+     (mark-build-as-processed db build-id)
      (sqlite-exec db "COMMIT TRANSACTION;")))
   #t)
 

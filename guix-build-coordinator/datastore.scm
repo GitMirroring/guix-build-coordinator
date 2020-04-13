@@ -10,6 +10,7 @@
                datastore-new-agent
                datastore-list-agents
                datastore-find-agent
+               datastore-store-build-result
                datastore-new-agent-password
                datastore-agent-password-exists?
                datastore-find-build
