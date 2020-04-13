@@ -11,8 +11,10 @@
                datastore-find-agent
                datastore-new-agent-password
                datastore-agent-password-exists?
+               datastore-find-build
                datastore-list-unprocessed-builds
                datastore-list-agent-builds
+               datastore-find-derivation-outputs
                datastore-agent-for-build
                datastore-replace-build-allocation-plan
                datastore-allocate-builds-to-agent

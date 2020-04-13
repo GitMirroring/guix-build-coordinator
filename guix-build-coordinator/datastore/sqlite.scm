@@ -12,9 +12,11 @@
             datastore-update
             datastore-store-derivation
             datastore-store-build
+            datastore-find-build
             datastore-new-agent
             datastore-list-agents
             datastore-find-agent
+            datastore-find-derivation-outputs
             datastore-new-agent-password
             datastore-agent-password-exists?
             datastore-list-unprocessed-builds
@@ -169,6 +171,35 @@ WHERE agent_id = :agent_id AND password = :password")))
      (insert-build db uuid derivation-name priority)
      (sqlite-exec db "COMMIT TRANSACTION;")))
   #t)
+
+(define-method (datastore-find-build
+                (datastore <sqlite-datastore>)
+                uuid)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT uuid, derivation_name, priority, processed
+FROM builds
+WHERE uuid = :uuid")))
+
+       (sqlite-bind-arguments
+        statement
+        #:uuid uuid)
+
+       (let ((result
+              (match (sqlite-step statement)
+                (#(uuid derivation_name priority processed)
+                 `((uuid            . ,uuid)
+                   (derivation-name . ,derivation_name)
+                   (priority        . ,priority)
+                   (processed       . ,processed))))))
+         (sqlite-reset statement)
+
+         result)))))
 
 (define-method (datastore-update
                 (datastore <sqlite-datastore>))
@@ -428,6 +459,35 @@ SELECT name, id FROM derivation_outputs WHERE derivation_name = :derivation_name
       (sqlite-reset statement)
 
       outputs)))
+
+(define-method (datastore-find-derivation-outputs
+                (datastore <sqlite-datastore>)
+                derivation-name)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT name, output
+FROM derivation_outputs
+WHERE derivation_name = :derivation_name")))
+
+       (sqlite-bind-arguments
+        statement
+        #:derivation_name derivation-name)
+
+       (let ((result
+              (sqlite-map
+               (match-lambda
+                 (#(name output)
+                  `((name   . ,name)
+                    (output . ,output))))
+               statement)))
+         (sqlite-reset statement)
+
+         result)))))
 
 (define (insert-derivation-and-return-outputs db derivation)
   (define derivation-name
