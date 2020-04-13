@@ -21,6 +21,7 @@
 (define-module (guix-build-coordinator agent-messaging http)
   #:use-module (srfi srfi-11)
   #:use-module (ice-9 match)
+  #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 binary-ports)
   #:use-module (system repl error-handling)
   #:use-module (web server)
@@ -31,12 +32,16 @@
   #:use-module (web request)
   #:use-module (web response)
   #:use-module (web uri)
+  #:use-module (guix lzlib)
   #:use-module (guix base64)
+  #:use-module (guix serialization)
+  #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator datastore)
   #:use-module (guix-build-coordinator coordinator)
   #:export (http-agent-messaging-start-server
 
             submit-status
+            submit-output
             fetch-builds-for-agent))
 
 (define (fixed/read-request-body r)
@@ -159,6 +164,23 @@ port. Also, the port used can be changed by passing the --port option.\n"
            (render-json
             "access denied"
             #:code 403)))
+      (('PUT "build" uuid "output" output-name)
+       (let ((agent-id-for-build
+              (datastore-agent-for-build datastore uuid)))
+         (if (authenticated? agent-id-for-build request)
+             (begin
+               (call-with-output-file "/dev/null"
+                 (lambda (output-port)
+                   (let loop ((line (get-line body)))
+                     (unless (eof-object? line)
+                       (base64-decode line
+                                      base64-alphabet
+                                      output-port)
+                       (loop (get-line body))))))
+               (no-content))
+             (render-json
+              "access denied"
+              #:code 403))))
       (_
        (render-json
         "not-found"
@@ -211,6 +233,55 @@ port. Also, the port used can be changed by passing the --port option.\n"
                  #:headers
                  `((Authorization . ,auth-value)))))
     (json-string->scm (utf8->string body))))
+
+(define (submit-output coordinator-uri agent-uuid password
+                       build-id output-name file)
+  (define auth-value
+    (string-append
+     "Basic "
+     (base64-encode
+      (string->utf8
+       (string-append agent-uuid ":" password)))))
+
+  (define uri
+    (coordinator-uri-for-path
+     coordinator-uri
+     (string-append "/build/" build-id "/output/" output-name)))
+
+  (define (write-body-for-file file port)
+    (call-with-lzip-output-port
+        (make-base64-output-port port)
+      (lambda (port)
+        (write-file file port))
+      #:level 9))
+
+  (let* ((port (open-socket-for-uri uri))
+         (request
+          (build-request
+           uri
+           #:method 'PUT
+           #:version '(1 . 1)
+           #:headers `((connection close)
+                       (Transfer-Encoding . "chunked")
+                       (Authorization . ,auth-value))
+           #:port port)))
+
+    (let ((request (write-request request port)))
+      (let ((chunked-output-port
+             (make-chunked-output-port
+              (request-port request)
+              ;; The number of bytes produced when the base64 port flushes
+              ;; it's buffer
+              #:buffering 9343
+              #:keep-alive? #t)))
+        (write-body-for-file file chunked-output-port)
+        (close-port chunked-output-port))
+
+      (let ((response (read-response port)))
+        (let ((body (read-response-body response)))
+          (close-port port)
+          (values response
+                  body))))))
 
 (define (fetch-builds-for-agent coordinator-uri agent-uuid password)
   (define auth-value
