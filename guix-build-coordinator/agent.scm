@@ -49,7 +49,11 @@
                             (post-build uuid coordinator-uri password
                                         (assoc-ref build "uuid")
                                         derivation-name))
-                          (simple-format #t "failure: ~A\n" pre-build-status)))))
+                          (begin
+                            (simple-format #t "failure: ~A\n" pre-build-status)
+                            (report-setup-failure coordinator-uri uuid password
+                                                  (assoc-ref build "uuid")
+                                                  pre-build-status))))))
                 builds))
 
     (sleep 5)))
@@ -99,7 +103,8 @@
         (if (null? missing-inputs)
             '((result . success))
             `((result         . failure)
-              (missing-inputs . ,missing-inputs)))))))
+              (failure_reason . missing_inputs)
+              (missing_inputs . ,(list->vector missing-inputs))))))))
 
 (define (perform-build derivation-name)
   (with-store store

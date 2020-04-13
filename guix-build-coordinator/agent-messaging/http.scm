@@ -43,6 +43,7 @@
 
             submit-status
             submit-build-result
+            report-setup-failure
             submit-output
             fetch-builds-for-agent))
 
@@ -173,6 +174,19 @@ port. Also, the port used can be changed by passing the --port option.\n"
              (begin
                (handle-build-result datastore agent-id-for-build uuid
                                     (json-string->scm (utf8->string body)))
+               (render-json
+                "message received"))
+             (render-json
+              "access denied"
+              #:code 403))))
+      (('POST "build" uuid "report-setup-failure")
+       (let ((agent-id-for-build
+              (datastore-agent-for-build datastore uuid)))
+         (if (authenticated? agent-id-for-build request)
+             (begin
+               (handle-setup-failure-report
+                datastore agent-id-for-build uuid
+                (json-string->scm (utf8->string body)))
                (render-json
                 "message received"))
              (render-json
@@ -318,6 +332,29 @@ port. Also, the port used can be changed by passing the --port option.\n"
                  uri
                  #:method 'PUT                        ; TODO Should be PATCH
                  #:body (scm->json-string result)
+                 #:headers
+                 `((Authorization . ,auth-value)))))
+    (json-string->scm (utf8->string body))))
+
+(define (report-setup-failure coordinator-uri agent-uuid password
+                              build-id report)
+  (define auth-value
+    (string-append
+     "Basic "
+     (base64-encode
+      (string->utf8
+       (string-append agent-uuid ":" password)))))
+
+  (define uri
+    (coordinator-uri-for-path
+     coordinator-uri
+     (string-append "/build/" build-id "/report-setup-failure")))
+
+  (let-values (((response body)
+                (http-request
+                 uri
+                 #:method 'POST
+                 #:body (scm->json-string report)
                  #:headers
                  `((Authorization . ,auth-value)))))
     (json-string->scm (utf8->string body))))

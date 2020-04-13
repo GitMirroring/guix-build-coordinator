@@ -33,7 +33,8 @@
             agent-details
 
             build-output-file-location
-            handle-build-result))
+            handle-build-result
+            handle-setup-failure-report))
 
 (define* (submit-build datastore derivation-file
                        #:key
@@ -136,3 +137,18 @@
                                       "success"
                                       "failure")
                                   #f))) ; TODO
+
+(define (handle-setup-failure-report datastore agent-id build-id report-json)
+  (let ((failure-reason (assoc-ref report-json "failure_reason")))
+    (if (string=? failure-reason "missing_inputs")
+        ;; For missing inputs, we need to store the inputs that were missing,
+        ;; so that has a special function
+        (datastore-store-setup-failure/missing-inputs
+         datastore
+         build-id
+         agent-id
+         (vector->list (assoc-ref report-json "missing_inputs")))
+        (datastore-store-setup-failure datastore
+                                       build-id
+                                       agent-id
+                                       failure-reason))))
