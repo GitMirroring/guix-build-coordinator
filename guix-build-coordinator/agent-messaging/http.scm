@@ -74,9 +74,10 @@ if there was no request body."
    (lambda ()
      (run-server
       (lambda (request body)
-        (format #f "~a ~a\n"
-                (request-method request)
-                (uri-path (request-uri request)))
+        (display
+         (format #f "~4a ~a\n"
+                 (request-method request)
+                 (uri-path (request-uri request))))
         (apply values
                (controller request
                            (cons (request-method request)
