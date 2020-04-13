@@ -19,6 +19,7 @@
             datastore-agent-password-exists?
             datastore-list-unprocessed-builds
             datastore-list-agent-builds
+            datastore-agent-for-build
             datastore-replace-build-allocation-plan
             datastore-allocate-builds-to-agent
             datastore-list-allocation-plan-builds))
@@ -341,6 +342,32 @@ WHERE allocated_builds.agent_id = :agent_id")))
          (sqlite-reset statement)
 
          builds)))))
+
+(define-method (datastore-agent-for-build
+                (datastore <sqlite-datastore>)
+                build-id)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT agent_id
+FROM allocated_builds
+WHERE build_id = :build_id")))
+
+       (sqlite-bind-arguments
+        statement
+        #:build_id build-id)
+
+       (let ((result
+              (match (sqlite-step statement)
+                (#(agent-id) agent-id)
+                (#f #f))))
+         (sqlite-reset statement)
+
+         result)))))
 
 (define (db-open database)
   (define flags

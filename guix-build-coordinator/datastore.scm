@@ -13,6 +13,7 @@
                datastore-agent-password-exists?
                datastore-list-unprocessed-builds
                datastore-list-agent-builds
+               datastore-agent-for-build
                datastore-replace-build-allocation-plan
                datastore-allocate-builds-to-agent
                datastore-list-allocation-plan-builds)
