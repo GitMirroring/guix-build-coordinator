@@ -35,6 +35,7 @@
             fetch-builds
             agent-details
             make-build-allocator-channel
+            make-hook-channel
 
             build-output-file-location
             handle-build-result
@@ -100,6 +101,37 @@
 
     channel))
 
+(define (make-hook-channel datastore hooks)
+  (let ((channel (make-channel)))
+    (call-with-new-thread
+     (lambda ()
+       (let loop ((message (get-message channel)))
+         (match message
+           (('build-success build-id)
+            (catch
+              #t
+              (lambda ()
+                ((assq-ref hooks 'build-success) datastore build-id))
+              (lambda (key . args)
+                (simple-format #t "error: running build-success hook: ~A ~A\n"
+                               key args)
+                #f)))
+           (('build-failure build-id)
+            (catch
+              #t
+              (lambda ()
+                ((assq-ref hooks 'build-failure) datastore build-id))
+              (lambda (key . args)
+                (simple-format #t "error: running build-failure hook: ~A ~A\n"
+                               key args)
+                #f)))
+           (unknown
+            (simple-format #t "error: hooks: unknown message: ~A\n"
+                           unknown)))
+         (loop (get-message channel)))))
+
+    channel))
+
 (define (fetch-builds datastore agent)
   (let ((builds (datastore-list-allocation-plan-builds
                  datastore
@@ -128,7 +160,8 @@
                    (basename output)
                    ".nar.lz")))
 
-(define (handle-build-result datastore agent-id build-id result-json)
+(define (handle-build-result datastore hook-channel
+                             agent-id build-id result-json)
   (let ((result (assoc-ref result-json "result")))
     (datastore-store-build-result datastore
                                   build-id
@@ -136,7 +169,14 @@
                                   (if (string=? result "success")
                                       "success"
                                       "failure")
-                                  #f))) ; TODO
+                                  #f) ;; TODO
+
+    (put-message hook-channel
+                 (list (if (string=? result "success")
+                           'build-success
+                           'build-failure)
+                       build-id))))
+
 
 (define (handle-setup-failure-report datastore agent-id build-id report-json)
   (let ((failure-reason (assoc-ref report-json "failure_reason")))
