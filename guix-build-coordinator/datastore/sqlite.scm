@@ -547,7 +547,10 @@ WHERE allocated_builds.agent_id = :agent_id")))
              "
 SELECT agent_id
 FROM allocated_builds
-WHERE build_id = :build_id")))
+WHERE allocated_builds.build_id = :build_id
+UNION SELECT agent_id
+FROM build_results
+WHERE build_results.build_id = :build_id")))
 
        (sqlite-bind-arguments
         statement
