@@ -20,7 +20,10 @@
             datastore-fetch-setup-failures
             datastore-store-setup-failure
             datastore-store-setup-failure/missing-inputs
+            datastore-list-setup-failure-missing-inputs
+            datastore-find-derivation-inputs
             datastore-find-derivation-outputs
+            datastore-list-builds-for-output
             datastore-new-agent-password
             datastore-agent-password-exists?
             datastore-list-unprocessed-builds
@@ -322,6 +325,32 @@ INSERT INTO setup_failure_missing_inputs (
          (sqlite-exec db "COMMIT TRANSACTION;")))))
   #t)
 
+(define-method (datastore-list-setup-failure-missing-inputs
+                (datastore <sqlite-datastore>)
+                setup-failure-id)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT missing_input_store_path
+FROM setup_failure_missing_inputs
+WHERE setup_failure_id = :id")))
+
+       (sqlite-bind-arguments
+        statement
+        #:id setup-failure-id)
+
+       (let ((result (sqlite-map
+                      (match-lambda
+                        (#(missing-input) missing-input))
+                      statement)))
+         (sqlite-reset statement)
+
+         result)))))
+
 (define-method (datastore-store-setup-failure
                 (datastore <sqlite-datastore>)
                 build-id
@@ -360,6 +389,42 @@ WHERE uuid = :uuid")))
                    (derivation-name . ,derivation_name)
                    (priority        . ,priority)
                    (processed       . ,processed))))))
+         (sqlite-reset statement)
+
+         result)))))
+
+(define-method (datastore-list-builds-for-output
+                (datastore <sqlite-datastore>)
+                output)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT uuid, builds.derivation_name, priority, processed, result
+FROM builds
+INNER JOIN build_results
+  ON builds.uuid = build_results.build_id
+INNER JOIN derivation_outputs
+  ON builds.derivation_name = derivation_outputs.derivation_name
+WHERE derivation_outputs.output = :output")))
+
+       (sqlite-bind-arguments
+        statement
+        #:output output)
+
+       (let ((result
+              (sqlite-map
+               (match-lambda
+                 (#(uuid derivation priority processed result)
+                  `((uuid            . ,uuid)
+                    (derivation      . ,derivation)
+                    (priority        . ,priority)
+                    (processed       . ,processed)
+                    (result          . ,result))))
+               statement)))
          (sqlite-reset statement)
 
          result)))))
@@ -709,6 +774,39 @@ WHERE derivation_name = :derivation_name")))
                  (#(name output)
                   `((name   . ,name)
                     (output . ,output))))
+               statement)))
+         (sqlite-reset statement)
+
+         result)))))
+
+(define-method (datastore-find-derivation-inputs
+                (datastore <sqlite-datastore>)
+                derivation-name)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT derivation_outputs.derivation_name,
+       derivation_outputs.name, derivation_outputs.output
+FROM derivation_inputs
+INNER JOIN derivation_outputs
+  ON derivation_inputs.derivation_output_id = derivation_outputs.id
+WHERE derivation_inputs.derivation_name = :derivation_name")))
+
+       (sqlite-bind-arguments
+        statement
+        #:derivation_name derivation-name)
+
+       (let ((result
+              (sqlite-map
+               (match-lambda
+                 (#(derivation output-name output)
+                  `((derivation  . ,derivation)
+                    (output_name . ,output-name)
+                    (output      . ,output))))
                statement)))
          (sqlite-reset statement)
 
