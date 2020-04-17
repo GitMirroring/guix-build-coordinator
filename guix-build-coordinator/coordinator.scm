@@ -132,6 +132,17 @@
                 (simple-format #t "error: running build-failure hook: ~A ~A\n"
                                key args)
                 #f)))
+           (('build-missing-inputs build-id missing-inputs)
+            (catch
+              #t
+              (lambda ()
+                ((assq-ref hooks 'build-missing-inputs) datastore build-id
+                                                        missing-inputs))
+              (lambda (key . args)
+                (simple-format
+                 #t "error: running build-missing-inputs hook: ~A ~A\n"
+                 key args)
+                #f)))
            (unknown
             (simple-format #t "error: hooks: unknown message: ~A\n"
                            unknown)))
@@ -185,16 +196,24 @@
                        build-id))))
 
 
-(define (handle-setup-failure-report datastore agent-id build-id report-json)
+(define (handle-setup-failure-report datastore hook-channel
+                                     agent-id build-id report-json)
   (let ((failure-reason (assoc-ref report-json "failure_reason")))
     (if (string=? failure-reason "missing_inputs")
         ;; For missing inputs, we need to store the inputs that were missing,
         ;; so that has a special function
-        (datastore-store-setup-failure/missing-inputs
-         datastore
-         build-id
-         agent-id
-         (vector->list (assoc-ref report-json "missing_inputs")))
+        (let ((missing-inputs
+               (vector->list (assoc-ref report-json "missing_inputs"))))
+          (datastore-store-setup-failure/missing-inputs datastore
+                                                        build-id
+                                                        agent-id
+                                                        missing-inputs)
+
+          (put-message hook-channel
+                       (list 'build-missing-inputs
+                             build-id
+                             missing-inputs)))
+
         (datastore-store-setup-failure datastore
                                        build-id
                                        agent-id
