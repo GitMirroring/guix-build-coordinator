@@ -1,31 +1,35 @@
 (define-module (guix-build-coordinator datastore)
   #:use-module (srfi srfi-1)
   #:use-module (oop goops)
-  #:duplicates (merge-generics)
   #:use-module (guix-build-coordinator datastore abstract)
   #:use-module (guix-build-coordinator datastore sqlite)
-  ;; #:use-module (guix-build-coordinator datastore postgresql)
-  #:re-export (datastore-store-derivation
-               datastore-store-build
-               datastore-new-agent
-               datastore-list-agents
-               datastore-find-agent
-               datastore-store-build-result
-               datastore-fetch-setup-failures
-               datastore-store-setup-failure
-               datastore-store-setup-failure/missing-inputs
-               datastore-new-agent-password
-               datastore-agent-password-exists?
-               datastore-find-build
-               datastore-list-unprocessed-builds
-               datastore-list-agent-builds
-               datastore-find-derivation-outputs
-               datastore-agent-for-build
-               datastore-replace-build-allocation-plan
-               datastore-allocate-builds-to-agent
-               datastore-list-allocation-plan-builds)
+  #:use-module (guix-build-coordinator datastore postgresql)
+  #:duplicates (merge-generics)
   #:export (database-uri->datastore
             datastore-find-build-output))
+
+(re-export datastore-store-derivation)
+(re-export datastore-store-build)
+(re-export datastore-new-agent)
+(re-export datastore-list-agents)
+(re-export datastore-find-agent)
+(re-export datastore-store-build-result)
+(re-export datastore-fetch-setup-failures)
+(re-export datastore-store-setup-failure)
+(re-export datastore-store-setup-failure/missing-inputs)
+(re-export datastore-list-setup-failure-missing-inputs)
+(re-export datastore-new-agent-password)
+(re-export datastore-agent-password-exists?)
+(re-export datastore-find-build)
+(re-export datastore-list-unprocessed-builds)
+(re-export datastore-list-agent-builds)
+(re-export datastore-find-derivation-outputs)
+(re-export datastore-find-derivation-inputs)
+(re-export datastore-list-builds-for-output)
+(re-export datastore-agent-for-build)
+(re-export datastore-replace-build-allocation-plan)
+(re-export datastore-allocate-builds-to-agent)
+(re-export datastore-list-allocation-plan-builds)
 
 (define (database-uri->datastore database)
   (cond
