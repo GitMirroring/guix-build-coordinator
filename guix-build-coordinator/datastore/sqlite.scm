@@ -49,10 +49,16 @@
     (slot-set!
      datastore
      'worker-thread-channel
-     (make-worker-thread-channel (lambda ()
-                                   (list (db-open database-file)))
-                                 #:parallelism
-                                 (min (current-processor-count) 4)))
+     (make-worker-thread-channel
+      (lambda ()
+        (let ((db
+               (db-open database-file)))
+          (sqlite-exec db "PRAGMA journal_mode=WAL;")
+          (sqlite-exec db "PRAGMA busy_timeout = 5000;")
+          (list db)))
+
+      #:parallelism
+      (min (current-processor-count) 4)))
 
     datastore))
 

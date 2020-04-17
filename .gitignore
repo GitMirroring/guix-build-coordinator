@@ -19,6 +19,8 @@ pre-inst-env
 .local.envrc
 
 *.db
+*.db-shm
+*.db-wal
 
 scripts/guix-build-coordinator
 scripts/guix-build-coordinator-agent
