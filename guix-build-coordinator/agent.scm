@@ -58,9 +58,10 @@
                             (report-setup-failure coordinator-uri uuid password
                                                   (assoc-ref build "uuid")
                                                   pre-build-status))))))
-                builds))
+                builds)
 
-    (sleep 5)))
+      (when (null? builds)
+        (sleep 5)))))
 
 (define (pre-build-process derivation-name)
   (define (find-missing-inputs inputs)
