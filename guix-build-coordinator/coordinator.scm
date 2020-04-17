@@ -34,7 +34,7 @@
             new-agent-password
             fetch-builds
             agent-details
-            make-build-allocator-channel
+            make-build-allocator-thread
             make-hook-channel
 
             build-output-file-location
@@ -91,15 +91,22 @@
    (basic-build-allocation-strategy datastore))
   #t)
 
-(define (make-build-allocator-channel datastore)
-  (let ((channel (make-channel)))
-    (call-with-new-thread
-     (lambda ()
-       (let loop ((message (get-message channel)))
-         (allocate-builds datastore)
-         (loop (get-message channel)))))
+(define (make-build-allocator-thread datastore)
+  (define mtx (make-mutex))
+  (define v (make-condition-variable))
 
-    channel))
+  (define (trigger-build-allocation)
+    (signal-condition-variable v))
+
+  (call-with-new-thread
+   (lambda ()
+     (while #t
+       (with-mutex mtx
+         (wait-condition-variable v mtx)
+         (allocate-builds datastore)))))
+
+  trigger-build-allocation)
+
 
 (define (make-hook-channel datastore hooks)
   (let ((channel (make-channel)))

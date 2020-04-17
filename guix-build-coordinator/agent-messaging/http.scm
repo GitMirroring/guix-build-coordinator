@@ -72,15 +72,13 @@ if there was no request body."
 
 (define (http-agent-messaging-start-server port host secret-key-base
                                            datastore hooks)
-  (define build-allocator-channel
-    (make-build-allocator-channel datastore))
+  (define trigger-build-allocation
+    (make-build-allocator-thread datastore))
 
   (define hook-channel
     (make-hook-channel datastore hooks))
 
-  (define (trigger-build-allocation)
-    (put-message build-allocator-channel #t))
-
+  (trigger-build-allocation)
   (call-with-error-handling
    (lambda ()
      (run-server
