@@ -99,7 +99,7 @@ if there was no request body."
                            datastore
                            trigger-build-allocation
                            hook-channel)))
-      'http
+      'fibers
       (list #:host host
             #:port port)))
    #:on-error 'backtrace
