@@ -14,6 +14,7 @@
             datastore-store-build
             datastore-find-build
             datastore-store-build-result
+            datastore-list-build-outputs
             datastore-new-agent
             datastore-list-agents
             datastore-find-agent
@@ -826,6 +827,44 @@ WHERE derivation_name = :derivation_name")))
                  (#(name output)
                   `((name   . ,name)
                     (output . ,output))))
+               statement)))
+         (sqlite-reset statement)
+
+         result)))))
+
+(define-method (datastore-list-build-outputs
+                (datastore <sqlite-datastore>)
+                build-id)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT name, output, hash, size, store_references
+FROM builds
+INNER JOIN derivation_outputs
+  ON builds.derivation_name = derivation_outputs.derivation_name
+INNER JOIN output_metadata
+  ON output_metadata.derivation_output_id = derivation_outputs.id
+ AND output_metadata.build_id = builds.uuid
+WHERE builds.uuid = :build_id")))
+
+       (sqlite-bind-arguments
+        statement
+        #:build_id build-id)
+
+       (let ((result
+              (sqlite-map
+               (match-lambda
+                 (#(name output hash size store_references)
+                  `((name       . ,name)
+                    (output     . ,output)
+                    (hash       . ,hash)
+                    (size       . ,size)
+                    (references . ,(list->vector
+                                    (string-split store_references #\space))))))
                statement)))
          (sqlite-reset statement)
 

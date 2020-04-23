@@ -15,6 +15,7 @@
 (re-export datastore-find-agent)
 (re-export datastore-store-build-result)
 (re-export datastore-fetch-setup-failures)
+(re-export datastore-list-build-outputs)
 (re-export datastore-store-setup-failure)
 (re-export datastore-store-setup-failure/missing-inputs)
 (re-export datastore-list-setup-failure-missing-inputs)
