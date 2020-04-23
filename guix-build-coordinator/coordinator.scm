@@ -180,14 +180,19 @@
 
 (define (handle-build-result datastore hook-channel
                              agent-id build-id result-json)
-  (let ((result (assoc-ref result-json "result")))
+  (let* ((result (assoc-ref result-json "result"))
+         (success? (string=? result "success")))
     (datastore-store-build-result datastore
                                   build-id
                                   agent-id
-                                  (if (string=? result "success")
+                                  (if success?
                                       "success"
                                       "failure")
-                                  #f) ;; TODO
+                                  #f    ; failure reason, TODO
+                                  (if success?
+                                      (vector->list
+                                       (assoc-ref result-json "outputs"))
+                                      #f))
 
     (put-message hook-channel
                  (list (if (string=? result "success")

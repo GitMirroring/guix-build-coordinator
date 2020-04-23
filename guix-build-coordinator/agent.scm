@@ -26,6 +26,7 @@
   #:use-module (web http)
   #:use-module (guix store)
   #:use-module (guix derivations)
+  #:use-module (guix base32)
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator agent-messaging http)
   #:export (run-agent))
@@ -145,13 +146,29 @@
 
 (define (post-build uuid coordinator-uri password
                     build-id derivation)
-  (for-each
-   (match-lambda
-     ((output-name . output)
-      (submit-output coordinator-uri uuid password
-                     build-id output-name
-                     (derivation-output-path output))))
-   (derivation-outputs (read-derivation-from-file derivation)))
+  (let ((output-details
+         (map
+          (match-lambda
+            ((output-name . output)
+             (submit-output coordinator-uri uuid password
+                            build-id output-name
+                            (derivation-output-path output))
 
-  (submit-build-result coordinator-uri uuid password build-id
-                       '((result . success))))
+             (let ((path-info (with-store store
+                                (query-path-info
+                                 store
+                                 (derivation-output-path output)))))
+               `((name       . ,output-name)
+                 (hash       . ,(bytevector->nix-base32-string
+                                 (path-info-hash path-info)))
+                 (size       . ,(path-info-nar-size path-info))
+                 (references . ,(list->vector
+                                 (map basename
+                                      (path-info-references path-info))))))))
+
+          (derivation-outputs (read-derivation-from-file derivation)))))
+
+    (submit-build-result
+     coordinator-uri uuid password build-id
+     `((result  . success)
+       (outputs . ,(list->vector output-details))))))

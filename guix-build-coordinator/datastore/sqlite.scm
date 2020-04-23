@@ -204,7 +204,8 @@ WHERE agent_id = :agent_id AND password = :password")))
                 build-id
                 agent-id
                 result
-                failure-reason)
+                failure-reason
+                output-metadata)
   (define (insert-build-result db build-id agent-id result failure-reason)
     (sqlite-exec
      db
@@ -239,6 +240,54 @@ DELETE FROM allocated_builds WHERE build_id = '"
       "
 UPDATE builds SET processed = 1 WHERE uuid = '" build-id "'")))
 
+  (define (store-output-metadata
+           db
+           build-id
+           output-metadata)
+    (define (name->output-id name)
+      (let ((statement
+             (sqlite-prepare
+              db
+              "
+SELECT derivation_outputs.id
+FROM derivation_outputs
+INNER JOIN builds
+  ON builds.derivation_name = derivation_outputs.derivation_name
+WHERE builds.uuid = :build_id AND derivation_outputs.name = :name")))
+
+        (sqlite-bind-arguments
+         statement
+         #:build_id build-id
+         #:name name)
+
+        (match (sqlite-step statement)
+          (#(id)
+           (sqlite-reset statement)
+
+           id))))
+
+    (sqlite-exec
+     db
+     (string-append
+      "
+INSERT INTO output_metadata (build_id, derivation_output_id,
+                             hash, size, store_references)
+VALUES "
+      (string-join
+       (map (lambda (output)
+              (simple-format
+               #f "('~A', ~A, '~A', ~A, '~A')"
+               build-id
+               (name->output-id (assoc-ref output "name"))
+               (assoc-ref output "hash")
+               (assoc-ref output "size")
+               (string-join
+                (vector->list (assoc-ref output "references"))
+                " ")))
+            output-metadata)
+       ", ")))
+    #t)
+
   (call-with-worker-thread
    (slot-ref datastore 'worker-thread-channel)
    (lambda (db)
@@ -253,6 +302,8 @@ UPDATE builds SET processed = 1 WHERE uuid = '" build-id "'")))
          (insert-build-result db build-id agent-id result failure-reason)
          (remove-build-allocation db build-id agent-id)
          (mark-build-as-processed db build-id)
+         (when output-metadata
+           (store-output-metadata db build-id output-metadata))
          (sqlite-exec db "COMMIT TRANSACTION;")))))
   #t)
 
