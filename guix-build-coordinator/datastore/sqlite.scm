@@ -21,6 +21,7 @@
             datastore-store-setup-failure
             datastore-store-setup-failure/missing-inputs
             datastore-list-setup-failure-missing-inputs
+            datastore-find-derivation-system
             datastore-find-derivation-inputs
             datastore-find-derivation-outputs
             datastore-list-builds-for-output
@@ -829,6 +830,31 @@ WHERE derivation_name = :derivation_name")))
          (sqlite-reset statement)
 
          result)))))
+
+(define-method (datastore-find-derivation-system
+                (datastore <sqlite-datastore>)
+                derivation-name)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT system
+FROM derivations
+WHERE name = :name")))
+
+       (sqlite-bind-arguments
+        statement
+        #:name derivation-name)
+
+       (let ((system
+              (match (sqlite-step statement)
+                (#(system) system))))
+         (sqlite-reset statement)
+
+         system)))))
 
 (define-method (datastore-find-derivation-inputs
                 (datastore <sqlite-datastore>)

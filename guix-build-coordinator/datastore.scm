@@ -24,6 +24,7 @@
 (re-export datastore-list-unprocessed-builds)
 (re-export datastore-list-agent-builds)
 (re-export datastore-find-derivation-outputs)
+(re-export datastore-find-derivation-system)
 (re-export datastore-find-derivation-inputs)
 (re-export datastore-list-builds-for-output)
 (re-export datastore-agent-for-build)
