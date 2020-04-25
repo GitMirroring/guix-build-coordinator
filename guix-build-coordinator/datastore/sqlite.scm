@@ -721,6 +721,7 @@ INNER JOIN build_allocation_plan
 WHERE build_allocation_plan.agent_id = :agent_id
   AND builds.processed = 0
   AND builds.uuid NOT IN (SELECT build_id FROM allocated_builds)
+ORDER BY build_allocation_plan.ordering ASC
 LIMIT :limit")))
 
        (sqlite-bind-arguments
