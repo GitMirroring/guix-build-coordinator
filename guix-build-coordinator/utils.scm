@@ -7,6 +7,10 @@
   #:use-module (ice-9 binary-ports)
   #:use-module (rnrs bytevectors)
   #:use-module (web uri)
+  #:use-module (web http)
+  #:use-module (web client)
+  #:use-module (web request)
+  #:use-module (web response)
   #:use-module (gcrypt pk-crypto)
   #:use-module (gcrypt hash)
   #:use-module (gcrypt random)
@@ -22,6 +26,7 @@
             random-v4-uuid
 
             make-base64-output-port
+            call-with-streaming-http-request
 
             substitute-derivation
 
@@ -164,6 +169,39 @@ If already in the worker thread, call PROC immediately."
    #f
    #f
    close))
+
+(define* (call-with-streaming-http-request uri callback
+                                           #:key (headers '()))
+  (let* ((port (open-socket-for-uri uri))
+         (request
+          (build-request
+           uri
+           #:method 'PUT
+           #:version '(1 . 1)
+           #:headers `((connection close)
+                       (Transfer-Encoding . "chunked")
+                       ,@headers)
+           #:port port)))
+
+    (let ((request (write-request request port)))
+      (let* ((chunked-output-port
+              (make-chunked-output-port
+               (request-port request)
+               ;; The number of bytes produced when the base64 port flushes
+               ;; it's buffer
+               #:buffering 9343
+               #:keep-alive? #t))
+             (base64-output-port
+              (make-base64-output-port chunked-output-port)))
+        (callback base64-output-port)
+        (close-port base64-output-port)
+        (close-port chunked-output-port))
+
+      (let ((response (read-response port)))
+        (let ((body (read-response-body response)))
+          (close-port port)
+          (values response
+                  body))))))
 
   (define (substitute-derivation derivation-name)
     (catch #t

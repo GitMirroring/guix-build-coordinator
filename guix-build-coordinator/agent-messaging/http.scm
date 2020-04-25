@@ -300,40 +300,14 @@ port. Also, the port used can be changed by passing the --port option.\n"
      coordinator-uri
      (string-append "/build/" build-id "/output/" output-name)))
 
-  (define (write-body-for-file file port)
-    (call-with-lzip-output-port
-        (make-base64-output-port port)
-      (lambda (port)
-        (write-file file port))
-      #:level 9))
-
-  (let* ((port (open-socket-for-uri uri))
-         (request
-          (build-request
-           uri
-           #:method 'PUT
-           #:version '(1 . 1)
-           #:headers `((connection close)
-                       (Transfer-Encoding . "chunked")
-                       (Authorization . ,auth-value))
-           #:port port)))
-
-    (let ((request (write-request request port)))
-      (let ((chunked-output-port
-             (make-chunked-output-port
-              (request-port request)
-              ;; The number of bytes produced when the base64 port flushes
-              ;; it's buffer
-              #:buffering 9343
-              #:keep-alive? #t)))
-        (write-body-for-file file chunked-output-port)
-        (close-port chunked-output-port))
-
-      (let ((response (read-response port)))
-        (let ((body (read-response-body response)))
-          (close-port port)
-          (values response
-                  body))))))
+  (call-with-streaming-http-request
+   uri
+   (lambda (port)
+     (call-with-lzip-output-port port
+       (lambda (port)
+         (write-file file port))
+       #:level 9))
+   #:headers `((Authorization . ,auth-value))))
 
 (define (submit-build-result coordinator-uri agent-uuid password
                              build-id result)
