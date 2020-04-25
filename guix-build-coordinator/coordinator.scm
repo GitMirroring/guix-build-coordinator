@@ -44,7 +44,9 @@
 (define* (submit-build datastore derivation-file
                        #:key
                        requested-uuid
-                       (priority 0))
+                       (priority 0)
+                       (defer-allocation? #f)
+                       (ensure-all-related-derivations-have-builds? #f))
   (unless (file-exists? derivation-file)
     (substitute-derivation derivation-file))
 
@@ -55,12 +57,33 @@
 
     (datastore-store-derivation datastore derivation)
 
+    (when ensure-all-related-derivations-have-builds?
+      (let ((related-derivations
+             (datastore-list-related-derivations-with-no-build datastore
+                                                               derivation-file)))
+        (for-each
+         (lambda (related-derivation)
+           (let ((related-uuid (random-v4-uuid)))
+             (simple-format #t "submtiting ~A for related ~A\n"
+                            related-uuid
+                            related-derivation)
+             (datastore-store-build datastore
+                                    related-derivation
+                                    related-uuid
+                                    ;; Let the scheduler take care of
+                                    ;; the prioritisation
+                                    0)))
+         related-derivations)))
+
     (datastore-store-build datastore
                            derivation-file
                            uuid
                            priority)
 
-    (allocate-builds datastore)
+    (unless defer-allocation?
+      ;; This can be removed once allocation in the main coordinator process can
+      ;; be triggered
+      (allocate-builds datastore))
 
     uuid))
 

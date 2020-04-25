@@ -64,6 +64,31 @@
           ("" #f)
           (_ #t)))))
 
+(define %build-options
+  (list (option '("priority") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'priority
+                              (string->number arg)
+                              result)))
+        (option '("ignore-if-build-for-derivation-exists") #f #f
+                (lambda (opt name _ result)
+                  (alist-cons 'ignore-if-build-for-derivation-exists #t result)))
+        (option '("ensure-all-related-derivations-have-builds") #f #f
+                (lambda (opt name _ result)
+                  (alist-cons 'ensure-all-related-derivations-have-builds
+                              #t
+                              result)))
+        (option '("defer-allocation") #f #f
+                (lambda (opt name _ result)
+                  (alist-cons 'defer-allocation #t result)))))
+
+
+(define %build-option-defaults
+  `((priority                                   . 0)
+    (ignore-if-build-for-derivation-exists      . #f)
+    (ensure-all-related-derivations-have-builds . #f)
+    (defer-allocation                           . #f)))
+
 (define %service-options
   (list (option '("pid-file") #t #f
                 (lambda (opt name arg result)
@@ -135,16 +160,37 @@
 
 (match (cdr (program-arguments))
   (("build" rest ...)
-   (let ((opts (parse-options %base-options %base-option-defaults rest)))
+   (let ((opts (parse-options (append %build-options
+                                      %base-options)
+                              (append %build-option-defaults
+                                      %base-option-defaults)
+                              rest)))
 
      (match (assq-ref opts 'arguments)
        ((derivation-file)
+        (let ((datastore
+               (database-uri->datastore
+                (assq-ref opts 'database))))
 
-        (let ((uuid (submit-build
-                     (database-uri->datastore
-                      (assq-ref opts 'database))
-                     derivation-file)))
-          (simple-format #t "build submitted as ~A\n" uuid))))))
+          (when (assq-ref opts 'ignore-if-build-for-derivation-exists)
+            (let ((builds-for-derivation
+                   (datastore-list-builds-for-derivation datastore
+                                                         derivation-file)))
+              (unless (null? builds-for-derivation)
+                (simple-format #t "there are already ~A builds for ~A, skipping\n"
+                               (length builds-for-derivation)
+                               derivation-file)
+                (exit 0))))
+
+          (let ((uuid (submit-build
+                       datastore
+                       derivation-file
+                       #:priority (assq-ref opts 'priority)
+                       #:defer-allocation? (assq-ref opts 'defer-allocation)
+                       #:ensure-all-related-derivations-have-builds?
+                       (assq-ref
+                        opts 'ensure-all-related-derivations-have-builds))))
+            (simple-format #t "build submitted as ~A\n" uuid)))))))
   (("agent" "new" rest ...)
    (let ((opts (parse-options (append %agent-options
                                       %base-options)
