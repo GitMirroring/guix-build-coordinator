@@ -2,7 +2,8 @@ include guile.am
 
 bin_SCRIPTS =						\
   scripts/guix-build-coordinator			\
-  scripts/guix-build-coordinator-agent
+  scripts/guix-build-coordinator-agent			\
+  scripts/guix-build-coordinator-queue-builds-from-guix-data-service
 
 SOURCES =						\
   guix-build-coordinator/agent-messaging/http.scm	\

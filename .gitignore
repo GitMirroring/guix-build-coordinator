@@ -26,5 +26,6 @@ data/
 
 scripts/guix-build-coordinator
 scripts/guix-build-coordinator-agent
+scripts/guix-build-coordinator-queue-builds-from-guix-data-service
 
 guix-build-coordinator/config.scm

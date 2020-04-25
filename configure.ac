@@ -26,5 +26,9 @@ AC_CONFIG_FILES(
   [scripts/guix-build-coordinator-agent],
   [chmod +x scripts/guix-build-coordinator-agent]
 )
+AC_CONFIG_FILES(
+  [scripts/guix-build-coordinator-queue-builds-from-guix-data-service],
+  [chmod +x scripts/guix-build-coordinator-queue-builds-from-guix-data-service]
+)
 
 AC_OUTPUT
