@@ -47,13 +47,12 @@
                     (let ((pre-build-status (pre-build-process derivation-name)))
                       (if (eq? (assq-ref pre-build-status 'result) 'success)
                           (let ((result (perform-build derivation-name)))
-                            (if result
-                                (post-build uuid coordinator-uri password
-                                            (assoc-ref build "uuid")
-                                            derivation-name)
-                                (submit-build-result coordinator-uri uuid password
-                                                     (assoc-ref build "uuid")
-                                                     '((result . failure)))))
+                            ((if result
+                                 post-build-success
+                                 post-build-failure)
+                             uuid coordinator-uri password
+                             (assoc-ref build "uuid")
+                             derivation-name))
                           (begin
                             (simple-format #t "failure: ~A\n" pre-build-status)
                             (report-setup-failure coordinator-uri uuid password
@@ -144,8 +143,14 @@
 
         #f))))
 
-(define (post-build uuid coordinator-uri password
-                    build-id derivation)
+(define (post-build-failure uuid coordinator-uri password
+                            build-id derivation)
+  (submit-build-result coordinator-uri uuid password
+                       build-id
+                       '((result . failure))))
+
+(define (post-build-success uuid coordinator-uri password
+                            build-id derivation)
   (let ((output-details
          (map
           (match-lambda
