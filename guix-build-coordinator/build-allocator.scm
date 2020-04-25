@@ -85,13 +85,20 @@
               #t
               #f))))
 
+    (define (build-sorting-function-for-agent agent-id)
+      (lambda (a b)
+        (let ((a-priority (assq-ref a 'priority))
+              (b-priority (assq-ref b 'priority)))
+          (< b-priority a-priority))))
+
     (let ((result
            (append-map
             (lambda (agent-id)
               (log "considering builds for" agent-id)
               (let ((builds-for-agent
-                     (filter (filter-builds-for-agent agent-id)
-                             builds)))
+                     (sort (filter (filter-builds-for-agent agent-id)
+                                   builds)
+                           (build-sorting-function-for-agent agent-id))))
                 (map (lambda (build-id ordering)
                        (list build-id
                              agent-id
