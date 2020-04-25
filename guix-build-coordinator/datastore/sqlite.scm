@@ -497,7 +497,7 @@ WHERE uuid = :uuid")))
              "
 SELECT uuid, builds.derivation_name, priority, processed, result
 FROM builds
-INNER JOIN build_results
+LEFT JOIN build_results
   ON builds.uuid = build_results.build_id
 INNER JOIN derivation_outputs
   ON builds.derivation_name = derivation_outputs.derivation_name
