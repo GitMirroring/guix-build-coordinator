@@ -11,6 +11,7 @@
   #:export (sqlite-datastore
             datastore-update
             datastore-store-derivation
+            datastore-list-related-derivations-with-no-build
             datastore-store-build
             datastore-find-build
             datastore-list-builds-for-derivation
@@ -181,6 +182,43 @@ WHERE agent_id = :agent_id AND password = :password")))
          (insert-derivation-and-return-outputs db derivation)
          (sqlite-exec db "COMMIT TRANSACTION;")))))
   #t)
+
+(define-method (datastore-list-related-derivations-with-no-build
+                (datastore <sqlite-datastore>)
+                derivation)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+WITH RECURSIVE related_derivations(name) AS (
+  VALUES(:derivation)
+UNION
+  SELECT derivation_outputs.derivation_name
+  FROM derivation_outputs
+  INNER JOIN derivation_inputs
+    ON derivation_outputs.id = derivation_inputs.derivation_output_id
+  INNER JOIN related_derivations
+    ON related_derivations.name = derivation_inputs.derivation_name
+)
+SELECT name
+FROM related_derivations
+WHERE name != :derivation
+  AND name NOT IN (SELECT derivation_name FROM builds)")))
+
+       (sqlite-bind-arguments
+        statement
+        #:derivation derivation)
+
+       (let ((result (sqlite-map
+                      (match-lambda
+                        (#(derivation) derivation))
+                      statement)))
+         (sqlite-reset statement)
+
+         result)))))
 
 (define-method (datastore-store-build
                 (datastore <sqlite-datastore>)
