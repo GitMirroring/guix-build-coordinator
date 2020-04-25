@@ -33,6 +33,13 @@
                                (if (file-exists? install-dir)
                                    install-dir
                                    dev-dir)))
+           (build-logs-dir . ,(let ((install-dir
+                                     "/var/lib/guix-build-coordinator/build-logs")
+                                    (dev-dir
+                                     (string-append (getcwd) "/data/build-logs")))
+                                (if (file-exists? install-dir)
+                                    install-dir
+                                    dev-dir)))
 
            (sqitch        . "@sqitch@")
            (sqitch-psql   . "@psql@")

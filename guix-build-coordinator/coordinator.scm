@@ -38,6 +38,7 @@
             make-hook-channel
 
             build-output-file-location
+            build-log-file-location
             handle-build-result
             handle-setup-failure-report))
 
@@ -200,6 +201,15 @@
                    build-id "/outputs/" output-name "/"
                    (basename output)
                    ".nar.lz")))
+
+(define (build-log-file-location datastore build-id format)
+  (string-append (%config 'build-logs-dir) "/"
+                 build-id "/"
+                 (cond
+                  ((string=? format "bzip2") "log.bz2")
+                  ((string=? format "gzip")  "log.gz")
+                  (else
+                   (error "unknown log format" format)))))
 
 (define (handle-build-result datastore hook-channel
                              agent-id build-id result-json)

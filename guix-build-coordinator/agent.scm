@@ -47,6 +47,12 @@
                     (let ((pre-build-status (pre-build-process derivation-name)))
                       (if (eq? (assq-ref pre-build-status 'result) 'success)
                           (let ((result (perform-build derivation-name)))
+                            (and=> (derivation-log-file derivation-name)
+                                   (lambda (log-file)
+                                     (submit-log-file
+                                      coordinator-uri uuid password
+                                      (assoc-ref build "uuid")
+                                      log-file)))
                             ((if result
                                  post-build-success
                                  post-build-failure)
