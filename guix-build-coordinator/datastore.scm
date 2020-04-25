@@ -51,6 +51,7 @@
                    datastore
                    (assq-ref build 'derivation-name))))
     (any (lambda (output)
-           (when (string=? (assq-ref output 'name) output-name)
-             (assq-ref output 'output)))
+           (if (string=? (assq-ref output 'name) output-name)
+               (assq-ref output 'output)
+               #f))
          outputs)))
