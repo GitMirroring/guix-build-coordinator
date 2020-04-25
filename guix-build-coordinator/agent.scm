@@ -137,17 +137,17 @@
     (set-build-options store
                        #:use-substitutes? #f)
 
-    (catch #t
-      (lambda ()
-        (build-things store (list derivation-name))
-
+    (parameterize ((current-build-output-port (%make-void-port "w")))
+      (catch #t
+        (lambda ()
+          (build-things store (list derivation-name))
         #t)
       (lambda (key . args)
         (simple-format (current-error-port)
                        "error: build: ~A ~A\n"
                        key args)
 
-        #f))))
+        #f)))))
 
 (define (post-build-failure uuid coordinator-uri password
                             build-id derivation)
