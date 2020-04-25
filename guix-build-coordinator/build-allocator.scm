@@ -43,7 +43,8 @@
         (log "considering missing input:" output)
         (any (lambda (output-build)
                (let ((build-successful?
-                      (string=? (assq-ref output-build 'result)
+                      (string=? (or (assq-ref output-build 'result)
+                                    "unknown")
                                 "success")))
                  (when build-successful?
                    (log "found successful build:" (assq-ref output-build 'uuid)))
