@@ -712,12 +712,15 @@ WHERE build_id IN ("
      (let ((statement
             (sqlite-prepare
              db
+             ;; This needs to guard against the plan being out of date
              "
 SELECT builds.uuid, builds.derivation_name
 FROM builds
 INNER JOIN build_allocation_plan
   ON builds.uuid = build_allocation_plan.build_id
 WHERE build_allocation_plan.agent_id = :agent_id
+  AND builds.processed = 0
+  AND builds.uuid NOT IN (SELECT build_id FROM allocated_builds)
 LIMIT :limit")))
 
        (sqlite-bind-arguments
