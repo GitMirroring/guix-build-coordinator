@@ -22,6 +22,7 @@
 (re-export datastore-new-agent-password)
 (re-export datastore-agent-password-exists?)
 (re-export datastore-find-build)
+(re-export datastore-list-builds-for-derivation)
 (re-export datastore-list-unprocessed-builds)
 (re-export datastore-list-agent-builds)
 (re-export datastore-find-derivation-outputs)

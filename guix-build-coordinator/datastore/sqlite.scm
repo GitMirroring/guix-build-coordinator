@@ -13,6 +13,7 @@
             datastore-store-derivation
             datastore-store-build
             datastore-find-build
+            datastore-list-builds-for-derivation
             datastore-store-build-result
             datastore-list-build-outputs
             datastore-new-agent
@@ -477,6 +478,32 @@ WHERE derivation_outputs.output = :output")))
                     (priority        . ,priority)
                     (processed       . ,processed)
                     (result          . ,result))))
+               statement)))
+         (sqlite-reset statement)
+
+         result)))))
+
+(define-method (datastore-list-builds-for-derivation
+                (datastore <sqlite-datastore>)
+                derivation)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT uuid FROM builds WHERE derivation_name = :derivation")))
+
+       (sqlite-bind-arguments
+        statement
+        #:derivation derivation)
+
+       (let ((result
+              (sqlite-map
+               (match-lambda
+                 (#(uuid)
+                  `((uuid            . ,uuid))))
                statement)))
          (sqlite-reset statement)
 
