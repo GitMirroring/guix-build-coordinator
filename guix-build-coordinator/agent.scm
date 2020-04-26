@@ -131,10 +131,10 @@
   (let ((derivation
          (if (file-exists? derivation-name)
              (read-derivation-from-file derivation-name)
-             (and (substitute-derivation derivation-name
-                                         #:substitute-urls
-                                         substitute-urls)
-                  (read-derivation-from-file derivation-name)))))
+             (begin (substitute-derivation derivation-name
+                                           #:substitute-urls
+                                           substitute-urls)
+                    (read-derivation-from-file derivation-name)))))
     (match (delete-outputs derivation)
       (#t
        (let ((missing-inputs
