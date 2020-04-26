@@ -1026,7 +1026,7 @@ SELECT name, output, hash, size, store_references
 FROM builds
 INNER JOIN derivation_outputs
   ON builds.derivation_name = derivation_outputs.derivation_name
-INNER JOIN output_metadata
+LEFT JOIN output_metadata
   ON output_metadata.derivation_output_id = derivation_outputs.id
  AND output_metadata.build_id = builds.uuid
 WHERE builds.uuid = :build_id")))
@@ -1043,8 +1043,10 @@ WHERE builds.uuid = :build_id")))
                     (output     . ,output)
                     (hash       . ,hash)
                     (size       . ,size)
-                    (references . ,(list->vector
-                                    (string-split store_references #\space))))))
+                    (references . ,(and store_references
+                                        (list->vector
+                                         (string-split store_references
+                                                       #\space)))))))
                statement)))
          (sqlite-reset statement)
 
