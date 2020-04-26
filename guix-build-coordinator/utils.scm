@@ -272,27 +272,30 @@ upcoming chunk."
 
 (define* (substitute-derivation derivation-name
                                 #:key substitute-urls)
-    (catch #t
-      (lambda ()
-        (with-store store
-          (set-build-options store
-                             #:print-extended-build-trace? #t
-                             #:multiplexed-build-output? #t
-                             #:substitute-urls substitute-urls)
-          (with-status-report
-              (lambda (event status new)
-                (print-build-event event status new)
-                (match event
-                  (('substituter-succeeded substituted-drv)
-                   (when (string=? derivation-name
-                                   substituted-drv)
-                     (close-connection store)))
-                  (_ #t)))
-            (build-things store (list derivation-name)))))
-      (lambda (key . args)
-        ;; This is a hack, to ignore errors relating to closing the store
-        ;; connection.
-        #f)))
+  (catch #t
+    (lambda ()
+      (with-store store
+        (set-build-options store
+                           #:print-extended-build-trace? #t
+                           #:multiplexed-build-output? #t
+                           #:substitute-urls substitute-urls)
+        (with-status-report
+            (lambda (event status new)
+              (print-build-event event status new)
+              (match event
+                (('substituter-succeeded substituted-drv)
+                 (when (string=? derivation-name
+                                 substituted-drv)
+                   (close-connection store)))
+                (_ #t)))
+          (build-things store (list derivation-name)))))
+    (lambda (key . args)
+      ;; This is a hack, to ignore errors relating to closing the store
+      ;; connection.
+      (if (file-exists? derivation-name)
+          #t
+          (error (simple-format #f "could not substitute ~A\n"
+                                derivation-name))))))
 
 (define* (narinfo-string store-path hash size references
                          compressed-files
