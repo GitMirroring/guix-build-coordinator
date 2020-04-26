@@ -56,9 +56,9 @@
 if there was no request body."
   (cond
    ((member '(chunked) (request-transfer-encoding r))
-    (make-chunked-input-port (request-port r)
-                             ;; closing the port is handled elsewhere
-                             #:keep-alive? #t))
+    (make-chunked-input-port* (request-port r)
+                              ;; closing the port is handled elsewhere
+                              #:keep-alive? #t))
    (else
     (let ((nbytes (request-content-length r)))
       (and nbytes
