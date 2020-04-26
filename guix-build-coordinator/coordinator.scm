@@ -20,8 +20,11 @@
 
 (define-module (guix-build-coordinator coordinator)
   #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-26)
+  #:use-module (ice-9 ftw)
   #:use-module (ice-9 match)
   #:use-module (ice-9 threads)
+  #:use-module (ice-9 exceptions)
   #:use-module (gcrypt random)
   #:use-module (fibers channels)
   #:use-module (guix derivations)
@@ -202,19 +205,51 @@
                    (basename output)
                    ".nar.lz")))
 
-(define (build-log-file-location datastore build-id format)
+(define (build-log-file-directory build-id)
   (string-append (%config 'build-logs-dir) "/"
-                 build-id "/"
+                 build-id))
+
+(define (build-log-file-location datastore build-id format)
+  (string-append (build-log-file-directory build-id) "/"
                  (cond
                   ((string=? format "bzip2") "log.bz2")
                   ((string=? format "gzip")  "log.gz")
                   (else
                    (error "unknown log format" format)))))
 
+(define (build-log-file-exists? build-id)
+  (let ((potential-files
+         (scandir (build-log-file-directory build-id)
+                  (negate (cut member <> '("." ".."))))))
+    (match potential-files
+      ((file) file)
+      (() #f)
+      (#f #f)                           ; directory doesn't exist
+      (files (error
+              (simple-format #f "found multiple files for ~A: ~A"
+                             build-id files))))))
+
 (define (handle-build-result datastore hook-channel
                              agent-id build-id result-json)
   (let* ((result (assoc-ref result-json "result"))
          (success? (string=? result "success")))
+    (when success?
+      (unless (build-log-file-exists? build-id)
+        (raise-exception
+         (make-exception-with-message "missing build log file")))
+
+      (for-each
+       (lambda (output)
+         (let ((output-location
+                (build-output-file-location datastore build-id
+                                            (assq-ref output 'name))))
+           (unless (file-exists? output-location)
+             (raise-exception
+              (make-exception-with-message
+               (simple-format #f "missing output ~A"
+                              (assq-ref output 'name)))))))
+       (datastore-list-build-outputs datastore build-id)))
+
     (datastore-store-build-result datastore
                                   build-id
                                   agent-id
