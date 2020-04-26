@@ -180,6 +180,7 @@ If already in the worker thread, call PROC immediately."
            #:version '(1 . 1)
            #:headers `((connection close)
                        (Transfer-Encoding . "chunked")
+                       (Content-Type . "application/octet-stream")
                        ,@headers)
            #:port port)))
 
