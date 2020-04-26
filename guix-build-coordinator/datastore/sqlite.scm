@@ -13,13 +13,16 @@
             datastore-store-derivation
             datastore-list-related-derivations-with-no-build
             datastore-store-build
+            datastore-count-builds
             datastore-find-build
             datastore-list-builds-for-derivation
+            datastore-count-build-results
             datastore-store-build-result
             datastore-list-build-outputs
             datastore-new-agent
             datastore-list-agents
             datastore-find-agent
+            datastore-count-setup-failures
             datastore-fetch-setup-failures
             datastore-store-setup-failure
             datastore-store-setup-failure/missing-inputs
@@ -33,7 +36,9 @@
             datastore-list-unprocessed-builds
             datastore-list-agent-builds
             datastore-agent-for-build
+            datastore-count-build-allocation-plan-entries
             datastore-replace-build-allocation-plan
+            datastore-count-allocated-builds
             datastore-allocate-builds-to-agent
             datastore-list-allocation-plan-builds))
 
@@ -239,6 +244,27 @@ WHERE name != :derivation
          (insert-build db uuid derivation-name priority)
          (sqlite-exec db "COMMIT TRANSACTION;")))))
   #t)
+
+(define-method (datastore-count-build-results
+                (datastore <sqlite-datastore>))
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT agent_id, result, COUNT(*) FROM build_results GROUP BY agent_id, result")))
+
+       (let ((result
+              (sqlite-map
+               (match-lambda
+                 (#(agent_id result count)
+                  (cons (list agent_id result) count)))
+               statement)))
+         (sqlite-reset statement)
+
+         result)))))
 
 (define-method (datastore-store-build-result
                 (datastore <sqlite-datastore>)
@@ -456,6 +482,24 @@ WHERE setup_failure_id = :id")))
                                                  agent-id
                                                  failure-reason))))
 
+(define-method (datastore-count-builds
+                (datastore <sqlite-datastore>))
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT COUNT(*) FROM builds")))
+
+       (let ((result
+              (match (sqlite-step statement)
+                (#(count) count))))
+         (sqlite-reset statement)
+
+         result)))))
+
 (define-method (datastore-find-build
                 (datastore <sqlite-datastore>)
                 uuid)
@@ -554,6 +598,29 @@ SELECT uuid FROM builds WHERE derivation_name = :derivation")))
 
   #t)
 
+(define-method (datastore-count-setup-failures
+                (datastore <sqlite-datastore>))
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT agent_id, failure_reason, COUNT(*)
+FROM setup_failures
+GROUP BY agent_id, failure_reason")))
+
+       (let ((result
+              (sqlite-map
+               (match-lambda
+                 (#(agent_id failure_reason count)
+                  (cons (list agent_id failure_reason) count)))
+               statement)))
+         (sqlite-reset statement)
+
+         result)))))
+
 (define-method (datastore-fetch-setup-failures
                 (datastore <sqlite-datastore>))
   (call-with-worker-thread
@@ -607,6 +674,29 @@ SELECT uuid, derivation_name, priority FROM builds WHERE processed = 0")))
 
          builds)))))
 
+(define-method (datastore-count-build-allocation-plan-entries
+                (datastore <sqlite-datastore>))
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT agent_id, COUNT(*)
+FROM build_allocation_plan
+GROUP BY agent_id")))
+
+       (let ((result
+              (sqlite-map
+               (match-lambda
+                 (#(agent_id count)
+                  (cons agent_id count)))
+               statement)))
+         (sqlite-reset statement)
+
+         result)))))
+
 (define-method (datastore-replace-build-allocation-plan
                 (datastore <sqlite-datastore>)
                 planned-builds)
@@ -650,6 +740,27 @@ INSERT INTO build_allocation_plan (build_id, agent_id, ordering) VALUES "
            (insert-new-plan db planned-builds))
          (sqlite-exec db "COMMIT TRANSACTION;")))))
   #t)
+
+(define-method (datastore-count-allocated-builds
+                (datastore <sqlite-datastore>))
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT agent_id, COUNT(*) FROM allocated_builds GROUP BY agent_id")))
+
+       (let ((result
+              (sqlite-map
+               (match-lambda
+                 (#(agent_id count)
+                  (cons agent_id count)))
+               statement)))
+         (sqlite-reset statement)
+
+         result)))))
 
 (define-method (datastore-allocate-builds-to-agent
                 (datastore <sqlite-datastore>)
