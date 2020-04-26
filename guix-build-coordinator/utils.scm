@@ -203,13 +203,15 @@ If already in the worker thread, call PROC immediately."
           (values response
                   body))))))
 
-  (define (substitute-derivation derivation-name)
+(define* (substitute-derivation derivation-name
+                                #:key substitute-urls)
     (catch #t
       (lambda ()
         (with-store store
           (set-build-options store
                              #:print-extended-build-trace? #t
-                             #:multiplexed-build-output? #t)
+                             #:multiplexed-build-output? #t
+                             #:substitute-urls substitute-urls)
           (with-status-report
               (lambda (event status new)
                 (print-build-event event status new)

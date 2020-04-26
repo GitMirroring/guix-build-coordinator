@@ -42,6 +42,11 @@
                 (lambda (opt name arg result)
                   (alist-cons 'password
                               arg
+                              result)))
+        (option '("substitute-urls") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'substitute-urls
+                              (string-split arg #\space)
                               result)))))
 
 (define %option-defaults
@@ -65,4 +70,5 @@
                            (cdr (program-arguments)))))
   (run-agent (assq-ref opts 'uuid)
              (assq-ref opts 'coordinator)
-             (assq-ref opts 'password)))
+             (assq-ref opts 'password)
+             (assq-ref opts 'substitute-urls)))
