@@ -40,6 +40,7 @@
   #:use-module (guix build utils)
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator datastore)
+  #:use-module (guix-build-coordinator metrics)
   #:use-module (guix-build-coordinator coordinator)
   #:export (http-agent-messaging-start-server
 
@@ -124,6 +125,16 @@ port. Also, the port used can be changed by passing the --port option.\n"
                              (vary . (accept)))))
         (lambda (port)
           (scm->json json port))))
+
+(define* (render-text text #:key (extra-headers '())
+                      (code 200))
+  (list (build-response
+         #:code code
+         #:headers (append extra-headers
+                           '((content-type . (text/plain))
+                             (vary . (accept)))))
+        (lambda (port)
+          (display text port))))
 
 (define (no-content)
   (list (build-response #:code 204)
@@ -253,6 +264,9 @@ port. Also, the port used can be changed by passing the --port option.\n"
              (render-json
               "access denied"
               #:code 403))))
+      (('GET "metrics")
+       (render-text
+        (metrics datastore)))
       (_
        (render-json
         "not-found"

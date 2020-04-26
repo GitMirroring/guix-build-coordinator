@@ -24,7 +24,7 @@
   #:export (metrics))
 
 (define namespace
-  "guix_build_coordinator")
+  "guixbuildcoordinator")
 
 (define (format-metric namespace metric labels-and-values value)
   (simple-format
