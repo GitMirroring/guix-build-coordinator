@@ -60,7 +60,8 @@
                             (let ((result (perform-build derivation-name)))
                               (and=> (derivation-log-file derivation-name)
                                      (lambda (log-file)
-                                       (simple-format #t "uploading log file\n")
+                                       (simple-format #t "uploading log file ~A\n"
+                                                      log-file)
                                        (submit-log-file
                                         coordinator-uri uuid password
                                         (assoc-ref build "uuid")
