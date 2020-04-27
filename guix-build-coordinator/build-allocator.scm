@@ -24,7 +24,9 @@
   #:use-module (guix-build-coordinator coordinator)
   #:export (basic-build-allocation-strategy))
 
-(define (basic-build-allocation-strategy datastore)
+(define* (basic-build-allocation-strategy datastore
+                                          #:key
+                                          (planned-builds-for-agent-limit 128))
   (define (log . args)
     (when #f
       (simple-format #t "allocator: ~A\n"
@@ -91,14 +93,22 @@
               (b-priority (assq-ref b 'priority)))
           (< b-priority a-priority))))
 
+    (define (limit-planned-builds builds)
+      (if planned-builds-for-agent-limit
+          (if (> (length builds) planned-builds-for-agent-limit)
+              (take builds planned-builds-for-agent-limit)
+              builds)
+          builds))
+
     (let ((result
            (append-map
             (lambda (agent-id)
               (log "considering builds for" agent-id)
               (let ((builds-for-agent
-                     (sort (filter (filter-builds-for-agent agent-id)
-                                   builds)
-                           (build-sorting-function-for-agent agent-id))))
+                     (limit-planned-builds
+                      (sort (filter (filter-builds-for-agent agent-id)
+                                    builds)
+                            (build-sorting-function-for-agent agent-id)))))
                 (map (lambda (build-id ordering)
                        (list build-id
                              agent-id
