@@ -366,35 +366,40 @@ port. Also, the port used can be changed by passing the --port option.\n"
     (coordinator-uri-for-path coordinator-uri
                               path))
 
-  (let-values (((response body)
-                (http-request uri
-                              #:method method
-                              #:body (scm->json-string body)
-                              #:decode-body? #f
-                              #:headers
-                              `((Authorization . ,auth-value)
-                                ,@headers))))
-    (if (>= (response-code response) 400)
-        (begin
-          (simple-format
-           (current-error-port)
-           "error: coordinator-http-request: ~A ~A: ~A\n"
-           method path (response-code response))
-          (error (catch #t
-                   (lambda ()
-                     (if (eq? '(application/json (charset . "utf-8"))
-                              (response-content-type response))
-                         (json-string->scm (utf8->string body))
-                         (utf8->string body)))
-                   (lambda (key . args)
-                     (simple-format
-                      (current-error-port)
-                      "error decoding body ~A ~A\n"
-                      key args)
-                     #f))))
-        (values
-         (json-string->scm (utf8->string body))
-         response))))
+  (define (make-request)
+    (let-values (((response body)
+                  (http-request uri
+                                #:method method
+                                #:body (scm->json-string body)
+                                #:decode-body? #f
+                                #:headers
+                                `((Authorization . ,auth-value)
+                                  ,@headers))))
+      (if (>= (response-code response) 400)
+          (begin
+            (simple-format
+             (current-error-port)
+             "error: coordinator-http-request: ~A ~A: ~A\n"
+             method path (response-code response))
+            (error (catch #t
+                     (lambda ()
+                       (if (eq? '(application/json (charset . "utf-8"))
+                                (response-content-type response))
+                           (json-string->scm (utf8->string body))
+                           (utf8->string body)))
+                     (lambda (key . args)
+                       (simple-format
+                        (current-error-port)
+                        "error decoding body ~A ~A\n"
+                        key args)
+                       #f))))
+          (values
+           (json-string->scm (utf8->string body))
+           response))))
+
+  (retry-on-error make-request
+                  #:times 3
+                  #:delay 10))
 
 (define (submit-status coordinator-uri agent-uuid password
                        status)
