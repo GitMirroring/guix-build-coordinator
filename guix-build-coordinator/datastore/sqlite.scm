@@ -524,7 +524,11 @@ WHERE uuid = :uuid")))
                  `((uuid            . ,uuid)
                    (derivation-name . ,derivation_name)
                    (priority        . ,priority)
-                   (processed       . ,processed))))))
+                   (processed?      . ,(cond
+                                        ((eq? 0 processed) #f)
+                                        ((eq? 1 processed) #t)
+                                        (else
+                                         (error "unknown processed value")))))))))
          (sqlite-reset statement)
 
          result)))))
