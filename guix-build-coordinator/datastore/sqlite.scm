@@ -33,6 +33,7 @@
             datastore-list-builds-for-output
             datastore-new-agent-password
             datastore-agent-password-exists?
+            datastore-list-processed-builds
             datastore-list-unprocessed-builds
             datastore-list-agent-builds
             datastore-agent-for-build
@@ -655,6 +656,28 @@ SELECT id, build_id, agent_id, failure_reason FROM setup_failures")))
          (sqlite-reset statement)
 
          result)))))
+
+(define-method (datastore-list-processed-builds
+                (datastore <sqlite-datastore>))
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT uuid, derivation_name, priority FROM builds WHERE processed = 1")))
+
+       (let ((builds (sqlite-map
+                      (match-lambda
+                        (#(uuid derivation_name priority)
+                         `((uuid            . ,uuid)
+                           (derivation-name . ,derivation_name)
+                           (priority        . ,priority))))
+                      statement)))
+         (sqlite-reset statement)
+
+         builds)))))
 
 (define-method (datastore-list-unprocessed-builds
                 (datastore <sqlite-datastore>))
