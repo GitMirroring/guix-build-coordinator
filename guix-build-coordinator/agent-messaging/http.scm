@@ -82,8 +82,7 @@ if there was no request body."
     (make-hook-channel datastore hooks))
 
   (define chunked-request-channel
-    ;; I can't work out how to stop the blocking when reading the chunked
-    ;; request bodies, so just do it in a different thread.
+    ;; There are fibers issues when trying to read the chunked requests
     (make-worker-thread-channel (const '())
                                 #:parallelism 4))
 
