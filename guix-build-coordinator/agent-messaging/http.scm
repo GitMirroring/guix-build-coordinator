@@ -353,15 +353,23 @@ port. Also, the port used can be changed by passing the --port option.\n"
                               `((Authorization . ,auth-value)
                                 ,@headers))))
     (if (>= (response-code response) 400)
-        (error (catch #t
-                 (lambda ()
-                   (json-string->scm (utf8->string body)))
-                 (lambda (key . args)
-                   (simple-format
-                    (current-error-port)
-                    "error decoding body ~A ~A\n"
-                    key args)
-                   #f)))
+        (begin
+          (simple-format
+           (current-error-port)
+           "error: coordinator-http-request: ~A ~A: ~A\n"
+           method path (response-code response))
+          (error (catch #t
+                   (lambda ()
+                     (if (eq? '(application/json (charset . "utf-8"))
+                              (response-content-type response))
+                         (json-string->scm (utf8->string body))
+                         (utf8->string body)))
+                   (lambda (key . args)
+                     (simple-format
+                      (current-error-port)
+                      "error decoding body ~A ~A\n"
+                      key args)
+                     #f))))
         (values
          (json-string->scm (utf8->string body))
          response))))
