@@ -233,6 +233,11 @@
                              agent-id build-id result-json)
   (let* ((result (assoc-ref result-json "result"))
          (success? (string=? result "success")))
+    (let ((build-details (datastore-find-build datastore build-id)))
+      (when (assq-ref build-details 'processed?)
+        (raise-exception
+         (make-exception-with-message "build already processed"))))
+
     (when success?
       (unless (build-log-file-exists? build-id)
         (raise-exception
