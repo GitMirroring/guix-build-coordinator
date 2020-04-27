@@ -26,6 +26,7 @@
 (re-export datastore-agent-password-exists?)
 (re-export datastore-count-builds)
 (re-export datastore-find-build)
+(re-export datastore-find-build-result)
 (re-export datastore-list-builds-for-derivation)
 (re-export datastore-list-processed-builds)
 (re-export datastore-list-unprocessed-builds)

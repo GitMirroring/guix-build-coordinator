@@ -15,6 +15,7 @@
             datastore-store-build
             datastore-count-builds
             datastore-find-build
+            datastore-find-build-result
             datastore-list-builds-for-derivation
             datastore-count-build-results
             datastore-store-build-result
@@ -530,6 +531,34 @@ WHERE uuid = :uuid")))
                                         ((eq? 1 processed) #t)
                                         (else
                                          (error "unknown processed value")))))))))
+         (sqlite-reset statement)
+
+         result)))))
+
+(define-method (datastore-find-build-result
+                (datastore <sqlite-datastore>)
+                build-id)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT agent_id, result, failure_reason
+FROM build_results
+WHERE build_id = :build_id")))
+
+       (sqlite-bind-arguments
+        statement
+        #:build_id build-id)
+
+       (let ((result
+              (match (sqlite-step statement)
+                (#(agent_id result failure_reason)
+                 `((agent_id       . ,agent_id)
+                   (result         . ,result)
+                   (failure_reason . ,failure_reason))))))
          (sqlite-reset statement)
 
          result)))))
