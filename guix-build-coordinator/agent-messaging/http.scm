@@ -26,7 +26,7 @@
   #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 binary-ports)
   #:use-module (system repl error-handling)
-  #:use-module (web server)
+  #:use-module (fibers web server)
   #:use-module (rnrs bytevectors)
   #:use-module (json)
   #:use-module (web http)
@@ -100,9 +100,8 @@ if there was no request body."
                            datastore
                            trigger-build-allocation
                            hook-channel)))
-      'fibers
-      (list #:host host
-            #:port port)))
+      #:host host
+      #:port port))
    #:on-error 'backtrace
    #:post-error (lambda (key . args)
                   (when (eq? key 'system-error)
