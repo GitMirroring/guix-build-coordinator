@@ -234,6 +234,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
       (match (string-split authorization #\:)
         ((auth-uuid auth-password)
          (and
+          (string? uuid)
           (string=? auth-uuid uuid)
           (datastore-agent-password-exists? datastore
                                             uuid
