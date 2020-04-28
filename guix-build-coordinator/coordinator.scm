@@ -30,9 +30,12 @@
   #:use-module (guix derivations)
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator config)
+  #:use-module (guix-build-coordinator metrics)
   #:use-module (guix-build-coordinator datastore)
   #:use-module (guix-build-coordinator build-allocator)
-  #:export (submit-build
+  #:export (coordinator-metrics-registry
+
+            submit-build
             new-agent
             new-agent-password
             fetch-builds
@@ -44,6 +47,9 @@
             build-log-file-location
             handle-build-result
             handle-setup-failure-report))
+
+(define coordinator-metrics-registry
+  (make-metrics-registry))
 
 (define* (submit-build datastore derivation-file
                        #:key
