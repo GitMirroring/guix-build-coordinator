@@ -588,7 +588,7 @@ WHERE build_id = :build_id")))
                 output)
   (call-with-time-tracking
    datastore
-   "list_builds_for_output"
+   "list_builds_for_output_duration_seconds"
    (lambda ()
      (call-with-worker-thread
       (slot-ref datastore 'worker-thread-channel)
