@@ -258,6 +258,12 @@ upcoming chunk."
                #:keep-alive? #t))
              (base64-output-port
               (make-base64-output-port chunked-output-port)))
+
+        ;; A SIGPIPE will kill Guile, so ignore it
+        (sigaction SIGPIPE
+          (lambda (arg)
+            (simple-format (current-error-port) "warning: SIGPIPE\n")))
+
         (callback base64-output-port)
         (close-port base64-output-port)
         (close-port chunked-output-port)
