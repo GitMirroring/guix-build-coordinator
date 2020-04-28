@@ -188,19 +188,23 @@
     channel))
 
 (define (fetch-builds datastore agent)
-  (let ((builds (datastore-list-allocation-plan-builds
-                 datastore
-                 agent
-                 1)))
-    (unless (null? builds)
-      (datastore-allocate-builds-to-agent
-       datastore
-       agent
-       (map (lambda (build)
-              (assq-ref build 'uuid))
-            builds)))
+  (call-with-duration-metric
+   coordinator-metrics-registry
+   "guixbuildcoordinator_coordinator_fetch_builds_duration_seconds"
+   (lambda ()
+     (let ((builds (datastore-list-allocation-plan-builds
+                    datastore
+                    agent
+                    1)))
+       (unless (null? builds)
+         (datastore-allocate-builds-to-agent
+          datastore
+          agent
+          (map (lambda (build)
+                 (assq-ref build 'uuid))
+               builds)))
 
-    builds))
+       builds))))
 
 (define (agent-details datastore agent-id)
   (let ((agent (datastore-find-agent datastore agent-id))
@@ -241,48 +245,53 @@
 
 (define (handle-build-result datastore hook-channel
                              agent-id build-id result-json)
-  (let* ((result (assoc-ref result-json "result"))
-         (success? (string=? result "success")))
-    (let ((build-details (datastore-find-build datastore build-id)))
-      (when (assq-ref build-details 'processed?)
-        (raise-exception
-         (make-exception-with-message "build already processed"))))
+  (call-with-duration-metric
+   coordinator-metrics-registry
+   "guixbuildcoordinator_coordinator_handle_build_result_duration_seconds"
+   (lambda ()
+     (let* ((result (assoc-ref result-json "result"))
+            (success? (string=? result "success")))
+       (let ((build-details (datastore-find-build datastore build-id)))
+         (when (assq-ref build-details 'processed?)
+           (raise-exception
+            (make-exception-with-message "build already processed"))))
 
-    (when success?
-      (unless (build-log-file-exists? build-id)
-        (raise-exception
-         (make-exception-with-message "missing build log file")))
+       (when success?
+         (unless (build-log-file-exists? build-id)
+           (raise-exception
+            (make-exception-with-message "missing build log file")))
 
-      (for-each
-       (lambda (output)
-         (let ((output-location
-                (build-output-file-location datastore build-id
-                                            (assq-ref output 'name))))
-           (unless (file-exists? output-location)
-             (raise-exception
-              (make-exception-with-message
-               (simple-format #f "missing output ~A"
-                              (assq-ref output 'name)))))))
-       (datastore-list-build-outputs datastore build-id)))
+         (for-each
+          (lambda (output)
+            (let ((output-location
+                   (build-output-file-location datastore build-id
+                                               (assq-ref output 'name))))
+              (unless (file-exists? output-location)
+                (raise-exception
+                 (make-exception-with-message
+                  (simple-format #f "missing output ~A"
+                                 (assq-ref output 'name)))))))
+          (datastore-list-build-outputs datastore build-id)))
 
-    (datastore-store-build-result datastore
-                                  build-id
-                                  agent-id
-                                  (if success?
-                                      "success"
-                                      "failure")
-                                  #f    ; failure reason, TODO
-                                  (if success?
-                                      (vector->list
-                                       (assoc-ref result-json "outputs"))
-                                      #f))
+       (datastore-store-build-result datastore
+                                     build-id
+                                     agent-id
+                                     (if success?
+                                         "success"
+                                         "failure")
+                                     #f    ; failure reason, TODO
+                                     (if success?
+                                         (vector->list
+                                          (assoc-ref result-json "outputs"))
+                                         #f))
 
-    (put-message hook-channel
-                 (list (if (string=? result "success")
-                           'build-success
-                           'build-failure)
-                       build-id))))
+       (put-message hook-channel
+                    (list (if (string=? result "success")
+                              'build-success
+                              'build-failure)
+                          build-id))
 
+       #t))))
 
 (define (handle-setup-failure-report datastore hook-channel
                                      agent-id build-id report-json)
