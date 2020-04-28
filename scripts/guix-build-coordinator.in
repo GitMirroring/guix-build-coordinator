@@ -228,7 +228,9 @@
                                        %base-option-defaults)
                                arguments))
           (datastore (database-uri->datastore
-                      (assq-ref opts 'database)))
+                      (assq-ref opts 'database)
+                      #:metrics-registry
+                      coordinator-metrics-registry))
           (hooks
            `((build-success        . ,(assq-ref opts 'build-success-hook))
              (build-failure        . ,(assq-ref opts 'build-failure-hook))

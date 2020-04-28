@@ -42,12 +42,14 @@
 (re-export datastore-allocate-builds-to-agent)
 (re-export datastore-list-allocation-plan-builds)
 
-(define (database-uri->datastore database)
+(define* (database-uri->datastore database
+                                  #:key
+                                  metrics-registry)
   (cond
    ((string-prefix? "pg://" database)
     (postgresql-datastore database))
    ((string-prefix? "sqlite://" database)
-    (sqlite-datastore database))
+    (sqlite-datastore database #:metrics-registry metrics-registry))
    (else
     (error
      (simple-format #f "Unknown database ~A" database)))))
