@@ -26,7 +26,7 @@
 
 (define* (basic-build-allocation-strategy datastore
                                           #:key
-                                          (planned-builds-for-agent-limit 128))
+                                          (planned-builds-for-agent-limit 2048))
   (define (log . args)
     (when #f
       (simple-format #t "allocator: ~A\n"
