@@ -72,7 +72,7 @@
           (list db)))
 
       #:parallelism
-      (min (current-processor-count) 4)))
+      (max (current-processor-count) 4)))
 
     datastore))
 
