@@ -136,7 +136,11 @@
      (while #t
        (with-mutex mtx
          (wait-condition-variable v mtx)
-         (allocate-builds datastore)))))
+         (call-with-duration-metric
+          coordinator-metrics-registry
+          "allocate_builds_duration_seconds"
+          (lambda ()
+            (allocate-builds datastore)))))))
 
   trigger-build-allocation)
 
