@@ -138,7 +138,7 @@
          (wait-condition-variable v mtx)
          (call-with-duration-metric
           coordinator-metrics-registry
-          "allocate_builds_duration_seconds"
+          "guixbuildcoordinator_allocate_builds_duration_seconds"
           (lambda ()
             (allocate-builds datastore)))))))
 

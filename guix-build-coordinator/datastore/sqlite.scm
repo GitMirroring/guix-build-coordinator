@@ -84,11 +84,13 @@
 
 (define (call-with-time-tracking datastore metric-name thunk)
   (let* ((registry (slot-ref datastore 'metrics-registry))
+         (namespaced-metric-name
+          (string-append "guixbuildcoordinator_" metric-name))
          (metric
-          (or (metrics-registry-fetch-metric registry metric-name)
+          (or (metrics-registry-fetch-metric registry namespaced-metric-name)
               (make-histogram-metric
                registry
-               metric-name)))
+               namespaced-metric-name)))
          (start-time (current-time)))
     (let ((result (thunk)))
       (metric-observe metric (- (current-time) start-time))
