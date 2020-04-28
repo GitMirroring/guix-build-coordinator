@@ -217,9 +217,6 @@
                metric-name)))
          (start-time (current-time)))
     (let ((result (thunk)))
-      (simple-format #t "~A ~A"
-                     metric-name
-                     (- (current-time) start-time))
       (metric-observe metric (- (current-time) start-time))
       result)))
 
