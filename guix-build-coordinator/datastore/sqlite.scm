@@ -601,10 +601,10 @@ WHERE build_id = :build_id")))
                 "
 SELECT uuid, builds.derivation_name, priority, processed, result
 FROM builds
-LEFT JOIN build_results
-  ON builds.uuid = build_results.build_id
 INNER JOIN derivation_outputs
   ON builds.derivation_name = derivation_outputs.derivation_name
+LEFT JOIN build_results
+  ON builds.uuid = build_results.build_id
 WHERE derivation_outputs.output = :output")))
 
           (sqlite-bind-arguments
