@@ -140,7 +140,20 @@
           coordinator-metrics-registry
           "guixbuildcoordinator_allocate_builds_duration_seconds"
           (lambda ()
-            (allocate-builds datastore)))))))
+            (with-exception-handler
+                (lambda (exn)
+                  (simple-format
+                   (current-error-port)
+                   "build-allocator-thread: exception: ~A\n"
+                   exn))
+              (lambda ()
+                (with-exception-handler
+                    (lambda (exn)
+                      (backtrace)
+                      (raise-exception exn))
+                  (lambda ()
+                    (allocate-builds datastore))))
+              #:unwind? #t)))))))
 
   trigger-build-allocation)
 
