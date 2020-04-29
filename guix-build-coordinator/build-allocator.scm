@@ -20,6 +20,7 @@
 
 (define-module (guix-build-coordinator build-allocator)
   #:use-module (srfi srfi-1)
+  #:use-module (guix memoization)
   #:use-module (guix-build-coordinator datastore)
   #:use-module (guix-build-coordinator coordinator)
   #:export (basic-build-allocation-strategy))
@@ -41,18 +42,19 @@
          (datastore-fetch-setup-failures datastore)))
 
     (define (filter-builds-for-agent agent-id)
-      (define (output-has-successful-build? output)
-        (log "considering missing input:" output)
-        (any (lambda (output-build)
-               (let ((build-successful?
-                      (string=? (or (assq-ref output-build 'result)
-                                    "unknown")
-                                "success")))
-                 (when build-successful?
-                   (log "found successful build:" (assq-ref output-build 'uuid)))
+      (define output-has-successful-build?
+        (mlambda (output)
+          (log "considering missing input:" output)
+          (any (lambda (output-build)
+                 (let ((build-successful?
+                        (string=? (or (assq-ref output-build 'result)
+                                      "unknown")
+                                  "success")))
+                   (when build-successful?
+                     (log "found successful build:" (assq-ref output-build 'uuid)))
 
-                 build-successful?))
-             (datastore-list-builds-for-output datastore output)))
+                   build-successful?))
+               (datastore-list-builds-for-output datastore output))))
 
       (define (relevant-setup-failure? setup-failure)
         (log "setup failure:" setup-failure)
