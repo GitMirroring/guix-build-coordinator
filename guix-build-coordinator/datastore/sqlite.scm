@@ -744,7 +744,10 @@ SELECT uuid, derivation_name, priority FROM builds WHERE processed = 1")))
             (sqlite-prepare
              db
              "
-SELECT uuid, derivation_name, priority FROM builds WHERE processed = 0")))
+SELECT uuid, derivation_name, priority
+FROM builds
+WHERE processed = 0
+ORDER BY priority DESC")))
 
        (let ((builds (sqlite-map
                       (match-lambda
