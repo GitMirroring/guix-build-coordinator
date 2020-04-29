@@ -37,7 +37,7 @@
 
   (let ((agents (datastore-list-agents datastore))
         (builds (datastore-list-unprocessed-builds datastore))
-        (setup-failures
+        (setup-failures-hash
          (datastore-fetch-setup-failures datastore)))
 
     (define (filter-builds-for-agent agent-id)
@@ -77,7 +77,7 @@
         (log "build:" (assq-ref build 'uuid))
         (let* ((build-id (assq-ref build 'uuid))
                (setup-failures-for-build
-                (or (assoc-ref setup-failures build-id)
+                (or (hash-ref setup-failures-hash build-id)
                     '()))
                (relevant-setup-failures
                 (filter relevant-setup-failure?
