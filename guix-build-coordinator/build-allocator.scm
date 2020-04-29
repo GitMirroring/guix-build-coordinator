@@ -60,6 +60,9 @@
                (assq-ref setup-failure 'failure-reason)))
           (cond
            ((string=? failure-reason "missing_inputs")
+            ;; If all outputs have had at least one successful build, then the
+            ;; inputs should be available. Otherwise, treat the setup failure
+            ;; as still relevant (return #t)
             (not
              (every output-has-successful-build?
                     (datastore-list-setup-failure-missing-inputs
