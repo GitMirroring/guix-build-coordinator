@@ -690,7 +690,11 @@ GROUP BY agent_id, failure_reason")))
             (sqlite-prepare
              db
              "
-SELECT id, build_id, agent_id, failure_reason FROM setup_failures")))
+SELECT id, build_id, agent_id, failure_reason
+FROM setup_failures
+INNER JOIN builds
+  ON builds.uuid = setup_failures.build_id
+WHERE builds.processed = 0")))
 
        (let ((result (sqlite-fold
                       (lambda (row result)
