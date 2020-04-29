@@ -474,7 +474,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
            response))))
 
   (retry-on-error make-request
-                  #:times 3
+                  #:times 9
                   #:delay 10))
 
 (define (submit-status coordinator-uri agent-uuid password
@@ -543,7 +543,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
             (dump-port file-port request-port))
           #:binary #t))
       #:headers `((Authorization . ,auth-value))))
-   #:times 3
+   #:times 9
    #:delay 30))
 
 (define (submit-build-result coordinator-uri agent-uuid password
