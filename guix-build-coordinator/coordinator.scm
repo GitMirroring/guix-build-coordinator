@@ -51,26 +51,20 @@
 (define coordinator-metrics-registry
   (make-metrics-registry))
 
-(define* (submit-build datastore derivation-file
+(define* (submit-build datastore derivation
                        #:key
                        requested-uuid
                        (priority 0)
                        (defer-allocation? #f)
                        (ensure-all-related-derivations-have-builds? #f))
-  (unless (file-exists? derivation-file)
-    (substitute-derivation derivation-file))
-
-  (let ((derivation
-         (read-derivation-from-file derivation-file))
-        (uuid
-         (or requested-uuid (random-v4-uuid))))
-
+  (let ((uuid (or requested-uuid (random-v4-uuid))))
     (datastore-store-derivation datastore derivation)
 
     (when ensure-all-related-derivations-have-builds?
       (let ((related-derivations
-             (datastore-list-related-derivations-with-no-build datastore
-                                                               derivation-file)))
+             (datastore-list-related-derivations-with-no-build
+              datastore
+              (peek "DRV" (derivation-file-name derivation)))))
         (for-each
          (lambda (related-derivation)
            (let ((related-uuid (random-v4-uuid)))
@@ -86,7 +80,7 @@
          related-derivations)))
 
     (datastore-store-build datastore
-                           derivation-file
+                           (derivation-file-name derivation)
                            uuid
                            priority)
 
