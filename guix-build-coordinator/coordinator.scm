@@ -64,7 +64,7 @@
       (let ((related-derivations
              (datastore-list-related-derivations-with-no-build
               datastore
-              (peek "DRV" (derivation-file-name derivation)))))
+              (derivation-file-name derivation))))
         (for-each
          (lambda (related-derivation)
            (let ((related-uuid (random-v4-uuid)))

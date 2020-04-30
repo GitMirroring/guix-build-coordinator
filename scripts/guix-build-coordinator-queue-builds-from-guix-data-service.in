@@ -125,23 +125,27 @@
             derivations))
 
 (define* (submit-build derivation #:key (priority 0))
-  (system* "guix-build-coordinator" "build"
-           ;; Currently submitting builds performs an allocation. Ideally this
-           ;; would just mark the plan as dirty to avoid repeatedly
-           ;; re-allocating builds. Until that point, pass this flag to skip
-           ;; allocating builds.
-           "--defer-allocation"
-           ;; For the use case of providing substitutes, just build each
-           ;; derivation once.
-           "--ignore-if-build-for-derivation-exists"
-           ;; The Guix Build Coordinator will automatically add builds for
-           ;; inputs if the required output isn't available, but to ensure
-           ;; this derivation, and all the related derivations have been built
-           ;; and the outputs stored, instruct the Guix Build Coordinator to
-           ;; add the builds upfront.
-           "--ensure-all-related-derivations-have-builds"
-           (simple-format #f "--priority=~A" priority)
-           derivation))
+  (let ((exit-code
+         (system* "guix-build-coordinator" "build"
+                  ;; Currently submitting builds performs an allocation. Ideally this
+                  ;; would just mark the plan as dirty to avoid repeatedly
+                  ;; re-allocating builds. Until that point, pass this flag to skip
+                  ;; allocating builds.
+                  "--defer-allocation"
+                  ;; For the use case of providing substitutes, just build each
+                  ;; output once.
+                  "--ignore-if-build-for-derivation-exists"
+                  "--ignore-if-build-for-outputs-exists"
+                  ;; The Guix Build Coordinator will automatically add builds for
+                  ;; inputs if the required output isn't available, but to ensure
+                  ;; this derivation, and all the related derivations have been built
+                  ;; and the outputs stored, instruct the Guix Build Coordinator to
+                  ;; add the builds upfront.
+                  "--ensure-all-related-derivations-have-builds"
+                  (simple-format #f "--priority=~A" priority)
+                  derivation)))
+    (unless (zero? exit-code)
+      (error "build command failed"))))
 
 (define (submit-builds-for-revision commit)
   (simple-format #t "looking at revision ~A\n" commit)
