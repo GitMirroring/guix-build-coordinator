@@ -210,7 +210,7 @@ processed?:      ~A
                                     #t
                                     "        - ~A~A\n"
                                     (assq-ref missing-input-build 'uuid)
-                                    (if (= 0 (assq-ref missing-input-build
+                                    (if (= 1 (assq-ref missing-input-build
                                                        'processed))
                                         " (finished)"
                                         "")))
