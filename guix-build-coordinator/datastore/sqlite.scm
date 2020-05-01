@@ -25,6 +25,7 @@
             datastore-list-agents
             datastore-find-agent
             datastore-count-setup-failures
+            datastore-list-setup-failures-for-build
             datastore-fetch-setup-failures
             datastore-store-setup-failure
             datastore-store-setup-failure/missing-inputs
@@ -704,6 +705,35 @@ GROUP BY agent_id, failure_reason")))
                  (#(agent_id failure_reason count)
                   (cons (list agent_id failure_reason) count)))
                statement)))
+         (sqlite-reset statement)
+
+         result)))))
+
+(define-method (datastore-list-setup-failures-for-build
+                (datastore <sqlite-datastore>)
+                build-id)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT id, agent_id, failure_reason
+FROM setup_failures
+WHERE build_id = :build_id")))
+
+       (sqlite-bind-arguments
+        statement
+        #:build_id build-id)
+
+       (let ((result (sqlite-map
+                      (match-lambda
+                        (#(id agent-id failure-reason)
+                         `((id  . ,id)
+                           (agent-id . ,agent-id)
+                           (failure-reason . ,failure-reason))))
+                      statement)))
          (sqlite-reset statement)
 
          result)))))

@@ -17,6 +17,7 @@
 (re-export datastore-count-build-results)
 (re-export datastore-store-build-result)
 (re-export datastore-count-setup-failures)
+(re-export datastore-list-setup-failures-for-build)
 (re-export datastore-fetch-setup-failures)
 (re-export datastore-list-build-outputs)
 (re-export datastore-list-related-derivations-with-no-build)
