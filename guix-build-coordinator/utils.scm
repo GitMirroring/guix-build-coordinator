@@ -312,7 +312,7 @@ upcoming chunk."
          (append-map (lambda (substitute-url)
                        (lookup-narinfos substitute-url (list file)))
                      substitute-urls)))
-    (not (null? (peek narinfos)))))
+    (not (null? narinfos))))
 
 (define* (substitute-derivation derivation-name
                                 #:key substitute-urls)
