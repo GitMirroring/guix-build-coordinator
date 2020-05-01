@@ -306,7 +306,7 @@ upcoming chunk."
                         directory "/" hash-part)))
                   (when (file-exists? cache-file)
                     (delete-file cache-file))))
-              directories))
+              (or directories '())))
 
   (let ((narinfos
          (append-map (lambda (substitute-url)
