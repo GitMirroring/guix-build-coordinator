@@ -22,6 +22,7 @@
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-11)
   #:use-module (ice-9 match)
+  #:use-module (ice-9 exceptions)
   #:use-module (rnrs bytevectors)
   #:use-module (web http)
   #:use-module (guix store)
@@ -104,23 +105,33 @@
                           #f))))
                  missing-paths))))
 
-      (if (member #f path-substitutes)
-          (fold (lambda (file substitute-available? result)
-                  (if substitute-available?
-                      result
-                      (cons file result)))
-                '()
-                missing-paths
-                path-substitutes)
-          (begin
-            ;; Download the substitutes
-            (with-store store
-              (set-build-options store
-                                 #:substitute-urls substitute-urls)
+      (if (null? missing-paths)
+          '()
+          (if (member #f path-substitutes)
+              (fold (lambda (file substitute-available? result)
+                      (if substitute-available?
+                          result
+                          (cons file result)))
+                    '()
+                    missing-paths
+                    path-substitutes)
+              (begin
+                ;; Download the substitutes
+                (with-store store
+                  (set-build-options store
+                                     #:substitute-urls substitute-urls)
 
-              (build-things store missing-paths))
+                  (build-things store missing-paths))
 
-            '()))))
+                ;; Double check everything is actually present.
+                (let ((missing-files (remove file-exists? output-paths)))
+                  (unless (null? missing-files)
+                    (raise-exception
+                     (make-exception-with-message
+                      (simple-format #f "failed to fetch substitutes for: ~A"
+                                     output-paths)))))
+
+                '())))))
 
   (define (delete-outputs derivation)
     (let* ((outputs (derivation-outputs derivation))
