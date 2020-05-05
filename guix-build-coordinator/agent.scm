@@ -93,17 +93,17 @@
             (with-store store
               (set-build-options store #:substitute-urls substitute-urls)
 
-            (map (lambda (file)
-                   (and
-                    (has-substiutes-no-cache? substitute-urls file)
-                    (if (has-substitutes? store file)
-                        #t
-                        (begin
-                          (simple-format
-                           #t "warning: a substitute should be available for ~A, but the daemon claims it's not\n"
-                           file)
-                          #f))))
-                 missing-paths))))
+              (map (lambda (file)
+                     (and
+                      (has-substiutes-no-cache? substitute-urls file)
+                      (if (has-substitutes? store file)
+                          #t
+                          (begin
+                            (simple-format
+                             #t "warning: a substitute should be available for ~A, but the daemon claims it's not\n"
+                             file)
+                            #f))))
+                   missing-paths))))
 
       (if (null? missing-paths)
           '()
