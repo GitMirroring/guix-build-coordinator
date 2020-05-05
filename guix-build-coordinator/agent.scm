@@ -125,13 +125,15 @@
 
                 ;; Double check everything is actually present.
                 (let ((missing-files (remove file-exists? output-paths)))
-                  (unless (null? missing-files)
-                    (raise-exception
-                     (make-exception-with-message
-                      (simple-format #f "failed to fetch substitutes for: ~A"
-                                     output-paths)))))
+                  (if (null? missing-files)
+                      '()
+                      (begin
+                        (simple-format
+                         (current-error-port)
+                         "error: failed to fetch substitutes for: ~A"
+                         output-paths)
 
-                '())))))
+                        missing-files))))))))
 
   (define (delete-outputs derivation)
     (let* ((outputs (derivation-outputs derivation))
