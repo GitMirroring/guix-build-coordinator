@@ -131,7 +131,7 @@
                         (simple-format
                          (current-error-port)
                          "error: failed to fetch substitutes for: ~A"
-                         output-paths)
+                         missing-files)
 
                         missing-files))))))))
 
