@@ -156,9 +156,13 @@
   (let ((derivation
          (if (file-exists? derivation-name)
              (read-derivation-from-file derivation-name)
-             (begin (substitute-derivation derivation-name
-                                           #:substitute-urls
-                                           substitute-urls)
+             (begin (retry-on-error
+                     (lambda ()
+                       (substitute-derivation derivation-name
+                                              #:substitute-urls
+                                              substitute-urls))
+                     #:times 12
+                     #:delay 20)
                     (read-derivation-from-file derivation-name)))))
     (match (delete-outputs derivation)
       (#t
