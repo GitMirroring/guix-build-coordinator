@@ -407,28 +407,6 @@ port. Also, the port used can be changed by passing the --port option.\n"
                     agent-path
                     (string-drop agent-path 1))))))
 
-(define* (retry-on-error f #:key times delay)
-  (let loop ((attempt 1))
-    (match (with-exception-handler
-               (lambda (exn)
-                 (cons #f exn))
-             (lambda ()
-               (cons #t (f)))
-             #:unwind? #t)
-      ((#t . return-value)
-       return-value)
-      ((#f . exn)
-       (if (>= attempt times)
-           (raise-exception exn)
-           (begin
-             (simple-format
-              (current-error-port)
-              "error: ~A, retrying in ~A\n"
-              exn
-              delay)
-             (sleep delay)
-             (loop (+ 1 attempt))))))))
-
 (define* (coordinator-http-request coordinator-uri agent-uuid password
                                    path
                                    #:key method body (headers '()))
