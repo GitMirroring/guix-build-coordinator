@@ -47,6 +47,16 @@
                 (lambda (opt name arg result)
                   (alist-cons 'substitute-urls
                               (string-split arg #\space)
+                              result)))
+        (option '("derivation-substitute-urls") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'derivation-substitute-urls
+                              (string-split arg #\space)
+                              result)))
+        (option '("non-derivation-substitute-urls") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'non-derivation-substitute-urls
+                              (string-split arg #\space)
                               result)))))
 
 (define %option-defaults
@@ -71,4 +81,7 @@
   (run-agent (assq-ref opts 'uuid)
              (assq-ref opts 'coordinator)
              (assq-ref opts 'password)
-             (assq-ref opts 'substitute-urls)))
+             (or (assq-ref opts 'derivation-substitute-urls)
+                 (assq-ref opts 'substitute-urls))
+             (or (assq-ref opts 'non-derivation-substitute-urls)
+                 (assq-ref opts 'substitute-urls))))

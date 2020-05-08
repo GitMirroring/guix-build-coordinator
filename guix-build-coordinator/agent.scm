@@ -33,7 +33,8 @@
   #:export (run-agent))
 
 (define (run-agent uuid coordinator-uri password
-                   substitute-urls)
+                   derivation-substitute-urls
+                   non-derivation-substitute-urls)
   (while #t
     (let* ((details (submit-status coordinator-uri uuid password
                                    'idle))
@@ -52,8 +53,10 @@
                   (let ((derivation-name (assoc-ref build "derivation-name")))
                     (simple-format #t "setting up to build: ~A\n"
                                    derivation-name)
-                    (let ((pre-build-status (pre-build-process substitute-urls
-                                                               derivation-name)))
+                    (let ((pre-build-status (pre-build-process
+                                             derivation-substitute-urls
+                                             non-derivation-substitute-urls
+                                             derivation-name)))
                       (if (eq? (assq-ref pre-build-status 'result) 'success)
                           (begin
                             (simple-format #t "setup successful, building: ~A\n"
@@ -83,7 +86,9 @@
       (when (null? builds)
         (sleep 5)))))
 
-(define (pre-build-process substitute-urls derivation-name)
+(define (pre-build-process derivation-substitute-urls
+                           non-derivation-substitute-urls
+                           derivation-name)
   (define (find-missing-inputs inputs)
     (let* ((output-paths
             (append-map derivation-input-output-paths inputs))
@@ -91,11 +96,13 @@
             (remove file-exists? output-paths))
            (path-substitutes
             (with-store store
-              (set-build-options store #:substitute-urls substitute-urls)
+              (set-build-options store #:substitute-urls
+                                 non-derivation-substitute-urls)
 
               (map (lambda (file)
                      (and
-                      (has-substiutes-no-cache? substitute-urls file)
+                      (has-substiutes-no-cache? non-derivation-substitute-urls
+                                                file)
                       (if (has-substitutes? store file)
                           #t
                           (begin
@@ -119,7 +126,8 @@
                 ;; Download the substitutes
                 (with-store store
                   (set-build-options store
-                                     #:substitute-urls substitute-urls)
+                                     #:substitute-urls
+                                     non-derivation-substitute-urls)
 
                   (build-things store missing-paths))
 
@@ -160,7 +168,7 @@
                      (lambda ()
                        (substitute-derivation derivation-name
                                               #:substitute-urls
-                                              substitute-urls))
+                                              derivation-substitute-urls))
                      #:times 12
                      #:delay 20)
                     (read-derivation-from-file derivation-name)))))
