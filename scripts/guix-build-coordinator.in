@@ -30,6 +30,7 @@
              (guix-build-coordinator hooks)
              (guix-build-coordinator utils)
              (guix-build-coordinator config)
+             (guix-build-coordinator metrics)
              (guix-build-coordinator datastore)
              (guix-build-coordinator coordinator)
              (guix-build-coordinator agent-messaging http))
@@ -324,14 +325,18 @@ processed?:      ~A
                                (append %service-option-defaults
                                        %base-option-defaults)
                                arguments))
+          (metrics-registry (make-metrics-registry))
           (datastore (database-uri->datastore
                       (assq-ref opts 'database)
-                      #:metrics-registry
-                      coordinator-metrics-registry))
+                      #:metrics-registry metrics-registry))
           (hooks
            `((build-success        . ,(assq-ref opts 'build-success-hook))
              (build-failure        . ,(assq-ref opts 'build-failure-hook))
-             (build-missing-inputs . ,(assq-ref opts 'build-missing-inputs-hook)))))
+             (build-missing-inputs . ,(assq-ref opts 'build-missing-inputs-hook))))
+          (build-coordinator (make-build-coordinator
+                              #:datastore datastore
+                              #:hooks hooks
+                              #:metrics-registry metrics-registry)))
 
      (when (assoc-ref opts 'update-database)
        (datastore-update datastore))
@@ -352,5 +357,4 @@ processed?:      ~A
         (assq-ref opts 'port)
         (assq-ref opts 'host)
         (assq-ref opts 'secret-key-base)
-        datastore
-        hooks)))))
+        build-coordinator)))))

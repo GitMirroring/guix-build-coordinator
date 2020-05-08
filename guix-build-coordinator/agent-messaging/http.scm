@@ -76,9 +76,9 @@ if there was no request body."
              fixed/read-request-body)
 
 (define (http-agent-messaging-start-server port host secret-key-base
-                                           datastore hooks)
+                                           build-coordinator)
   (define trigger-build-allocation
-    (make-build-allocator-thread datastore))
+    (make-build-allocator-thread build-coordinator))
 
   (define chunked-request-channel
     ;; There are fibers issues when trying to read the chunked requests
@@ -86,10 +86,9 @@ if there was no request body."
                                 #:parallelism 4))
 
   (define update-base-datastore-metrics!
-    (base-datastore-metrics-updater datastore
-                                    coordinator-metrics-registry))
+    (base-datastore-metrics-updater build-coordinator))
 
-  (start-hook-processing-thread datastore hooks)
+  (start-hook-processing-thread build-coordinator)
   (trigger-build-allocation)
   (call-with-error-handling
    (lambda ()
@@ -106,7 +105,7 @@ if there was no request body."
                                   (uri-path (request-uri request))))
                            body
                            secret-key-base
-                           datastore
+                           build-coordinator
                            trigger-build-allocation
                            chunked-request-channel
                            update-base-datastore-metrics!)))
@@ -150,9 +149,15 @@ port. Also, the port used can be changed by passing the --port option.\n"
   (list (build-response #:code 204)
         ""))
 
-(define (base-datastore-metrics-updater datastore registry)
+(define (base-datastore-metrics-updater build-coordinator)
   (define namespace
     "guixbuildcoordinator")
+
+  (define datastore
+    (build-coordinator-datastore build-coordinator))
+
+  (define registry
+    (build-coordinator-metrics-registry build-coordinator))
 
   (let ((builds-total
          (make-gauge-metric registry
@@ -216,7 +221,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                     method-and-path-components
                     body
                     secret-key-base
-                    datastore
+                    build-coordinator
                     trigger-build-allocation
                     chunked-request-channel
                     update-base-datastore-metrics!)
@@ -237,6 +242,9 @@ port. Also, the port used can be changed by passing the --port option.\n"
                                             uuid
                                             auth-password)))
         (_ #f))))
+
+  (define datastore
+    (build-coordinator-datastore build-coordinator))
 
   (define (controller-thunk)
     (match method-and-path-components
@@ -261,7 +269,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
             #:code 403)))
       (('POST "agent" uuid "fetch-builds")
        (if (authenticated? uuid request)
-           (let ((builds (fetch-builds datastore uuid)))
+           (let ((builds (fetch-builds build-coordinator uuid)))
              (render-json
               `((builds . ,(list->vector builds)))))
            (render-json
@@ -285,7 +293,8 @@ port. Also, the port used can be changed by passing the --port option.\n"
                        (backtrace)
                        (raise-exception exn))
                    (lambda ()
-                     (handle-build-result datastore agent-id-for-build uuid
+                     (handle-build-result build-coordinator
+                                          agent-id-for-build uuid
                                           (json-string->scm (utf8->string body)))
                      ;; Trigger build allocation, as the result of this build
                      ;; could change the allocation
@@ -371,7 +380,8 @@ port. Also, the port used can be changed by passing the --port option.\n"
               #:headers '((content-type . (text/plain))
                           (vary . (accept))))
              (lambda (port)
-               (write-metrics coordinator-metrics-registry
+               (write-metrics (build-coordinator-metrics-registry
+                               build-coordinator)
                               port))))
       (_
        (render-json
