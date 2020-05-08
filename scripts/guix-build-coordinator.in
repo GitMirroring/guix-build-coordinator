@@ -33,6 +33,7 @@
              (guix-build-coordinator metrics)
              (guix-build-coordinator datastore)
              (guix-build-coordinator coordinator)
+             (guix-build-coordinator build-allocator)
              (guix-build-coordinator agent-messaging http))
 
 (define %base-options
@@ -112,6 +113,22 @@
                   (alist-cons 'host
                               arg
                               (alist-delete 'host result))))
+        (option '("allocation-strategy") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons
+                   'allocation-strategy
+                   (or (assoc-ref
+                        `(("basic" . ,basic-build-allocation-strategy)
+                          ("derivation-ordered"
+                           . ,derivation-ordered-build-allocation-strategy))
+                        arg)
+                       (begin
+                         (simple-format
+                          (current-error-port)
+                          "error: ~A is not a known allocation strategy\n"
+                          arg)
+                         (exit 1)))
+                   result)))
         (option '("build-success-hook") #t #f
                 (lambda (opt name arg result)
                   (alist-cons 'build-success-hook
@@ -336,7 +353,9 @@ processed?:      ~A
           (build-coordinator (make-build-coordinator
                               #:datastore datastore
                               #:hooks hooks
-                              #:metrics-registry metrics-registry)))
+                              #:metrics-registry metrics-registry
+                              #:allocation-strategy
+                              (assq-ref opts 'allocation-strategy))))
 
      (when (assoc-ref opts 'update-database)
        (datastore-update datastore))
