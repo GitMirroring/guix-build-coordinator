@@ -66,13 +66,14 @@
    hooks
    metrics-registry))
 
-(define* (submit-build datastore derivation
+(define* (submit-build build-coordinator derivation
                        #:key
                        requested-uuid
                        (priority 0)
                        (defer-allocation? #f)
                        (ensure-all-related-derivations-have-builds? #f))
-  (let ((uuid (or requested-uuid (random-v4-uuid))))
+  (let ((datastore (build-coordinator-datastore build-coordinator))
+        (uuid (or requested-uuid (random-v4-uuid))))
     (datastore-store-derivation datastore derivation)
 
     (when ensure-all-related-derivations-have-builds?
@@ -102,7 +103,7 @@
     (unless defer-allocation?
       ;; This can be removed once allocation in the main coordinator process can
       ;; be triggered
-      (allocate-builds datastore))
+      (allocate-builds build-coordinator))
 
     uuid))
 
@@ -127,7 +128,10 @@
                                   password)
     password))
 
-(define (allocate-builds datastore)
+(define (allocate-builds build-coordinator)
+  (define datastore
+    (build-coordinator-datastore build-coordinator))
+
   (datastore-replace-build-allocation-plan
    datastore
    (basic-build-allocation-strategy datastore))
@@ -161,8 +165,7 @@
                       (backtrace)
                       (raise-exception exn))
                   (lambda ()
-                    (allocate-builds
-                     (build-coordinator-datastore build-coordinator)))))
+                    (allocate-builds build-coordinator))))
               #:unwind? #t)))))))
 
   trigger-build-allocation)
@@ -182,7 +185,7 @@
             (lambda ()
               (apply (assq-ref (build-coordinator-hooks build-coordinator)
                                event)
-                     datastore arguments)
+                     build-coordinator arguments)
               (datastore-delete-unprocessed-hook-event datastore id))
             (lambda (key . args)
               (simple-format #t "error: running ~A hook: ~A ~A\n"

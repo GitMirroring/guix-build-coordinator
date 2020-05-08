@@ -35,7 +35,10 @@
             default-build-failure-hook
             default-build-missing-inputs-hook))
 
-(define (default-build-success-hook datastore build-id)
+(define (default-build-success-hook build-coordinator build-id)
+  (define datastore
+    (build-coordinator-datastore build-coordinator))
+
   (let ((agent-id
          (datastore-agent-for-build datastore build-id)))
     (display
@@ -52,7 +55,10 @@
           post-publish-hook)
   (mkdir-p (string-append publish-directory "/nar/lzip"))
 
-  (lambda (datastore build-id)
+  (lambda (build-coordinator build-id)
+    (define datastore
+      (build-coordinator-datastore build-coordinator))
+
     (let* ((build-details
             (datastore-find-build datastore build-id))
            (derivation-name
@@ -157,7 +163,10 @@
        (delete-file (string-append directory "/" narinfo-filename))
        (delete-file (string-append directory "/" nar-filename))))))
 
-(define (default-build-failure-hook datastore build-id)
+(define (default-build-failure-hook build-coordinator build-id)
+  (define datastore
+    (build-coordinator-datastore build-coordinator))
+
   (let ((agent-id
          (datastore-agent-for-build datastore build-id)))
     (display
@@ -166,7 +175,11 @@
                     build-id agent-id)
      (current-error-port))))
 
-(define (default-build-missing-inputs-hook datastore build-id missing-inputs)
+(define (default-build-missing-inputs-hook build-coordinator
+                                           build-id missing-inputs)
+  (define datastore
+    (build-coordinator-datastore build-coordinator))
+
   (let ((build (datastore-find-build datastore build-id)))
     (let ((derivation-inputs
            (datastore-find-derivation-inputs datastore
@@ -196,7 +209,7 @@
                             (simple-format #t
                                            "submitting build for ~A\n"
                                            input-derivation)
-                            (submit-build datastore input-derivation))
+                            (submit-build build-coordinator input-derivation))
                           (simple-format #t "~A builds exist for ~A, skipping\n"
                                          (length builds-for-output)
                                          missing-input)))))
