@@ -590,7 +590,8 @@ port. Also, the port used can be changed by passing the --port option.\n"
    coordinator-uri agent-uuid password
    (string-append "/build/" build-id "/report-setup-failure")
    #:method 'POST
-   #:body report))
+   #:body report
+   #:succeed-on-access-denied-retry? #t))
 
 (define (fetch-builds-for-agent coordinator-uri agent-uuid password)
   (vector->list
