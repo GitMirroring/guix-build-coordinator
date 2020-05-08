@@ -38,6 +38,7 @@
             build-coordinator-datastore
             build-coordinator-hooks
             build-coordinator-metrics-registry
+            build-coordinator-allocation-strategy
 
             submit-build
             new-agent
@@ -53,18 +54,23 @@
             handle-setup-failure-report))
 
 (define-record-type <build-coordinator>
-  (make-build-coordinator-record datastore hooks metrics-registry)
+  (make-build-coordinator-record datastore hooks metrics-registry
+                                 allocation-strategy)
   build-coordinator?
-  (datastore         build-coordinator-datastore)
-  (hooks             build-coordinator-hooks)
-  (metrics-registry  build-coordinator-metrics-registry))
+  (datastore            build-coordinator-datastore)
+  (hooks                build-coordinator-hooks)
+  (metrics-registry     build-coordinator-metrics-registry)
+  (allocation-strategy  build-coordinator-allocation-strategy))
 
 (define* (make-build-coordinator #:key datastore hooks
-                                 (metrics-registry (make-metrics-registry)))
+                                 (metrics-registry (make-metrics-registry))
+                                 (allocation-strategy
+                                  basic-build-allocation-strategy))
   (make-build-coordinator-record
    datastore
    hooks
-   metrics-registry))
+   metrics-registry
+   allocation-strategy))
 
 (define* (submit-build build-coordinator derivation
                        #:key
@@ -134,7 +140,7 @@
 
   (datastore-replace-build-allocation-plan
    datastore
-   (basic-build-allocation-strategy datastore))
+   ((build-coordinator-allocation-strategy build-coordinator) datastore))
   #t)
 
 (define (make-build-allocator-thread build-coordinator)
