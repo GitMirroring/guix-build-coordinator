@@ -13,6 +13,7 @@
             datastore-update
             datastore-store-derivation
             datastore-list-related-derivations-with-no-build
+            datastore-list-builds-for-derivation-recursive-inputs
             datastore-store-build
             datastore-count-builds
             datastore-find-build
@@ -268,6 +269,44 @@ WHERE name != :derivation
        (let ((result (sqlite-map
                       (match-lambda
                         (#(derivation) derivation))
+                      statement)))
+         (sqlite-reset statement)
+
+         result)))))
+
+(define-method (datastore-list-builds-for-derivation-recursive-inputs
+                (datastore <sqlite-datastore>)
+                derivation)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+WITH RECURSIVE related_derivations(name) AS (
+  VALUES(:derivation)
+UNION
+  SELECT derivation_outputs.derivation_name
+  FROM derivation_outputs
+  INNER JOIN derivation_inputs
+    ON derivation_outputs.id = derivation_inputs.derivation_output_id
+  INNER JOIN related_derivations
+    ON related_derivations.name = derivation_inputs.derivation_name
+)
+SELECT builds.uuid
+FROM builds
+INNER JOIN related_derivations
+  ON related_derivations.name = builds.derivation_name"
+             #:cache? #t)))
+
+       (sqlite-bind-arguments
+        statement
+        #:derivation derivation)
+
+       (let ((result (sqlite-map
+                      (match-lambda
+                        (#(uuid) uuid))
                       statement)))
          (sqlite-reset statement)
 
