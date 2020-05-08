@@ -261,7 +261,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
              (render-json
               (agent-details datastore uuid)))
            (render-json
-            "access denied"
+            '(("error" . "access denied"))
             #:code 403)))
       (('POST "agent" uuid "fetch-builds")
        (if (authenticated? uuid request)
@@ -269,7 +269,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
              (render-json
               `((builds . ,(list->vector builds)))))
            (render-json
-            "access denied"
+            '(("error" . "access denied"))
             #:code 403)))
       (('PUT "build" uuid)
        (let ((agent-id-for-build
@@ -299,7 +299,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                       "message received"))))
                #:unwind? #t)
              (render-json
-              "access denied"
+              '(("error" . "access denied"))
               #:code 403))))
       (('POST "build" uuid "report-setup-failure")
        (let ((agent-id-for-build
@@ -316,7 +316,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                (render-json
                 "message received"))
              (render-json
-              "access denied"
+              '(("error" . "access denied"))
               #:code 403))))
       (('PUT "build" uuid "log" format)
        (let ((agent-id-for-build
@@ -341,7 +341,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                     "error"
                     #:code 500)))
              (render-json
-              "access denied"
+              '(("error" . "access denied"))
               #:code 403))))
       (('PUT "build" uuid "output" output-name)
        (let ((agent-id-for-build
@@ -367,7 +367,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                     "error"
                     #:code 500)))
              (render-json
-              "access denied"
+              '(("error" . "access denied"))
               #:code 403))))
       (('GET "metrics")
        (update-base-datastore-metrics!)
