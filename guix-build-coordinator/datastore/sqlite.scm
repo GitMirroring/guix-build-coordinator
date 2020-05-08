@@ -1336,7 +1336,8 @@ SELECT derivation_outputs.derivation_name,
 FROM derivation_inputs
 INNER JOIN derivation_outputs
   ON derivation_inputs.derivation_output_id = derivation_outputs.id
-WHERE derivation_inputs.derivation_name = :derivation_name")))
+WHERE derivation_inputs.derivation_name = :derivation_name"
+             #:cache? #t)))
 
        (sqlite-bind-arguments
         statement
