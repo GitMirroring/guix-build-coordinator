@@ -32,6 +32,8 @@
 (re-export datastore-list-builds-for-derivation)
 (re-export datastore-list-processed-builds)
 (re-export datastore-list-unprocessed-builds)
+(re-export datastore-list-unprocessed-hook-events)
+(re-export datastore-delete-unprocessed-hook-event)
 (re-export datastore-list-agent-builds)
 (re-export datastore-find-derivation-outputs)
 (re-export datastore-find-derivation-system)

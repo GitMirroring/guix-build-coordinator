@@ -38,6 +38,8 @@
             datastore-agent-password-exists?
             datastore-list-processed-builds
             datastore-list-unprocessed-builds
+            datastore-list-unprocessed-hook-events
+            datastore-delete-unprocessed-hook-event
             datastore-list-agent-builds
             datastore-agent-for-build
             datastore-count-build-allocation-plan-entries
@@ -403,6 +405,14 @@ VALUES "
        ", ")))
     #t)
 
+  (define (handle-inserting-unprocessed-hook-event db build-id result)
+    (insert-unprocessed-hook-event
+     db
+     (if (string=? result "success")
+         "build-success"
+         "build-failure")
+     (list build-id)))
+
   (call-with-worker-thread
    (slot-ref datastore 'worker-writer-thread-channel)
    (lambda (db)
@@ -418,6 +428,9 @@ VALUES "
          (insert-build-result db build-id agent-id result failure-reason)
          (remove-build-allocation db build-id agent-id)
          (mark-build-as-processed db build-id)
+         ;; This logic should be part of the coordinator, but it's here to be
+         ;; inside the transaction
+         (handle-inserting-unprocessed-hook-event db build-id result)
          (when output-metadata
            (store-output-metadata db build-id output-metadata))
          (sqlite-exec db "COMMIT TRANSACTION;"))
@@ -473,6 +486,13 @@ INSERT INTO setup_failure_missing_inputs (
             missing-inputs)
        ", "))))
 
+  (define (handle-inserting-unprocessed-hook-event db build-id missing-inputs)
+    (insert-unprocessed-hook-event
+     db
+     "build-missing-inputs"
+     (list build-id
+           missing-inputs)))
+
   (call-with-worker-thread
    (slot-ref datastore 'worker-writer-thread-channel)
    (lambda (db)
@@ -491,6 +511,9 @@ INSERT INTO setup_failure_missing_inputs (
                                                             agent-id
                                                             "missing_inputs")))
            (insert-missing-inputs db setup-failure-id missing-inputs))
+         ;; This logic should be part of the coordinator, but it's here to be
+         ;; inside the transaction
+         (handle-inserting-unprocessed-hook-event db build-id missing-inputs)
          (sqlite-exec db "COMMIT TRANSACTION;"))
        #:unwind? #t)))
   #t)
@@ -820,6 +843,72 @@ ORDER BY priority DESC")))
          (sqlite-reset statement)
 
          builds)))))
+
+(define (insert-unprocessed-hook-event
+         db
+         event
+         arguments)
+  (let ((statement
+         (sqlite-prepare
+          db
+          "
+INSERT INTO unprocessed_hook_events (event, arguments)
+VALUES (:event, :arguments)")))
+
+    (sqlite-bind-arguments statement
+                           #:event event
+                           #:arguments
+                           (call-with-output-string
+                             (lambda (port)
+                               (write arguments port))))
+
+    (sqlite-step statement)
+    (sqlite-reset statement))
+  #t)
+
+(define-method (datastore-list-unprocessed-hook-events
+                (datastore <sqlite-datastore>)
+                limit)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT id, event, arguments
+FROM unprocessed_hook_events
+LIMIT :limit")))
+
+       (sqlite-bind-arguments
+        statement
+        #:limit limit)
+
+       (let ((events (sqlite-map
+                      (match-lambda
+                        (#(id event arguments)
+                         (list id
+                               (string->symbol event)
+                               (call-with-input-string arguments
+                                 (lambda (port)
+                                   (read port))))))
+                      statement)))
+         (sqlite-reset statement)
+
+         events)))))
+
+(define-method (datastore-delete-unprocessed-hook-event
+                (datastore <sqlite-datastore>)
+                id)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-writer-thread-channel)
+   (lambda (db)
+     (sqlite-exec
+      db
+      (string-append
+       "
+DELETE FROM unprocessed_hook_events WHERE id = "
+       (number->string id))))))
 
 (define-method (datastore-count-build-allocation-plan-entries
                 (datastore <sqlite-datastore>))
