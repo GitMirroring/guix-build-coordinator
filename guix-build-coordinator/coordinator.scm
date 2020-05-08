@@ -41,7 +41,7 @@
             fetch-builds
             agent-details
             make-build-allocator-thread
-            make-hook-channel
+            start-hook-processing-thread
 
             build-output-file-location
             build-log-file-location
@@ -151,48 +151,23 @@
 
   trigger-build-allocation)
 
-
-(define (make-hook-channel datastore hooks)
-  (let ((channel (make-channel)))
-    (call-with-new-thread
-     (lambda ()
-       (let loop ((message (get-message channel)))
-         (match message
-           (('build-success build-id)
-            (catch
-              #t
-              (lambda ()
-                ((assq-ref hooks 'build-success) datastore build-id))
-              (lambda (key . args)
-                (simple-format #t "error: running build-success hook: ~A ~A\n"
-                               key args)
-                #f)))
-           (('build-failure build-id)
-            (catch
-              #t
-              (lambda ()
-                ((assq-ref hooks 'build-failure) datastore build-id))
-              (lambda (key . args)
-                (simple-format #t "error: running build-failure hook: ~A ~A\n"
-                               key args)
-                #f)))
-           (('build-missing-inputs build-id missing-inputs)
-            (catch
-              #t
-              (lambda ()
-                ((assq-ref hooks 'build-missing-inputs) datastore build-id
-                                                        missing-inputs))
-              (lambda (key . args)
-                (simple-format
-                 #t "error: running build-missing-inputs hook: ~A ~A\n"
-                 key args)
-                #f)))
-           (unknown
-            (simple-format #t "error: hooks: unknown message: ~A\n"
-                           unknown)))
-         (loop (get-message channel)))))
-
-    channel))
+(define (start-hook-processing-thread datastore hooks)
+  (call-with-new-thread
+   (lambda ()
+     (while #t
+       (match (datastore-list-unprocessed-hook-events datastore 1)
+         (() (sleep 1))
+         (((id event arguments))
+          (catch
+            #t
+            (lambda ()
+              (apply (assq-ref hooks event) datastore arguments)
+              (datastore-delete-unprocessed-hook-event datastore id))
+            (lambda (key . args)
+              (simple-format #t "error: running ~A hook: ~A ~A\n"
+                             event key args)
+              #f)))))))
+  #t)
 
 (define (fetch-builds datastore agent)
   (call-with-duration-metric
@@ -250,7 +225,7 @@
               (simple-format #f "found multiple files for ~A: ~A"
                              build-id files))))))
 
-(define (handle-build-result datastore hook-channel
+(define (handle-build-result datastore
                              agent-id build-id result-json)
   (call-with-duration-metric
    coordinator-metrics-registry
@@ -291,16 +266,9 @@
                                          (vector->list
                                           (assoc-ref result-json "outputs"))
                                          #f))
-
-       (put-message hook-channel
-                    (list (if (string=? result "success")
-                              'build-success
-                              'build-failure)
-                          build-id))
-
        #t))))
 
-(define (handle-setup-failure-report datastore hook-channel
+(define (handle-setup-failure-report datastore
                                      agent-id build-id report-json)
   (let ((failure-reason (assoc-ref report-json "failure_reason")))
     (if (string=? failure-reason "missing_inputs")
@@ -311,13 +279,7 @@
           (datastore-store-setup-failure/missing-inputs datastore
                                                         build-id
                                                         agent-id
-                                                        missing-inputs)
-
-          (put-message hook-channel
-                       (list 'build-missing-inputs
-                             build-id
-                             missing-inputs)))
-
+                                                        missing-inputs))
         (datastore-store-setup-failure datastore
                                        build-id
                                        agent-id

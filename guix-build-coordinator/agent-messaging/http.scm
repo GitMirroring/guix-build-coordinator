@@ -80,9 +80,6 @@ if there was no request body."
   (define trigger-build-allocation
     (make-build-allocator-thread datastore))
 
-  (define hook-channel
-    (make-hook-channel datastore hooks))
-
   (define chunked-request-channel
     ;; There are fibers issues when trying to read the chunked requests
     (make-worker-thread-channel (const '())
@@ -92,6 +89,7 @@ if there was no request body."
     (base-datastore-metrics-updater datastore
                                     coordinator-metrics-registry))
 
+  (start-hook-processing-thread datastore hooks)
   (trigger-build-allocation)
   (call-with-error-handling
    (lambda ()
@@ -110,7 +108,6 @@ if there was no request body."
                            secret-key-base
                            datastore
                            trigger-build-allocation
-                           hook-channel
                            chunked-request-channel
                            update-base-datastore-metrics!)))
       #:host host
@@ -221,7 +218,6 @@ port. Also, the port used can be changed by passing the --port option.\n"
                     secret-key-base
                     datastore
                     trigger-build-allocation
-                    hook-channel
                     chunked-request-channel
                     update-base-datastore-metrics!)
   (define (authenticated? uuid request)
@@ -289,8 +285,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                        (backtrace)
                        (raise-exception exn))
                    (lambda ()
-                     (handle-build-result datastore hook-channel
-                                          agent-id-for-build uuid
+                     (handle-build-result datastore agent-id-for-build uuid
                                           (json-string->scm (utf8->string body)))
                      ;; Trigger build allocation, as the result of this build
                      ;; could change the allocation
@@ -307,7 +302,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
          (if (authenticated? agent-id-for-build request)
              (begin
                (handle-setup-failure-report
-                datastore hook-channel
+                datastore
                 agent-id-for-build uuid
                 (json-string->scm (utf8->string body)))
                ;; Trigger build allocation, so that the allocator can handle
