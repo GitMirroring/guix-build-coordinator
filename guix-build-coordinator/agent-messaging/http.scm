@@ -83,7 +83,7 @@ if there was no request body."
   (define chunked-request-channel
     ;; There are fibers issues when trying to read the chunked requests
     (make-worker-thread-channel (const '())
-                                #:parallelism 4))
+                                #:parallelism 8))
 
   (define update-base-datastore-metrics!
     (base-datastore-metrics-updater build-coordinator))
