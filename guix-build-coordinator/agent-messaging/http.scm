@@ -279,29 +279,15 @@ port. Also, the port used can be changed by passing the --port option.\n"
        (let ((agent-id-for-build
               (datastore-agent-for-build datastore uuid)))
          (if (authenticated? agent-id-for-build request)
-             (with-exception-handler
-                 (lambda (exn)
-                   (simple-format (current-error-port)
-                                  "exception: ~A\n"
-                                  exn)
-                   (render-json
-                    `((error . ,(exception-message exn)))
-                    #:code 500))        ; TODO better code
-               (lambda ()
-                 (with-exception-handler
-                     (lambda (exn)
-                       (backtrace)
-                       (raise-exception exn))
-                   (lambda ()
-                     (handle-build-result build-coordinator
-                                          agent-id-for-build uuid
-                                          (json-string->scm (utf8->string body)))
-                     ;; Trigger build allocation, as the result of this build
-                     ;; could change the allocation
-                     (trigger-build-allocation)
-                     (render-json
-                      "message received"))))
-               #:unwind? #t)
+             (begin
+               (handle-build-result build-coordinator
+                                    agent-id-for-build uuid
+                                    (json-string->scm (utf8->string body)))
+               ;; Trigger build allocation, as the result of this build
+               ;; could change the allocation
+               (trigger-build-allocation)
+               (render-json
+                "message received"))
              (render-json
               '(("error" . "access denied"))
               #:code 403))))
