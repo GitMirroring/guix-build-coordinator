@@ -29,6 +29,7 @@
   #:use-module (gcrypt random)
   #:use-module (fibers channels)
   #:use-module (guix derivations)
+  #:use-module (guix build utils)
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator config)
   #:use-module (guix-build-coordinator metrics)
@@ -192,7 +193,16 @@
               (apply (assq-ref (build-coordinator-hooks build-coordinator)
                                event)
                      build-coordinator arguments)
-              (datastore-delete-unprocessed-hook-event datastore id))
+              (datastore-delete-unprocessed-hook-event datastore id)
+
+              ;; If this is the hook for a successful build, once the hook
+              ;; completed successfully, delete the nar files for this build.
+              (when (eq? 'build-success event)
+                (match arguments
+                  ((build-id)
+                   (let ((data-location (build-data-location build-id)))
+                     (when (file-exists? data-location)
+                       (delete-file-recursively data-location)))))))
             (lambda (key . args)
               (simple-format #t "error: running ~A hook: ~A ~A\n"
                              event key args)
