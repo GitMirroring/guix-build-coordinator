@@ -325,7 +325,8 @@ port. Also, the port used can be changed by passing the --port option.\n"
                               (base64-decode line
                                              base64-alphabet
                                              output-port)
-                              (loop (get-line body))))))))
+                              (loop (get-line body))))))
+                      #t))
                    (no-content)
                    (render-json
                     "error"
