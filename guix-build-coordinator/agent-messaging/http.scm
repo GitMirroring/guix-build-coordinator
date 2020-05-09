@@ -557,9 +557,12 @@ port. Also, the port used can be changed by passing the --port option.\n"
                (call-with-streaming-http-request
                 uri
                 (lambda (port)
-                  (dump-port file-port port))
+                  (with-time-logging
+                      (simple-format #f "sending ~A" file)
+                    (dump-port file-port port
+                               #:buffer-size (expt 2 20))))
                 #:headers `((Authorization . ,auth-value))))))
-         #:times 3
+         #:times 9
          #:delay 30)
 
         (delete-file template))))
