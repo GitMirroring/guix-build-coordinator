@@ -224,10 +224,14 @@
     `(,@agent                           ; description
       (builds . ,(list->vector allocated-builds)))))
 
+(define (build-data-location build-id )
+  (string-append (%config 'builds-dir) "/"
+                 build-id))
+
 (define (build-output-file-location datastore build-id output-name)
   (let ((output (datastore-find-build-output datastore build-id output-name)))
-    (string-append (%config 'builds-dir) "/"
-                   build-id "/outputs/" output-name "/"
+    (string-append (build-data-location build-id)
+                   "/outputs/" output-name "/"
                    (basename output)
                    ".nar.lz")))
 
