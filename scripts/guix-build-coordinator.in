@@ -80,9 +80,9 @@
         (option '("ignore-if-build-for-outputs-exists") #f #f
                 (lambda (opt name _ result)
                   (alist-cons 'ignore-if-build-for-outputs-exists #t result)))
-        (option '("ensure-all-related-derivations-have-builds") #f #f
+        (option '("ensure-all-related-derivation-outputs-have-builds") #f #f
                 (lambda (opt name _ result)
-                  (alist-cons 'ensure-all-related-derivations-have-builds
+                  (alist-cons 'ensure-all-related-derivation-outputs-have-builds
                               #t
                               result)))
         (option '("defer-allocation") #f #f
@@ -91,11 +91,11 @@
 
 
 (define %build-option-defaults
-  `((priority                                   . 0)
-    (ignore-if-build-for-derivation-exists      . #f)
-    (ignore-if-build-for-outputs-exists         . #f)
-    (ensure-all-related-derivations-have-builds . #f)
-    (defer-allocation                           . #f)))
+  `((priority                                          . 0)
+    (ignore-if-build-for-derivation-exists             . #f)
+    (ignore-if-build-for-outputs-exists                . #f)
+    (ensure-all-related-derivation-outputs-have-builds . #f)
+    (defer-allocation                                  . #f)))
 
 (define %service-options
   (list (option '("pid-file") #t #f
@@ -303,9 +303,10 @@ processed?:      ~A
                          derivation
                          #:priority (assq-ref opts 'priority)
                          #:defer-allocation? (assq-ref opts 'defer-allocation)
-                         #:ensure-all-related-derivations-have-builds?
+                         #:ensure-all-related-derivation-outputs-have-builds?
                          (assq-ref
-                          opts 'ensure-all-related-derivations-have-builds))))
+                          opts
+                          'ensure-all-related-derivation-outputs-have-builds))))
               (simple-format #t "build submitted as ~A\n" uuid))))))))
   (("agent" "new" rest ...)
    (let ((opts (parse-options (append %agent-options

@@ -136,12 +136,13 @@
                   ;; output once.
                   "--ignore-if-build-for-derivation-exists"
                   "--ignore-if-build-for-outputs-exists"
-                  ;; The Guix Build Coordinator will automatically add builds for
-                  ;; inputs if the required output isn't available, but to ensure
-                  ;; this derivation, and all the related derivations have been built
-                  ;; and the outputs stored, instruct the Guix Build Coordinator to
-                  ;; add the builds upfront.
-                  "--ensure-all-related-derivations-have-builds"
+                  ;; The Guix Build Coordinator will automatically add builds
+                  ;; for inputs if the required output isn't available, but to
+                  ;; ensure this derivation, and all the related derivations
+                  ;; have been built and the outputs stored, instruct the Guix
+                  ;; Build Coordinator to add builds for related derivations
+                  ;; if no build exists.
+                  "--ensure-all-related-derivation-outputs-have-builds"
                   (simple-format #f "--priority=~A" priority)
                   derivation)))
     (unless (zero? exit-code)

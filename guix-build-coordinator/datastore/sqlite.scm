@@ -12,7 +12,7 @@
   #:export (sqlite-datastore
             datastore-update
             datastore-store-derivation
-            datastore-list-related-derivations-with-no-build
+            datastore-list-related-derivations-with-no-build-for-outputs
             datastore-list-builds-for-derivation-recursive-inputs
             datastore-store-build
             datastore-count-builds
@@ -237,7 +237,7 @@ WHERE agent_id = :agent_id AND password = :password")))
        #:unwind? #t)))
   #t)
 
-(define-method (datastore-list-related-derivations-with-no-build
+(define-method (datastore-list-related-derivations-with-no-build-for-outputs
                 (datastore <sqlite-datastore>)
                 derivation)
   (call-with-worker-thread
@@ -257,10 +257,18 @@ UNION
   INNER JOIN related_derivations
     ON related_derivations.name = derivation_inputs.derivation_name
 )
-SELECT name
+SELECT DISTINCT related_derivations.name
 FROM related_derivations
-WHERE name != :derivation
-  AND name NOT IN (SELECT derivation_name FROM builds)")))
+INNER JOIN derivation_outputs
+  ON related_derivations.name = derivation_outputs.derivation_name
+WHERE related_derivations.name != :derivation
+  AND derivation_outputs.output NOT IN (
+    SELECT derivation_outputs.output
+    FROM derivation_outputs
+    INNER JOIN builds
+      ON derivation_outputs.derivation_name = builds.derivation_name
+  )
+")))
 
        (sqlite-bind-arguments
         statement

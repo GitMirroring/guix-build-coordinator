@@ -20,7 +20,7 @@
 (re-export datastore-list-setup-failures-for-build)
 (re-export datastore-fetch-setup-failures)
 (re-export datastore-list-build-outputs)
-(re-export datastore-list-related-derivations-with-no-build)
+(re-export datastore-list-related-derivations-with-no-build-for-outputs)
 (re-export datastore-list-builds-for-derivation-recursive-inputs)
 (re-export datastore-store-setup-failure)
 (re-export datastore-store-setup-failure/missing-inputs)

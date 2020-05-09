@@ -77,14 +77,14 @@
                        requested-uuid
                        (priority 0)
                        (defer-allocation? #f)
-                       (ensure-all-related-derivations-have-builds? #f))
+                       (ensure-all-related-derivation-outputs-have-builds? #f))
   (let ((datastore (build-coordinator-datastore build-coordinator))
         (uuid (or requested-uuid (random-v4-uuid))))
     (datastore-store-derivation datastore derivation)
 
-    (when ensure-all-related-derivations-have-builds?
-      (let ((related-derivations
-             (datastore-list-related-derivations-with-no-build
+    (when ensure-all-related-derivation-outputs-have-builds?
+      (let ((derivations-lacking-builds
+             (datastore-list-related-derivations-with-no-build-for-outputs
               datastore
               (derivation-file-name derivation))))
         (for-each
@@ -99,7 +99,7 @@
                                     ;; Let the scheduler take care of
                                     ;; the prioritisation
                                     0)))
-         related-derivations)))
+         derivations-lacking-builds)))
 
     (datastore-store-build datastore
                            (derivation-file-name derivation)
