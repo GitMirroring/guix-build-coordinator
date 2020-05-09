@@ -267,6 +267,7 @@ upcoming chunk."
                        ,@headers)
            #:port port)))
 
+    (set-port-encoding! port "ISO-8859-1")
     (let ((request (write-request request port)))
       (let ((chunked-output-port
              (make-chunked-output-port
@@ -279,6 +280,7 @@ upcoming chunk."
           (lambda (arg)
             (simple-format (current-error-port) "warning: SIGPIPE\n")))
 
+        (set-port-encoding! chunked-output-port "ISO-8859-1")
         (callback chunked-output-port)
         (close-port chunked-output-port)
         (display "\r\n" port)
