@@ -379,6 +379,12 @@ port. Also, the port used can be changed by passing the --port option.\n"
    controller-thunk
    #:on-error 'backtrace
    #:post-error (lambda args
+                  (match method-and-path-components
+                    ((method path-components ...)
+                     (simple-format
+                      (current-error-port)
+                      "error: when processing: /~A ~A\n"
+                      method (string-join path-components "/"))))
                   (render-json
                    `((error . ,(simple-format #f "~A" args)))
                    #:code 500))))
