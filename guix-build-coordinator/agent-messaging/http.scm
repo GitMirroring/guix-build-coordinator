@@ -502,7 +502,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
   ;; items, do all the compression up front to hopefully reduce the time to
   ;; send them.
   (if (< (path-info-nar-size path-info)
-         250000000)                     ; .25GB
+         5000000)                       ; 5MB
       (retry-on-error
        (lambda ()
          (call-with-streaming-http-request
