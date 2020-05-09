@@ -519,13 +519,15 @@ port. Also, the port used can be changed by passing the --port option.\n"
              (template  (string-append directory
                                        "/guix-build-coordinator-file.XXXXXX"))
              (out       (mkstemp! template)))
-
+        (simple-format #t "compressing ~A -> ~A prior to sending\n"
+                       file template)
         (call-with-lzip-output-port out
           (lambda (port)
             (write-file file port))
           #:level 9)
         (close-port out)
 
+        (simple-format #t "finished compressing ~A, now sending\n" file)
         (retry-on-error
          (lambda ()
            (call-with-input-file template
