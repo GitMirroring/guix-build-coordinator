@@ -298,7 +298,8 @@ processed?:      ~A
                (derivation-outputs derivation)))
 
             (let ((uuid (submit-build
-                         datastore
+                         (make-build-coordinator
+                          #:datastore datastore)
                          derivation
                          #:priority (assq-ref opts 'priority)
                          #:defer-allocation? (assq-ref opts 'defer-allocation)
