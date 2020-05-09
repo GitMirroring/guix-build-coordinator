@@ -127,6 +127,9 @@
 (define* (submit-build derivation #:key (priority 0))
   (let ((exit-code
          (system* "guix-build-coordinator" "build"
+                  (string-append
+                   "--derivation-substitute-urls="
+                   "https://" %guix-data-service-host)
                   ;; Currently submitting builds performs an allocation. Ideally this
                   ;; would just mark the plan as dirty to avoid repeatedly
                   ;; re-allocating builds. Until that point, pass this flag to skip
