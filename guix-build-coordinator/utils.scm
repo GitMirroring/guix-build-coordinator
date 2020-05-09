@@ -1,5 +1,6 @@
 (define-module (guix-build-coordinator utils)
   #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-19)
   #:use-module (srfi srfi-26)
   #:use-module (srfi srfi-60)
   #:use-module (ice-9 ftw)
@@ -48,7 +49,9 @@
             retry-on-error
 
             s3-list-objects
-            s3-cp))
+            s3-cp
+
+            with-time-logging))
 
 
 (define %worker-thread-args
@@ -476,3 +479,19 @@ References: ~a~%"
            exit-code
            command))))
       #t)))
+
+(define (call-with-time-logging name thunk)
+  (let* ((start   (current-time time-utc))
+         (result  (thunk))
+         (end     (current-time time-utc))
+         (elapsed (time-difference end start)))
+    (format (current-output-port)
+            "~a took ~a seconds~%"
+            name
+            (+ (time-second elapsed)
+               (/ (time-nanosecond elapsed) 1e9)))
+    result))
+
+(define-syntax-rule (with-time-logging name exp ...)
+  "Log under NAME the time taken to evaluate EXP."
+  (call-with-time-logging name (lambda () exp ...)))
