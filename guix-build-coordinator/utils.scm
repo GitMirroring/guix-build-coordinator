@@ -268,27 +268,18 @@ upcoming chunk."
            #:port port)))
 
     (let ((request (write-request request port)))
-      (let* ((chunked-output-port
-              (make-chunked-output-port
-               port
-               ;; The number of bytes produced when the base64 port flushes
-               ;; it's buffer
-               #:buffering (let ((lines 65536)
-                                 (line-length 72))
-                             (- (* (+ line-length 1)
-                                   lines)
-                                1))
-               #:keep-alive? #t))
-             (base64-output-port
-              (make-base64-output-port chunked-output-port)))
+      (let ((chunked-output-port
+             (make-chunked-output-port
+              port
+              #:buffering (expt 2 20)
+              #:keep-alive? #t)))
 
         ;; A SIGPIPE will kill Guile, so ignore it
         (sigaction SIGPIPE
           (lambda (arg)
             (simple-format (current-error-port) "warning: SIGPIPE\n")))
 
-        (callback base64-output-port)
-        (close-port base64-output-port)
+        (callback chunked-output-port)
         (close-port chunked-output-port)
         (display "\r\n" port)
         (force-output port))
