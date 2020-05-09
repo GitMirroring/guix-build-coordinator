@@ -85,6 +85,11 @@
                   (alist-cons 'ensure-all-related-derivation-outputs-have-builds
                               #t
                               result)))
+        (option '("derivation-substitute-urls") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'derivation-substitute-urls
+                              (string-split arg #\space)
+                              result)))
         (option '("defer-allocation") #f #f
                 (lambda (opt name _ result)
                   (alist-cons 'defer-allocation #t result)))))
@@ -276,7 +281,9 @@ processed?:      ~A
                 (exit 0))))
 
           (unless (file-exists? derivation-file)
-            (substitute-derivation derivation-file))
+            (substitute-derivation derivation-file
+                                   #:substitute-urls
+                                   (assq-ref opts 'derivation-substitute-urls)))
 
           (let ((derivation (read-derivation-from-file derivation-file)))
 
