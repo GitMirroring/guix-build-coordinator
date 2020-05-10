@@ -40,6 +40,7 @@
             datastore-list-processed-builds
             datastore-list-unprocessed-builds
             datastore-fetch-input-builds-for-unprocessed-builds
+            datastore-fetch-unprocessed-builds-with-propagated-priorities
             datastore-list-unprocessed-hook-events
             datastore-delete-unprocessed-hook-event
             datastore-list-agent-builds
@@ -937,6 +938,60 @@ WHERE builds.processed = 0")))
                                   ,@(alist-delete output input-builds-alist)))))))
                         result)
                       (make-hash-table)
+                      statement)))
+         (sqlite-reset statement)
+
+         result)))))
+
+(define-method (datastore-fetch-unprocessed-builds-with-propagated-priorities
+                (datastore <sqlite-datastore>))
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+WITH RECURSIVE builds_with_derived_priority(
+                 uuid, derivation_name, derived_priority
+               ) AS (
+  -- Start with builds for derivations where outputs from that derivation
+  -- aren't used by other derivations
+  SELECT builds.uuid, builds.derivation_name, builds.priority
+  FROM builds
+  WHERE
+    builds.processed = 0 AND
+    NOT EXISTS (
+      SELECT 1
+      FROM derivation_inputs
+      INNER JOIN derivation_outputs
+        ON derivation_inputs.derivation_output_id = derivation_outputs.id
+      WHERE derivation_outputs.derivation_name = builds.derivation_name
+    )
+UNION
+  SELECT builds.uuid, builds.derivation_name,
+         max(builds.priority, builds_with_derived_priority.derived_priority)
+  FROM builds_with_derived_priority
+  INNER JOIN derivation_inputs
+    ON builds_with_derived_priority.derivation_name =
+       derivation_inputs.derivation_name
+  INNER JOIN derivation_outputs
+    ON derivation_inputs.derivation_output_id = derivation_outputs.id
+  INNER JOIN builds
+    ON builds.derivation_name = derivation_outputs.derivation_name
+  WHERE builds.processed = 0
+)
+SELECT uuid, derived_priority
+FROM builds_with_derived_priority"
+             #:cache? #t)))
+
+       (let ((result (sqlite-fold
+                      (lambda (row result)
+                        (match row
+                          (#(uuid derived-priority)
+                           (hash-set! result uuid derived-priority)))
+                        result)
+                      (make-hash-table 10000)
                       statement)))
          (sqlite-reset statement)
 
