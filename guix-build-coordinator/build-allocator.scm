@@ -22,6 +22,7 @@
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 match)
   #:use-module (guix memoization)
+  #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator datastore)
   #:use-module (guix-build-coordinator coordinator)
   #:export (basic-build-allocation-strategy
@@ -307,16 +308,8 @@
          (input-builds-for-unprocessed-builds
           (datastore-fetch-input-builds-for-unprocessed-builds datastore))
          (derived-build-priorities-hash
-          ;; Mapping from build_id to priority, initialised at the individual
-          ;; priorities for the builds
-          (let ((table (make-hash-table
-                        (length priority-ordered-unprocessed-builds))))
-            (for-each (lambda (build)
-                        (hash-set! table
-                                   (assq-ref build 'uuid)
-                                   (assq-ref build 'priority)))
-                      priority-ordered-unprocessed-builds)
-            table)))
+          (datastore-fetch-unprocessed-builds-with-propagated-priorities
+           datastore)))
 
     (define (filter-builds-for-agent agent-id)
       (define (relevant-setup-failure? setup-failure)
@@ -382,34 +375,6 @@
                                  #f)))
                           input-builds-by-output))))
               priority-ordered-unprocessed-builds))
-
-    (for-each (lambda (build)
-                (define build-derived-priority
-                  (hash-ref derived-build-priorities-hash
-                            (assq-ref build 'uuid)))
-
-                (for-each
-                 (lambda (required-build-id)
-                   (let ((required-build-derived-priority
-                          (hash-ref derived-build-priorities-hash
-                                    required-build-id)))
-                     ;; The derived-build-priorities hash only includes
-                     ;; unprocessed builds, so ignore entries without a
-                     ;; priority
-                     (unless (eq? #f required-build-derived-priority)
-                       (when (> build-derived-priority
-                                required-build-derived-priority)
-                         (hash-set! derived-build-priorities-hash
-                                    required-build-id
-                                    build-derived-priority)))))
-                 (datastore-list-builds-for-derivation-recursive-inputs
-                  datastore
-                  (assq-ref build 'derivation-name))))
-              (take priority-ordered-unprocessed-builds
-                    ;; No exact reason to use this here, but it at least means
-                    ;; the builds to consider is propotional in some way to
-                    ;; the maximum number of planned builds per agent
-                    planned-builds-for-agent-limit))
 
     (let ((result
            (append-map
