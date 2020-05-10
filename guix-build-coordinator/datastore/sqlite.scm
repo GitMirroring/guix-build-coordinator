@@ -911,9 +911,9 @@ INNER JOIN derivation_outputs
   ON derivation_inputs.derivation_output_id = derivation_outputs.id
 INNER JOIN derivation_outputs AS input_build_derivation_outputs
   ON derivation_outputs.output = input_build_derivation_outputs.output
-INNER JOIN builds AS input_builds
+LEFT JOIN builds AS input_builds
   ON input_builds.derivation_name = input_build_derivation_outputs.derivation_name
-INNER JOIN build_results AS input_build_results
+LEFT JOIN build_results AS input_build_results
   ON input_builds.uuid = input_build_results.build_id
 WHERE builds.processed = 0")))
 

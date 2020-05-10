@@ -373,8 +373,10 @@
                    (every (match-lambda
                             ((output . builds)
                              (if (any (lambda (output-build)
-                                        (string=? (assq-ref output-build 'result)
-                                                  "success"))
+                                        (string=?
+                                         (or (assq-ref output-build 'result)
+                                             "unknown")
+                                         "success"))
                                       builds)
                                  #t
                                  #f)))
