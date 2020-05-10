@@ -703,7 +703,8 @@ INNER JOIN derivation_outputs
   ON builds.derivation_name = derivation_outputs.derivation_name
 LEFT JOIN build_results
   ON builds.uuid = build_results.build_id
-WHERE derivation_outputs.output = :output")))
+WHERE derivation_outputs.output = :output"
+                #:cache? #t)))
 
           (sqlite-bind-arguments
            statement
