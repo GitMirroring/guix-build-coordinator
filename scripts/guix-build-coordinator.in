@@ -154,6 +154,7 @@
   ;; Alist of default option values
   `((port                                 . 8745)
     (host                                 . "0.0.0.0")
+    (allocation-strategy                  . ,basic-build-allocation-strategy)
     (build-success-hook                   . ,default-build-success-hook)
     (build-failure-hook                   . ,default-build-failure-hook)
     (build-missing-inputs-hook            . ,default-build-missing-inputs-hook)))
