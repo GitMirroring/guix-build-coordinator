@@ -39,7 +39,7 @@
             datastore-agent-password-exists?
             datastore-list-processed-builds
             datastore-list-unprocessed-builds
-            datastore-fetch-input-builds-for-unprocessed-builds
+            datastore-list-unprocessed-builds-with-built-inputs
             datastore-fetch-unprocessed-builds-with-propagated-priorities
             datastore-list-unprocessed-hook-events
             datastore-delete-unprocessed-hook-event
@@ -894,7 +894,7 @@ ORDER BY priority DESC")))
 
          builds)))))
 
-(define-method (datastore-fetch-input-builds-for-unprocessed-builds
+(define-method (datastore-list-unprocessed-builds-with-built-inputs
                 (datastore <sqlite-datastore>))
   (call-with-worker-thread
    (slot-ref datastore 'worker-reader-thread-channel)
@@ -903,45 +903,39 @@ ORDER BY priority DESC")))
             (sqlite-prepare
              db
              "
-SELECT builds.uuid, derivation_outputs.output,
-       input_builds.uuid, input_build_results.result
+SELECT uuid, derivation_name, priority
 FROM builds
-INNER JOIN derivation_inputs
-  ON builds.derivation_name = derivation_inputs.derivation_name
-INNER JOIN derivation_outputs
-  ON derivation_inputs.derivation_output_id = derivation_outputs.id
-INNER JOIN derivation_outputs AS input_build_derivation_outputs
-  ON derivation_outputs.output = input_build_derivation_outputs.output
-LEFT JOIN builds AS input_builds
-  ON input_builds.derivation_name = input_build_derivation_outputs.derivation_name
-LEFT JOIN build_results AS input_build_results
-  ON input_builds.uuid = input_build_results.build_id
-WHERE builds.processed = 0")))
-
-       (let ((result (sqlite-fold
-                      (lambda (row result)
-                        (match row
-                          (#(build-uuid output input-build-uuid input-build-result)
-                           (let ((input-builds-alist
-                                  (or (hash-ref result build-uuid)
-                                      '())))
-                             (hash-set!
-                              result
-                              build-uuid
-                              (let ((other-builds-for-output
-                                     (or (assoc-ref input-builds-alist
-                                                    output)
-                                         '())))
-                                `((,output . (((build_id . ,input-build-uuid)
-                                               (result   . ,input-build-result))
-                                              ,@other-builds-for-output))
-                                  ,@(alist-delete output input-builds-alist)))))))
-                        result)
-                      (make-hash-table)
+WHERE processed = 0 AND uuid NOT IN (
+  SELECT uuid
+  FROM builds
+  INNER JOIN derivation_inputs
+    ON builds.derivation_name = derivation_inputs.derivation_name
+  INNER JOIN derivation_outputs
+    ON derivation_inputs.derivation_output_id = derivation_outputs.id
+  WHERE derivation_outputs.output IN (
+    SELECT derivation_outputs.output
+    FROM derivation_outputs
+    WHERE derivation_outputs.output NOT IN (
+      SELECT derivation_outputs.output
+      FROM builds
+      INNER JOIN build_results
+        ON builds.uuid = build_results.build_id
+      INNER JOIN derivation_outputs
+        ON builds.derivation_name = derivation_outputs.derivation_name
+      WHERE build_results.result = 'success'
+    )
+  )
+)")))
+       (let ((builds (sqlite-map
+                      (match-lambda
+                        (#(uuid derivation_name priority)
+                         `((uuid            . ,uuid)
+                           (derivation-name . ,derivation_name)
+                           (priority        . ,priority))))
                       statement)))
          (sqlite-reset statement)
 
-         result)))))
+         builds)))))
 
 (define-method (datastore-fetch-unprocessed-builds-with-propagated-priorities
                 (datastore <sqlite-datastore>))
