@@ -323,7 +323,7 @@
                (assq-ref setup-failure 'failure-reason)))
           (cond
            ((string=? failure-reason "missing_inputs")
-            #t)
+            #f)
            ((string=? failure-reason "could_not_delete_outputs")
             ;; This problem might go away, but just don't try the same agent
             ;; again for now.
