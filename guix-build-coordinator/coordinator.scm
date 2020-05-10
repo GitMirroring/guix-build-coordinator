@@ -139,9 +139,12 @@
   (define datastore
     (build-coordinator-datastore build-coordinator))
 
-  (datastore-replace-build-allocation-plan
-   datastore
-   ((build-coordinator-allocation-strategy build-coordinator) datastore))
+  (let* ((allocator-proc
+          (build-coordinator-allocation-strategy build-coordinator))
+         (new-plan
+          (with-time-logging "allocating builds"
+            (allocator-proc datastore))))
+    (datastore-replace-build-allocation-plan datastore new-plan))
   #t)
 
 (define (make-build-allocator-thread build-coordinator)
