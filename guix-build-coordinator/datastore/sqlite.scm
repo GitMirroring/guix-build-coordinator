@@ -39,6 +39,7 @@
             datastore-agent-password-exists?
             datastore-list-processed-builds
             datastore-list-unprocessed-builds
+            datastore-fetch-input-builds-for-unprocessed-builds
             datastore-list-unprocessed-hook-events
             datastore-delete-unprocessed-hook-event
             datastore-list-agent-builds
@@ -891,6 +892,55 @@ ORDER BY priority DESC")))
          (sqlite-reset statement)
 
          builds)))))
+
+(define-method (datastore-fetch-input-builds-for-unprocessed-builds
+                (datastore <sqlite-datastore>))
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT builds.uuid, derivation_outputs.output,
+       input_builds.uuid, input_build_results.result
+FROM builds
+INNER JOIN derivation_inputs
+  ON builds.derivation_name = derivation_inputs.derivation_name
+INNER JOIN derivation_outputs
+  ON derivation_inputs.derivation_output_id = derivation_outputs.id
+INNER JOIN derivation_outputs AS input_build_derivation_outputs
+  ON derivation_outputs.output = input_build_derivation_outputs.output
+INNER JOIN builds AS input_builds
+  ON input_builds.derivation_name = input_build_derivation_outputs.derivation_name
+INNER JOIN build_results AS input_build_results
+  ON input_builds.uuid = input_build_results.build_id
+WHERE builds.processed = 0")))
+
+       (let ((result (sqlite-fold
+                      (lambda (row result)
+                        (match row
+                          (#(build-uuid output input-build-uuid input-build-result)
+                           (let ((input-builds-alist
+                                  (or (hash-ref result build-uuid)
+                                      '())))
+                             (hash-set!
+                              result
+                              build-uuid
+                              (let ((other-builds-for-output
+                                     (or (assoc-ref input-builds-alist
+                                                    output)
+                                         '())))
+                                `((,output . (((build_id . ,input-build-uuid)
+                                               (result   . ,input-build-result))
+                                              ,@other-builds-for-output))
+                                  ,@(alist-delete output input-builds-alist)))))))
+                        result)
+                      (make-hash-table)
+                      statement)))
+         (sqlite-reset statement)
+
+         result)))))
 
 (define (insert-unprocessed-hook-event
          db
