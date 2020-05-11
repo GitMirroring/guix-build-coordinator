@@ -903,9 +903,10 @@ ORDER BY priority DESC")))
             (sqlite-prepare
              db
              "
-SELECT uuid, derivation_name, priority
+SELECT uuid
 FROM builds
-WHERE processed = 0 AND uuid NOT IN (
+WHERE processed = 0
+EXCEPT
   SELECT uuid
   FROM builds
   INNER JOIN derivation_inputs
@@ -915,7 +916,7 @@ WHERE processed = 0 AND uuid NOT IN (
   WHERE derivation_outputs.output IN (
     SELECT derivation_outputs.output
     FROM derivation_outputs
-    WHERE derivation_outputs.output NOT IN (
+    EXCEPT
       SELECT derivation_outputs.output
       FROM builds
       INNER JOIN build_results
@@ -923,15 +924,11 @@ WHERE processed = 0 AND uuid NOT IN (
       INNER JOIN derivation_outputs
         ON builds.derivation_name = derivation_outputs.derivation_name
       WHERE build_results.result = 'success'
-    )
   )
-)")))
+")))
        (let ((builds (sqlite-map
                       (match-lambda
-                        (#(uuid derivation_name priority)
-                         `((uuid            . ,uuid)
-                           (derivation-name . ,derivation_name)
-                           (priority        . ,priority))))
+                        (#(uuid) uuid))
                       statement)))
          (sqlite-reset statement)
 

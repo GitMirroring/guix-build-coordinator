@@ -303,7 +303,7 @@
   (let* ((agents (datastore-list-agents datastore))
          (setup-failures-hash
           (datastore-fetch-setup-failures datastore))
-         (unprocessed-builds-with-built-inputs
+         (build-ids-for-unprocessed-builds-with-built-inputs
           (datastore-list-unprocessed-builds-with-built-inputs datastore)))
 
     (define (filter-builds-for-agent agent-id)
@@ -322,10 +322,9 @@
            (else
             (error "Unknown setup failure " failure-reason)))))
 
-      (lambda (build)
-        (log "build:" (assq-ref build 'uuid))
-        (let* ((build-id (assq-ref build 'uuid))
-               (setup-failures-for-build
+      (lambda (build-id)
+        (log "build:" build-id)
+        (let* ((setup-failures-for-build
                 (or (hash-ref setup-failures-hash build-id)
                     '()))
                (relevant-setup-failures
@@ -336,12 +335,12 @@
               #t
               #f))))
 
-    (define (limit-planned-builds builds)
+    (define (limit-planned-builds build-ids)
       (if planned-builds-for-agent-limit
-          (if (> (length builds) planned-builds-for-agent-limit)
-              (take builds planned-builds-for-agent-limit)
-              builds)
-          builds))
+          (if (> (length build-ids) planned-builds-for-agent-limit)
+              (take build-ids planned-builds-for-agent-limit)
+              build-ids)
+          build-ids))
 
     (let ((derived-build-priorities-hash
            (datastore-fetch-unprocessed-builds-with-propagated-priorities
@@ -349,31 +348,29 @@
 
       (define (build-sorting-function-for-agent agent-id)
         (lambda (a b)
-          (let ((a-priority (hash-ref derived-build-priorities-hash
-                                      (assq-ref a 'uuid)))
-                (b-priority (hash-ref derived-build-priorities-hash
-                                      (assq-ref b 'uuid))))
+          (let ((a-priority (hash-ref derived-build-priorities-hash a))
+                (b-priority (hash-ref derived-build-priorities-hash b)))
             (< b-priority a-priority))))
 
       (let ((result
              (append-map
               (lambda (agent-id)
                 (log "considering builds for" agent-id)
-                (let ((builds-sorted-by-derived-priority
-                       (sort (filter (filter-builds-for-agent agent-id)
-                                     unprocessed-builds-with-built-inputs)
-                             (build-sorting-function-for-agent agent-id))))
-                  (if (null? builds-sorted-by-derived-priority)
+                (let ((build-ids-sorted-by-derived-priority
+                       (sort
+                        (filter (filter-builds-for-agent agent-id)
+                                build-ids-for-unprocessed-builds-with-built-inputs)
+                        (build-sorting-function-for-agent agent-id))))
+                  (if (null? build-ids-sorted-by-derived-priority)
                       '()
                       (let ((builds-for-agent
-                             (limit-planned-builds builds-sorted-by-derived-priority)))
+                             (limit-planned-builds
+                              build-ids-sorted-by-derived-priority)))
                         (map (lambda (build-id ordering)
                                (list build-id
                                      agent-id
                                      ordering))
-                             (map (lambda (build)
-                                    (assq-ref build 'uuid))
-                                  builds-for-agent)
+                             builds-for-agent
                              (iota (length builds-for-agent)))))))
               (map (lambda (agent)
                      (assq-ref agent 'uuid))
