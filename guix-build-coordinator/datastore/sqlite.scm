@@ -68,6 +68,11 @@
   (when update-database?
     (run-sqitch database-file))
 
+  (let ((db (db-open database-file)))
+    (sqlite-exec db "PRAGMA optimize;")
+    (sqlite-exec db "PRAGMA wal_checkpoint(TRUNCATE);")
+    (sqlite-close db))
+
   (let ((datastore (make <sqlite-datastore>)))
 
     (slot-set! datastore 'database-file database-file)
