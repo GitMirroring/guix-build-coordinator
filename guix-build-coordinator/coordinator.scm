@@ -175,7 +175,8 @@
                   (simple-format
                    (current-error-port)
                    "build-allocator-thread: exception: ~A\n"
-                   exn))
+                   exn)
+                  (atomic-box-set! allocation-needed #t))
               (lambda ()
                 (with-exception-handler
                     (lambda (exn)
