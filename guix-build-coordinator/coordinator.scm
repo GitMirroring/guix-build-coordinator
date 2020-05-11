@@ -24,6 +24,7 @@
   #:use-module (srfi srfi-26)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 match)
+  #:use-module (ice-9 atomic)
   #:use-module (ice-9 threads)
   #:use-module (ice-9 exceptions)
   #:use-module (gcrypt random)
@@ -150,15 +151,21 @@
 (define (make-build-allocator-thread build-coordinator)
   (define mtx (make-mutex))
   (define v (make-condition-variable))
+  (define allocation-needed (make-atomic-box #f))
 
   (define (trigger-build-allocation)
+    (atomic-box-set! allocation-needed #t)
     (signal-condition-variable v))
 
   (call-with-new-thread
    (lambda ()
      (while #t
        (with-mutex mtx
-         (wait-condition-variable v mtx)
+         (let ((previous-allocation-needed-value
+                (atomic-box-swap! allocation-needed #f)))
+           (when (eq? #f previous-allocation-needed-value)
+             (wait-condition-variable v mtx)
+             (atomic-box-set! allocation-needed #f)))
          (call-with-duration-metric
           (build-coordinator-metrics-registry build-coordinator)
           "guixbuildcoordinator_allocate_builds_duration_seconds"
