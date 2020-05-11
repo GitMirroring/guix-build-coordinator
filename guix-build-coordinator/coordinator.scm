@@ -180,7 +180,18 @@
               (lambda ()
                 (with-exception-handler
                     (lambda (exn)
-                      (backtrace)
+                      (with-exception-handler
+                          (lambda (exn)
+                            (simple-format
+                             (current-error-port)
+                             "exception when printing backtrace: ~A\n"
+                             exn)
+                            (backtrace)
+                            (raise-exception exn))
+                        (lambda ()
+                          (backtrace)
+                          (simple-format #t "\nfinished printing backtrace\n")
+                          (force-output)))
                       (raise-exception exn))
                   (lambda ()
                     (allocate-builds build-coordinator))))
