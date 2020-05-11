@@ -956,7 +956,6 @@ WITH RECURSIVE builds_with_derived_priority(
   SELECT builds.uuid, builds.derivation_name, builds.priority
   FROM builds
   WHERE
-    builds.processed = 0 AND
     NOT EXISTS (
       SELECT 1
       FROM derivation_inputs
@@ -975,10 +974,11 @@ UNION
     ON derivation_inputs.derivation_output_id = derivation_outputs.id
   INNER JOIN builds
     ON builds.derivation_name = derivation_outputs.derivation_name
-  WHERE builds.processed = 0
 )
-SELECT uuid, derived_priority
-FROM builds_with_derived_priority"
+SELECT builds_with_derived_priority.uuid, derived_priority
+FROM builds_with_derived_priority
+INNER JOIN builds ON builds.uuid = builds_with_derived_priority.uuid
+WHERE builds.processed = 0"
              #:cache? #t)))
 
        (let ((result (sqlite-fold
