@@ -43,6 +43,12 @@
              (gnu packages texinfo)
              (srfi srfi-1))
 
+(define guile3.0-readline
+  (if (defined? 'guile3.0-readline
+        (resolve-interface '(gnu packages guile)))
+      guile3.0-readline
+      guile-readline))
+
 (package
   (name "guix-build-coordinator")
   (version "0.0.0")
@@ -54,7 +60,7 @@
      ("guile-squee" ,guile3.0-squee)
      ("guile-fibers" ,guile3.0-fibers)
      ("guile-gcrypt" ,guile3.0-gcrypt)
-     ("guile-readline" ,guile3.0-readline)
+     ("guile-readline" ,guile-readline)
      ("guile" ,guile-next)
      ("postgresql" ,postgresql)
      ("sqlite" ,sqlite)
