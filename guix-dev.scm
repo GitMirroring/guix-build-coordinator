@@ -49,6 +49,12 @@
       guile3.0-readline
       guile-readline))
 
+(define my-guile
+  (if (defined? 'guile-3.0
+        (resolve-interface '(gnu packages guile)))
+      guile-3.0
+      guile-next))
+
 (package
   (name "guix-build-coordinator")
   (version "0.0.0")
@@ -61,7 +67,7 @@
      ("guile-fibers" ,guile3.0-fibers)
      ("guile-gcrypt" ,guile3.0-gcrypt)
      ("guile-readline" ,guile-readline)
-     ("guile" ,guile-next)
+     ("guile" ,my-guile)
      ("postgresql" ,postgresql)
      ("sqlite" ,sqlite)
      ("perl" ,perl)
