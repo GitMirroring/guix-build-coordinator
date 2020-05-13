@@ -975,10 +975,11 @@ UNION
   INNER JOIN builds
     ON builds.derivation_name = derivation_outputs.derivation_name
 )
-SELECT builds_with_derived_priority.uuid, derived_priority
+SELECT builds_with_derived_priority.uuid, MAX(derived_priority)
 FROM builds_with_derived_priority
 INNER JOIN builds ON builds.uuid = builds_with_derived_priority.uuid
-WHERE builds.processed = 0"
+WHERE builds.processed = 0
+GROUP BY builds_with_derived_priority.uuid"
              #:cache? #t)))
 
        (let ((result (sqlite-fold
