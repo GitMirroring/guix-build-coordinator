@@ -77,20 +77,12 @@ if there was no request body."
              fixed/read-request-body)
 
 (define (http-agent-messaging-start-server port host secret-key-base
-                                           build-coordinator)
-  (define trigger-build-allocation
-    (make-build-allocator-thread build-coordinator))
-
-  (define chunked-request-channel
-    ;; There are fibers issues when trying to read the chunked requests
-    (make-worker-thread-channel (const '())
-                                #:parallelism 8))
-
+                                           build-coordinator
+                                           chunked-request-channel
+                                           trigger-build-allocation)
   (define update-base-datastore-metrics!
     (base-datastore-metrics-updater build-coordinator))
 
-  (start-hook-processing-thread build-coordinator)
-  (trigger-build-allocation)
   (call-with-error-handling
    (lambda ()
      (run-server
