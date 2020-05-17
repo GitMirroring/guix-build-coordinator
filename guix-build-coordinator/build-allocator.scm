@@ -296,10 +296,6 @@
                                        args)
                                   " "))))
 
-  (define cached/list-builds-for-output
-    (mlambda (output)
-             (datastore-list-builds-for-output datastore output)))
-
   (let* ((agents (datastore-list-agents datastore))
          (setup-failures-hash
           (datastore-fetch-setup-failures datastore))
