@@ -123,13 +123,17 @@
                     missing-paths
                     path-substitutes)
               (begin
-                ;; Download the substitutes
-                (with-store store
-                  (set-build-options store
-                                     #:substitute-urls
-                                     non-derivation-substitute-urls)
+                (retry-on-error
+                 (lambda ()
+                   ;; Download the substitutes
+                   (with-store store
+                               (set-build-options store
+                                                  #:substitute-urls
+                                                  non-derivation-substitute-urls)
 
-                  (build-things store missing-paths))
+                               (build-things store missing-paths)))
+                 #:times 6
+                 #:delay 60)
 
                 ;; Double check everything is actually present.
                 (let ((missing-files (remove file-exists? output-paths)))
