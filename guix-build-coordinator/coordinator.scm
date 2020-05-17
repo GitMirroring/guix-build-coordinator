@@ -268,7 +268,7 @@
                 #f))))))))
   #t)
 
-(define (fetch-builds build-coordinator agent)
+(define (fetch-builds build-coordinator agent count)
   (call-with-duration-metric
    (build-coordinator-metrics-registry build-coordinator)
    "guixbuildcoordinator_coordinator_fetch_builds_duration_seconds"
@@ -276,7 +276,7 @@
      (let ((builds (datastore-list-allocation-plan-builds
                     (build-coordinator-datastore build-coordinator)
                     agent
-                    1)))
+                    count)))
        (unless (null? builds)
          (datastore-allocate-builds-to-agent
           (build-coordinator-datastore build-coordinator)
