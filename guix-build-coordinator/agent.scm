@@ -49,7 +49,7 @@
           ((pid . status)
            (hashv-remove! processes pid)
            (simple-format (current-error-port)
-                          "pid ~A failed with exit val ~A\n"
+                          "pid ~A exited val ~A\n"
                           pid
                           (status:exit-val status))
 
