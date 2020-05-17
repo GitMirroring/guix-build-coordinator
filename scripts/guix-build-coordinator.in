@@ -213,7 +213,7 @@
     (sigaction SIGPIPE SIG_IGN)
     (spawn-fiber (lambda () (socket-loop socket handler))))
 
-  (module-set! (resolve-module '(fibers web server))
+  (module-set! fibers-web-server-module
                'run-server
                run-server/patched))
 
