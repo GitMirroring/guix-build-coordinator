@@ -426,9 +426,7 @@ processed?:      ~A
                    ;; restore original C handler.
                    (sigaction SIGINT #f))))))
 
-       (let* ((trigger-build-allocation
-               (make-build-allocator-thread build-coordinator))
-              (agent-communication-thunk
+       (let* ((agent-communication-thunk
                (let ((agent-communication-uri
                       (string->uri (assq-ref opts 'agent-communication))))
                  (match (uri-scheme agent-communication-uri)
@@ -448,8 +446,7 @@ processed?:      ~A
                          host
                          (assq-ref opts 'secret-key-base)
                          build-coordinator
-                         chunked-request-channel
-                         trigger-build-allocation))))))))
+                         chunked-request-channel)))))))
 
          (start-hook-processing-thread build-coordinator)
          (trigger-build-allocation build-coordinator)
