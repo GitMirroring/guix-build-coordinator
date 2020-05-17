@@ -77,7 +77,7 @@
 
   (while #t
     (unless (wait-on-processes)
-      (unless (eq? 0 (sleep 5))
+      (unless (eq? 0 (sleep 1))
         (exit 0)))
     (let ((current-processes (hash-count (const #t) processes)))
       (when (< current-processes max-processes)
