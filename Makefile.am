@@ -9,6 +9,7 @@ SOURCES =						\
   guix-build-coordinator/agent-messaging/http.scm	\
   guix-build-coordinator/agent.scm			\
   guix-build-coordinator/build-allocator.scm		\
+  guix-build-coordinator/client-communication.scm	\
   guix-build-coordinator/config.scm			\
   guix-build-coordinator/coordinator.scm		\
   guix-build-coordinator/datastore.scm			\

@@ -130,11 +130,6 @@
                   (string-append
                    "--derivation-substitute-urls="
                    "https://" %guix-data-service-host)
-                  ;; Currently submitting builds performs an allocation. Ideally this
-                  ;; would just mark the plan as dirty to avoid repeatedly
-                  ;; re-allocating builds. Until that point, pass this flag to skip
-                  ;; allocating builds.
-                  "--defer-allocation"
                   ;; For the use case of providing substitutes, just build each
                   ;; output once.
                   "--ignore-if-build-for-derivation-exists"
