@@ -86,10 +86,12 @@
            ;; Nothing to do
            #f)
           ((jobs ...)
+           (gc-disable)
            (for-each
             (lambda (job-args)
               (fork-and-process-job (list job-args)))
-            jobs)))))))
+            jobs)
+           (gc-enable)))))))
 
 (define (run-agent uuid coordinator-uri password
                    max-parallel-builds
