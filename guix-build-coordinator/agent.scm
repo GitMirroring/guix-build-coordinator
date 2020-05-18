@@ -67,6 +67,8 @@
        (dynamic-wind
          (const #t)
          (lambda ()
+           ;; GC was disabled prior to forking to make it safer
+           (gc-enable)
            (apply process-job job-args))
          (lambda ()
            (primitive-exit 127))))
