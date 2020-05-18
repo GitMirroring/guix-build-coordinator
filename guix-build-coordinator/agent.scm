@@ -87,18 +87,15 @@
     (when (< (processes-count) max-processes)
       (match (fetch-new-jobs (- max-processes (processes-count)))
         (()
-         ;; Nothing to do
-         #f)
+         ;; No new jobs available
+         (sleep 30))
         ((jobs ...)
          (gc-disable)
          (for-each
           (lambda (job-args)
             (fork-and-process-job (list job-args)))
           jobs)
-         (gc-enable))))
-
-    (when (= 0 (processes-count))
-      (sleep 30))))
+         (gc-enable))))))
 
 (define (run-agent uuid coordinator-uri password
                    max-parallel-builds
