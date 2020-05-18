@@ -38,6 +38,9 @@
   (define processes
     (make-hash-table))
 
+  (define (processes-count)
+    (hash-count (const #t) processes))
+
   (define (wait-on-processes)
     (catch
       #t
@@ -81,19 +84,21 @@
     (unless (wait-on-processes)
       (unless (eq? 0 (sleep 1))
         (exit 0)))
-    (let ((current-processes (hash-count (const #t) processes)))
-      (when (< current-processes max-processes)
-        (match (fetch-new-jobs (- max-processes current-processes))
-          (()
-           ;; Nothing to do
-           #f)
-          ((jobs ...)
-           (gc-disable)
-           (for-each
-            (lambda (job-args)
-              (fork-and-process-job (list job-args)))
-            jobs)
-           (gc-enable)))))))
+    (when (< (processes-count) max-processes)
+      (match (fetch-new-jobs (- max-processes (processes-count)))
+        (()
+         ;; Nothing to do
+         #f)
+        ((jobs ...)
+         (gc-disable)
+         (for-each
+          (lambda (job-args)
+            (fork-and-process-job (list job-args)))
+          jobs)
+         (gc-enable))))
+
+    (when (= 0 (processes-count))
+      (sleep 30))))
 
 (define (run-agent uuid coordinator-uri password
                    max-parallel-builds
