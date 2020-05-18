@@ -81,9 +81,10 @@
        #t)))
 
   (while #t
-    (unless (wait-on-processes)
-      (unless (eq? 0 (sleep 1))
-        (exit 0)))
+    (when (> (processes-count) 0)
+      (unless (wait-on-processes)
+        (unless (eq? 0 (sleep 1))
+          (exit 0))))
     (when (< (processes-count) max-processes)
       (match (fetch-new-jobs (- max-processes (processes-count)))
         (()
