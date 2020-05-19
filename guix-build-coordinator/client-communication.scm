@@ -47,7 +47,8 @@
 (define (start-client-request-server secret-key-base
                                      host
                                      port
-                                     build-coordinator)
+                                     build-coordinator
+                                     substitutes-channel)
   (call-with-error-handling
    (lambda ()
      (run-server
@@ -63,7 +64,8 @@
                                   (uri-path (request-uri request))))
                            body
                            secret-key-base
-                           build-coordinator)))
+                           build-coordinator
+                           substitutes-channel)))
       #:host host
       #:port port))
    #:on-error 'backtrace))
@@ -72,7 +74,8 @@
                     method-and-path-components
                     raw-body
                     secret-key-base
-                    build-coordinator)
+                    build-coordinator
+                    substitutes-channel)
   (define datastore
     (build-coordinator-datastore build-coordinator))
 
@@ -158,10 +161,13 @@
                 (datastore-find-derivation datastore derivation-file)))
            (unless derivation-database-entry
              (unless (file-exists? derivation-file)
-               (substitute-derivation derivation-file
-                                      #:substitute-urls
-                                      (vector->list
-                                       (assoc-ref body "substitute-urls"))))
+               (call-with-worker-thread
+                substitutes-channel
+                (lambda ()
+                  (substitute-derivation derivation-file
+                                         #:substitute-urls
+                                         (vector->list
+                                          (assoc-ref body "substitute-urls"))))))
              (datastore-store-derivation
               datastore
               (read-derivation-from-file derivation-file))))

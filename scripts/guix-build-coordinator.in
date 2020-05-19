@@ -463,12 +463,17 @@ processed?:      ~A
                          chunked-request-channel)))))))
               (client-communication-thunk
                (let ((client-communication-uri
-                      (string->uri (assq-ref opts 'client-communication))))
+                      (string->uri (assq-ref opts 'client-communication)))
+                     (substitutes-channel
+                      (make-worker-thread-channel (const '())
+                                                  #:parallelism 2)))
                  (lambda ()
-                   (start-client-request-server (assq-ref opts 'secret-key-base)
-                                                (uri-host client-communication-uri)
-                                                (uri-port client-communication-uri)
-                                                build-coordinator)))))
+                   (start-client-request-server
+                    (assq-ref opts 'secret-key-base)
+                    (uri-host client-communication-uri)
+                    (uri-port client-communication-uri)
+                    build-coordinator
+                    substitutes-channel)))))
 
          (start-hook-processing-thread build-coordinator)
          (trigger-build-allocation build-coordinator)
