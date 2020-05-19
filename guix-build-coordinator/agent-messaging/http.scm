@@ -177,6 +177,13 @@ port. Also, the port used can be changed by passing the --port option.\n"
     (lambda ()
       (metric-set builds-total
                   (datastore-count-builds datastore))
+
+      (for-each (lambda (agent-details)
+                  (metric-set allocated-builds-total
+                              0
+                              #:label-values
+                              `((agent_id . ,(assq-ref agent-details 'uuid)))))
+                (datastore-list-agents datastore))
       (for-each (match-lambda
                   ((agent-id . count)
                    (metric-set allocated-builds-total
