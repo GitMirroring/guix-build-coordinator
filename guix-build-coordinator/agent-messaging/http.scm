@@ -210,7 +210,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                                `((agent_id . ,agent-id)
                                  (reason   . ,reason)))))
                 (datastore-count-setup-failures datastore))
-      (zero-metric-for-agents allocated-builds-total)
+      (zero-metric-for-agents build-allocation-plan-total)
       (for-each (match-lambda
                   ((agent-id . count)
                    (metric-set build-allocation-plan-total
