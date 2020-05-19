@@ -174,16 +174,19 @@ port. Also, the port used can be changed by passing the --port option.\n"
                             (string-append namespace
                                            "_build_allocation_plan_total")
                             #:labels '(agent_id))))
+    (define (zero-metric-for-agents metric)
+      (for-each (lambda (agent-details)
+                  (metric-set metric
+                              0
+                              #:label-values
+                              `((agent_id . ,(assq-ref agent-details 'uuid)))))
+                (datastore-list-agents datastore)))
+
     (lambda ()
       (metric-set builds-total
                   (datastore-count-builds datastore))
 
-      (for-each (lambda (agent-details)
-                  (metric-set allocated-builds-total
-                              0
-                              #:label-values
-                              `((agent_id . ,(assq-ref agent-details 'uuid)))))
-                (datastore-list-agents datastore))
+      (zero-metric-for-agents allocated-builds-total)
       (for-each (match-lambda
                   ((agent-id . count)
                    (metric-set allocated-builds-total
@@ -207,6 +210,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                                `((agent_id . ,agent-id)
                                  (reason   . ,reason)))))
                 (datastore-count-setup-failures datastore))
+      (zero-metric-for-agents allocated-builds-total)
       (for-each (match-lambda
                   ((agent-id . count)
                    (metric-set build-allocation-plan-total
