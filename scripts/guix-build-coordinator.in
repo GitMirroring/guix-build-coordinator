@@ -283,10 +283,11 @@ processed?:      ~A
               (when (string=? (assoc-ref setup-failure "failure-reason")
                               "missing_inputs")
                 (simple-format #t "    missing inputs:\n")
-                (for-each (lambda (missing-input)
+                (for-each (lambda (missing-input-details)
                             (simple-format #t
                                            "     - ~A\n"
-                                           missing-input)
+                                           (assoc-ref missing-input-details
+                                                      "missing-input"))
                             (for-each
                              (lambda (missing-input-build)
                                (simple-format
@@ -297,7 +298,8 @@ processed?:      ~A
                                                     "processed"))
                                     " (finished)"
                                     "")))
-                             (assoc-ref missing-input "builds")))
+                             (vector->list
+                              (assoc-ref missing-input-details "builds"))))
                           (vector->list
                            (assoc-ref setup-failure "missing-inputs")))
                 (newline)))
