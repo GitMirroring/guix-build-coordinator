@@ -39,6 +39,7 @@
 
             send-submit-build-request
             request-build-details
+            request-output-details
             request-agents-list
             send-create-agent-request
             send-create-agent-password-request))
@@ -127,6 +128,13 @@
              `(,@build-details
                (derivation-inputs . ,(list->vector derivation-inputs))
                (setup-failures    . ,(list->vector setup-failures))))))))
+      (('GET "output" output-components ...)
+       (let* ((output (string-append
+                       "/" (string-join output-components "/")))
+              (builds (datastore-list-builds-for-output datastore
+                                                        output)))
+         (render-json
+          `((builds . ,(list->vector builds))))))
       (('GET "agents")
        (render-json
         `((agents . ,(list->vector (datastore-list-agents datastore))))))
@@ -267,6 +275,12 @@
   (send-request coordinator-uri
                 'GET
                 (string-append "/build/" uuid)))
+
+(define (request-output-details coordinator-uri
+                                output)
+  (send-request coordinator-uri
+                'GET
+                (string-append "/output" output)))
 
 (define (request-agents-list coordinator-uri)
   (send-request coordinator-uri
