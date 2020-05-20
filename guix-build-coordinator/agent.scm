@@ -24,6 +24,7 @@
   #:use-module (ice-9 match)
   #:use-module (ice-9 futures)
   #:use-module (ice-9 atomic)
+  #:use-module (ice-9 threads)
   #:use-module (ice-9 exceptions)
   #:use-module (rnrs bytevectors)
   #:use-module (web http)
@@ -211,8 +212,11 @@
           (catch
             #t
             (lambda ()
-              (with-store store
-                (delete-paths store output-file-names))
+              ;; There can be issues deleting links when collecting garbage
+              ;; from multiple threads
+              (monitor
+               (with-store store
+                 (delete-paths store output-file-names)))
               #t)
             (lambda (key args)
               (simple-format (current-error-port)
