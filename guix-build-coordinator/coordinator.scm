@@ -189,6 +189,16 @@
     (atomic-box-set! allocation-needed #t)
     (signal-condition-variable v))
 
+  (define success-counter-metric
+    (make-counter-metric
+     (build-coordinator-metrics-registry build-coordinator)
+     "guixbuildcoordinator_allocator_allocations_total"))
+
+  (define failure-counter-metric
+    (make-counter-metric
+     (build-coordinator-metrics-registry build-coordinator)
+     "guixbuildcoordinator_allocator_failures_total"))
+
   (parameterize (((@@ (fibers internal) current-fiber) #f))
     (call-with-new-thread
      (lambda ()
@@ -209,6 +219,7 @@
                      (current-error-port)
                      "build-allocator-thread: exception: ~A\n"
                      exn)
+                    (metric-increment failure-counter-metric)
                     (atomic-box-set! allocation-needed #t))
                 (lambda ()
                   (with-exception-handler
@@ -227,7 +238,8 @@
                             (force-output)))
                         (raise-exception exn))
                     (lambda ()
-                      (allocate-builds build-coordinator))))
+                      (allocate-builds build-coordinator)
+                      (metric-increment success-counter-metric))))
                 #:unwind? #t))))))))
 
   trigger-build-allocation)
