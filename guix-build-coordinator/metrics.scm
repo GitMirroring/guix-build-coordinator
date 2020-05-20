@@ -27,6 +27,7 @@
             metrics-registry-fetch-metric
             write-metrics
 
+            make-counter-metric
             make-gauge-metric
             make-histogram-metric
 
@@ -75,6 +76,22 @@
 (define (metrics-registry-fetch-metric registry name)
   (hash-ref (metrics-registry-metrics-hash registry)
             name))
+
+(define* (make-counter-metric registry name
+                            #:key
+                            docstring
+                            (labels '())
+                            (label-preset-values '()))
+  (metrics-registry-add-metric
+   registry
+   name
+   (make-metric 'counter
+                name
+                (make-hash-table)
+                registry
+                docstring
+                labels
+                label-preset-values)))
 
 (define* (make-gauge-metric registry name
                             #:key
