@@ -427,13 +427,22 @@ References: ~a~%"
        return-value)
       ((#f . exn)
        (if (>= attempt times)
-           (raise-exception exn)
            (begin
              (simple-format
               (current-error-port)
-              "error: ~A:\n  ~A,\n  retrying in ~A\n"
+              "error: ~A:\n  ~A,\n  giving up after ~A attempts\n"
               f
               exn
+              times)
+             (raise-exception exn))
+           (begin
+             (simple-format
+              (current-error-port)
+              "error: ~A:\n  ~A,\n  attempt ~A or ~A, retrying in ~A\n"
+              f
+              exn
+              attempt
+              times
               delay)
              (sleep delay)
              (loop (+ 1 attempt))))))))
