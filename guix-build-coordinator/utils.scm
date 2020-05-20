@@ -417,6 +417,13 @@ References: ~a~%"
                (cons #t (f)))
              #:unwind? #t)
       ((#t . return-value)
+       (when (> attempt 1)
+         (simple-format
+          (current-error-port)
+          "retry success: ~A\n  on attempt ~A of ~A\n"
+          f
+          attempt
+          times))
        return-value)
       ((#f . exn)
        (if (>= attempt times)
