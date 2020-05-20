@@ -22,6 +22,8 @@
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-11)
   #:use-module (ice-9 match)
+  #:use-module (ice-9 futures)
+  #:use-module (ice-9 atomic)
   #:use-module (ice-9 exceptions)
   #:use-module (rnrs bytevectors)
   #:use-module (web http)
@@ -35,68 +37,48 @@
 (define (process-jobs-concurrently fetch-new-jobs
                                    process-job
                                    max-processes)
-  (define processes
+  (define futures
     (make-hash-table))
 
-  (define (processes-count)
-    (hash-count (const #t) processes))
+  (define (futures-count)
+    (hash-count (const #t) futures))
 
-  (define (wait-on-processes)
-    (catch
-      #t
-      (lambda ()
-        (match (waitpid WAIT_ANY WNOHANG)
-          ((0 . status)
-           ;; No process to wait for
-           #f)
-          ((pid . status)
-           (hashv-remove! processes pid)
-           (simple-format (current-error-port)
-                          "pid ~A exited val ~A\n"
-                          pid
-                          (status:exit-val status))
+  (define (handle-finished-futures)
+    (for-each (lambda (job-future)
+                (when (atomic-box-ref (hashq-ref futures job-future))
+                  (touch job-future)
+                  (hashq-remove! futures job-future)))
+              (hash-map->list
+               (lambda (key value) key)
+               futures)))
 
-           ;; Recurse, to check for other finished processes.
-           (wait-on-processes)
-           #t)))
-      (lambda (key . args)
-        (simple-format #t "wait-on-processes: ~A: ~A\n"
-                       key args)
-        #t)))
-
-  (define (fork-and-process-job job-args)
-    (match (primitive-fork)
-      (0
-       (dynamic-wind
-         (const #t)
-         (lambda ()
-           ;; GC was disabled prior to forking to make it safer
-           (gc-enable)
-           (apply process-job job-args))
-         (lambda ()
-           (primitive-exit 127))))
-      (pid
-       (hashv-set! processes pid
-                   (list (current-time) job-args))
-       #t)))
+  (define (process-job-in-future job-args)
+    (let* ((result-box (make-atomic-box #f))
+           (job-future
+            (make-future
+             (lambda ()
+               (catch
+                 #t
+                 (lambda ()
+                   (apply process-job job-args)
+                   (atomic-box-set! result-box #t))
+                 (lambda (key args)
+                   (atomic-box-set! result-box #t)))))))
+      (hashq-set! futures job-future result-box)))
 
   (while #t
-    (when (> (processes-count) 0)
-      (unless (wait-on-processes)
-        (unless (eq? 0 (sleep 1))
-          (exit 0))))
-    (when (< (processes-count) max-processes)
-      (match (fetch-new-jobs (- max-processes (processes-count)))
+    (handle-finished-futures)
+    (when (< (futures-count) max-processes)
+      (match (fetch-new-jobs (- max-processes (futures-count)))
         (()
          ;; No new jobs available
          (sleep 30))
         ((jobs ...)
-         (gc-disable)
          (for-each
           (lambda (job-args)
-            (fork-and-process-job (list job-args)))
-          jobs)
-         (gc-enable))))))
+            (process-job-in-future (list job-args)))
+          jobs))))
+    (sleep 5)))
 
 (define (run-agent uuid coordinator-uri password
                    max-parallel-builds
@@ -149,8 +131,7 @@
                 (simple-format #t "failure: ~A\n" pre-build-status)
                 (report-setup-failure coordinator-uri uuid password
                                       (assoc-ref build "uuid")
-                                      pre-build-status)))))
-      (primitive-exit 0))
+                                      pre-build-status))))))
 
     (let ((details (submit-status coordinator-uri uuid password 'idle)))
       (let ((builds (vector->list (assoc-ref details "builds"))))
