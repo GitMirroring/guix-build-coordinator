@@ -42,6 +42,7 @@
             datastore-list-unprocessed-builds
             datastore-list-unprocessed-builds-with-built-inputs
             datastore-fetch-unprocessed-builds-with-propagated-priorities
+            datastore-count-unprocessed-hook-events
             datastore-list-unprocessed-hook-events
             datastore-delete-unprocessed-hook-event
             datastore-list-agent-builds
@@ -1007,6 +1008,23 @@ VALUES (:event, :arguments)")))
     (sqlite-step statement)
     (sqlite-reset statement))
   #t)
+
+(define-method (datastore-count-unprocessed-hook-events
+                (datastore <sqlite-datastore>))
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT COUNT(*) FROM unprocessed_hook_events")))
+
+       (let ((count (match (sqlite-step statement)
+                      (#(count) count))))
+         (sqlite-reset statement)
+
+         count)))))
 
 (define-method (datastore-list-unprocessed-hook-events
                 (datastore <sqlite-datastore>)
