@@ -3,6 +3,7 @@
   #:use-module (srfi srfi-19)
   #:use-module (srfi srfi-26)
   #:use-module (srfi srfi-60)
+  #:use-module (ice-9 q)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 popen)
   #:use-module (ice-9 match)
@@ -51,7 +52,9 @@
             s3-list-objects
             s3-cp
 
-            with-time-logging))
+            with-time-logging
+
+            create-work-queue))
 
 
 (define %worker-thread-args
@@ -515,3 +518,45 @@ References: ~a~%"
 (define-syntax-rule (with-time-logging name exp ...)
   "Log under NAME the time taken to evaluate EXP."
   (call-with-time-logging name (lambda () exp ...)))
+
+(define (create-work-queue thread-count proc)
+  (let ((queue (make-q))
+        (queue-mutex (make-mutex))
+        (job-available (make-condition-variable))
+        (running-jobs-count 0))
+
+    (define (process-job . args)
+      (with-mutex queue-mutex
+        (enq! queue args)
+        (signal-condition-variable job-available)))
+
+    (define (count-running-jobs)
+      (with-mutex queue-mutex
+        running-jobs-count))
+
+    (for-each
+     (lambda (i)
+       (call-with-new-thread
+        (lambda ()
+          (let loop ()
+            (lock-mutex queue-mutex)
+            (when (q-empty? queue)
+              (wait-condition-variable job-available
+                                       queue-mutex))
+            (let ((job-args (deq! queue)))
+              (set! running-jobs-count (+ 1 running-jobs-count))
+              (unlock-mutex queue-mutex)
+              (with-exception-handler
+                  (lambda (exn)
+                    (simple-format (current-error-port)
+                                   "exception when handling job: ~A\n"
+                                   exn))
+                (lambda ()
+                  (apply proc job-args))
+                #:unwind? #t)
+              (with-mutex queue-mutex
+                (set! running-jobs-count (- running-jobs-count 1))))
+            (loop)))))
+     (iota thread-count))
+
+    (values process-job count-running-jobs)))
