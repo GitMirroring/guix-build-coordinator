@@ -530,9 +530,10 @@ References: ~a~%"
         (enq! queue args)
         (signal-condition-variable job-available)))
 
-    (define (count-running-jobs)
+    (define (count-jobs)
       (with-mutex queue-mutex
-        running-jobs-count))
+        (+ (q-length queue)
+           running-jobs-count)))
 
     (for-each
      (lambda (i)
@@ -559,4 +560,4 @@ References: ~a~%"
             (loop)))))
      (iota thread-count))
 
-    (values process-job count-running-jobs)))
+    (values process-job count-jobs)))

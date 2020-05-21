@@ -82,7 +82,7 @@
                                     (assoc-ref build "uuid")
                                     pre-build-status))))))
 
-  (let-values (((process-job-with-queue count-running-jobs)
+  (let-values (((process-job-with-queue count-jobs)
                 (create-work-queue max-parallel-builds
                                    process-job)))
     (let ((details (submit-status coordinator-uri uuid password 'idle)))
@@ -93,9 +93,9 @@
          builds)))
 
     (while #t
-      (let ((running-jobs (count-running-jobs)))
-        (when (< running-jobs max-parallel-builds)
-          (match (fetch-new-jobs (- max-parallel-builds running-jobs))
+      (let ((jobs (count-jobs)))
+        (when (< jobs max-parallel-builds)
+          (match (fetch-new-jobs (- max-parallel-builds jobs))
             (()
              ;; No new jobs available
              (sleep 30))
