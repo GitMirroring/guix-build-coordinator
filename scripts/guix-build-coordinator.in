@@ -312,6 +312,20 @@ processed?:      ~A
                          build-id)))
           (display-build `(("uuid" . ,build-id)
                            ,@response)))))))
+  (("build" "show-blocking" rest ...)
+   (let ((opts (parse-options %base-options
+                              %base-option-defaults
+                              rest)))
+     (let ((response (request-failed-builds-with-blocking-count-list
+                      (assq-ref opts 'coordinator))))
+       (for-each
+        (lambda (build)
+          (format
+           #t "~a (~5d): ~a~%"
+           (assoc-ref build "uuid")
+           (assoc-ref build "blocked_count")
+           (assoc-ref build "derivation_name")))
+        (vector->list (assoc-ref response "builds"))))))
   (("build" rest ...)
    (let ((opts (parse-options (append %build-options
                                       %base-options)

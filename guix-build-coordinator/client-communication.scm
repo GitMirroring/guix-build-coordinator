@@ -41,6 +41,7 @@
             request-build-details
             request-output-details
             request-agents-list
+            request-failed-builds-with-blocking-count-list
             send-create-agent-request
             send-create-agent-password-request))
 
@@ -132,6 +133,11 @@
              `(,@build-details
                (derivation-inputs . ,(list->vector derivation-inputs))
                (setup-failures    . ,(list->vector setup-failures))))))))
+      (('GET "builds" "blocking")
+       (render-json
+        `((builds
+           . ,(list->vector
+               (datastore-list-failed-builds-with-blocking-count datastore))))))
       (('GET "output" output-components ...)
        (let* ((output (string-append
                        "/" (string-join output-components "/")))
@@ -299,6 +305,11 @@
   (send-request coordinator-uri
                 'GET
                 (string-append "/agents")))
+
+(define (request-failed-builds-with-blocking-count-list coordinator-uri)
+  (send-request coordinator-uri
+                'GET
+                (string-append "/builds/blocking")))
 
 (define* (send-create-agent-request coordinator-uri
                                     #:key
