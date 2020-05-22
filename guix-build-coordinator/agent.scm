@@ -93,9 +93,9 @@
          builds)))
 
     (while #t
-      (let ((jobs (count-jobs)))
-        (when (< jobs max-parallel-builds)
-          (match (fetch-new-jobs (- max-parallel-builds jobs))
+      (let ((job-count (count-jobs)))
+        (when (< job-count max-parallel-builds)
+          (match (fetch-new-jobs (- max-parallel-builds job-count))
             (()
              ;; No new jobs available
              (sleep 30))
