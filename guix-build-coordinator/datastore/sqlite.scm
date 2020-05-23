@@ -1073,13 +1073,17 @@ VALUES (:event, :arguments)")))
             (sqlite-prepare
              db
              "
-SELECT COUNT(*) FROM unprocessed_hook_events")))
+SELECT event, COUNT(*) FROM unprocessed_hook_events GROUP BY event")))
 
-       (let ((count (match (sqlite-step statement)
-                      (#(count) count))))
+       (let ((counts (sqlite-map
+                      (match-lambda
+                        (#(event count)
+                         `((event . ,event)
+                           (count . ,count))))
+                      statement)))
          (sqlite-reset statement)
 
-         count)))))
+         counts)))))
 
 (define-method (datastore-list-unprocessed-hook-events
                 (datastore <sqlite-datastore>)
