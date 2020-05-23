@@ -663,13 +663,18 @@ port. Also, the port used can be changed by passing the --port option.\n"
                              (dump-port file-port request-port))
                            #:binary #t))
                        #:headers `((Authorization . ,auth-value)))))
-          (when (>= (response-code response) 400)
-            (raise-exception
-             (make-exception-with-message
-              (coordinator-handle-failed-request 'PUT
-                                                 (uri-path uri)
-                                                 response
-                                                 body))))))))
+          (if (>= (response-code response) 400)
+              (raise-exception
+               (make-exception-with-message
+                (coordinator-handle-failed-request 'PUT
+                                                   (uri-path uri)
+                                                   response
+                                                   body)))
+              (begin
+                (simple-format #t "~A: successfully uploaded log file (~A)\n"
+                               build-id
+                               (response-code response))
+                #t))))))
    #:times 9
    #:delay (+ 30 (random 60))))
 
