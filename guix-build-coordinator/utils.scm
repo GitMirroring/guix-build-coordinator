@@ -551,7 +551,9 @@ References: ~a~%"
                   (lambda (exn)
                     (simple-format (current-error-port)
                                    "exception when handling job: ~A\n"
-                                   exn))
+                                   exn)
+                    ;; Add the job back to the queue so that it's tried again
+                    (process-job job-args))
                 (lambda ()
                   (apply proc job-args))
                 #:unwind? #t)
