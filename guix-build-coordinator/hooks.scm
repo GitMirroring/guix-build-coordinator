@@ -33,6 +33,7 @@
             build-success-publish-hook
             build-success-s3-publish-hook
             default-build-failure-hook
+            build-failure-retry-hook
             default-build-missing-inputs-hook))
 
 (define (default-build-success-hook build-coordinator build-id)
@@ -174,6 +175,33 @@
                     "build ~A failed (on agent ~A)\n"
                     build-id agent-id)
      (current-error-port))))
+
+(define* (build-failure-retry-hook #:key (retries 2))
+  (lambda (build-coordinator build-id)
+    (define datastore
+      (build-coordinator-datastore build-coordinator))
+
+    (let* ((build-details (datastore-find-build datastore build-id))
+           (derivation-name (assq-ref build-details 'derivation-name))
+           (all-builds-for-derivation (datastore-list-builds-for-derivation
+                                       datastore derivation-name))
+           (all-builds-for-derivation-count (length all-builds-for-derivation)))
+
+      (when (= 1 all-builds-for-derivation-count)
+        (display
+         (simple-format #f "~A: submitting ~A retries for\n  ~A\n"
+                        build-id retries derivation-name))
+        (for-each
+         (lambda (retry)
+           (let ((details
+                  (submit-build build-coordinator derivation-name
+                                #:priority (assq-ref build-details 'priority))))
+             (display
+              (simple-format #f "~A: submitted retry ~A as ~A\n"
+                             build-id
+                             (+ 1 retry)
+                             (assq-ref details 'build-submitted)))))
+         (iota retries))))))
 
 (define (default-build-missing-inputs-hook build-coordinator
                                            build-id missing-inputs)
