@@ -323,7 +323,15 @@ upcoming chunk."
                         %narinfo-cache-directory "/"
                         directory "/" hash-part)))
                   (when (file-exists? cache-file)
-                    (delete-file cache-file))))
+                    (with-exception-handler
+                        (lambda (exn)
+                          (simple-format
+                           (current-error-port)
+                           "error: when deleting substitute cache file: ~A\n"
+                           exn))
+                      (lambda ()
+                        (delete-file cache-file))
+                      #:unwind? #t))))
               (or directories '())))
 
   (let ((narinfos
