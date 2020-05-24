@@ -558,6 +558,7 @@ References: ~a~%"
                    (simple-format (current-error-port)
                                   "exception for deq!: ~A\n"
                                   exn)
+                   (unlock-mutex queue-mutex)
                    #f)
                (lambda ()
                  (deq! queue))
