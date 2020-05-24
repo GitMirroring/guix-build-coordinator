@@ -81,7 +81,7 @@
                       (assoc-ref build "uuid")
                       log-file)))
                  #:times 6
-                 #:delay 10)
+                 #:delay 30)
                 ((if result
                      post-build-success
                      post-build-failure)
