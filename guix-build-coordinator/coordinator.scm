@@ -300,19 +300,10 @@
    (build-coordinator-metrics-registry build-coordinator)
    "guixbuildcoordinator_coordinator_fetch_builds_duration_seconds"
    (lambda ()
-     (let ((builds (datastore-list-allocation-plan-builds
-                    (build-coordinator-datastore build-coordinator)
-                    agent
-                    count)))
-       (unless (null? builds)
-         (datastore-allocate-builds-to-agent
-          (build-coordinator-datastore build-coordinator)
-          agent
-          (map (lambda (build)
-                 (assq-ref build 'uuid))
-               builds)))
-
-       builds))))
+     (datastore-allocate-builds-to-agent
+      (build-coordinator-datastore build-coordinator)
+      agent
+      count))))
 
 (define (agent-details datastore agent-id)
   (let ((agent (datastore-find-agent datastore agent-id))
