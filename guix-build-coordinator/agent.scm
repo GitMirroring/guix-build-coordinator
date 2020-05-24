@@ -48,19 +48,18 @@
       received-builds))
 
   (define (process-job build)
-    (simple-format #t "processing build: ~A\n"
-                   (assoc-ref build "uuid"))
-    (let ((derivation-name (assoc-ref build "derivation-name")))
-      (simple-format #t "setting up to build: ~A\n"
-                     derivation-name)
+    (let ((build-id (assoc-ref build "uuid"))
+          (derivation-name (assoc-ref build "derivation-name")))
+      (simple-format #t "~A: setting up to build: ~A\n"
+                     build-id derivation-name)
       (let ((pre-build-status (pre-build-process
                                derivation-substitute-urls
                                non-derivation-substitute-urls
                                derivation-name)))
         (if (eq? (assq-ref pre-build-status 'result) 'success)
             (begin
-              (simple-format #t "setup successful, building: ~A\n"
-                             derivation-name)
+              (simple-format #t "~A: setup successful, building: ~A\n"
+                             build-id derivation-name)
               (let ((result (perform-build derivation-name)))
                 (retry-on-error
                  (lambda ()
@@ -68,17 +67,14 @@
                      (unless log-file
                        (raise-exception
                         (make-exception-with-message
-                         (simple-format
-                          #f
-                          "log file missing for ~A (~A)"
-                          derivation-name
-                          (assoc-ref build "uuid")))))
+                         (simple-format #f "log file missing for ~A (~A)"
+                                        derivation-name build-id))))
 
-                     (simple-format #t "uploading log file ~A\n"
-                                    log-file)
+                     (simple-format #t "~A: uploading log file ~A\n"
+                                    build-id log-file)
                      (submit-log-file
                       coordinator-uri uuid password
-                      (assoc-ref build "uuid")
+                      build-id
                       log-file)))
                  #:times 6
                  #:delay 30)
@@ -86,12 +82,12 @@
                      post-build-success
                      post-build-failure)
                  uuid coordinator-uri password
-                 (assoc-ref build "uuid")
+                 build-id
                  derivation-name)))
             (begin
-              (simple-format #t "failure: ~A\n" pre-build-status)
+              (simple-format #t "~A: failure: ~A\n" build-id pre-build-status)
               (report-setup-failure coordinator-uri uuid password
-                                    (assoc-ref build "uuid")
+                                    build-id
                                     pre-build-status))))))
 
   (let-values (((process-job-with-queue count-jobs)
