@@ -489,7 +489,7 @@ processed?:      ~A
                     build-coordinator
                     substitutes-channel)))))
 
-         (start-hook-processing-thread build-coordinator)
+         (start-hook-processing-threads build-coordinator)
          (trigger-build-allocation build-coordinator)
 
          (let ((finished? (make-condition)))

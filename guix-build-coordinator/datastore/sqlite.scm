@@ -1087,6 +1087,7 @@ SELECT event, COUNT(*) FROM unprocessed_hook_events GROUP BY event")))
 
 (define-method (datastore-list-unprocessed-hook-events
                 (datastore <sqlite-datastore>)
+                event
                 limit)
   (call-with-worker-thread
    (slot-ref datastore 'worker-reader-thread-channel)
@@ -1097,10 +1098,12 @@ SELECT event, COUNT(*) FROM unprocessed_hook_events GROUP BY event")))
              "
 SELECT id, event, arguments
 FROM unprocessed_hook_events
+WHERE event = :event
 LIMIT :limit")))
 
        (sqlite-bind-arguments
         statement
+        #:event (symbol->string event)
         #:limit limit)
 
        (let ((events (sqlite-map
