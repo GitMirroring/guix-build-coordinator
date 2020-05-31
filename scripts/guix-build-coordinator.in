@@ -103,13 +103,22 @@
                 (lambda (opt name arg result)
                   (alist-cons 'derivation-substitute-urls
                               (string-split arg #\space)
-                              result)))))
+                              result)))
+        (option '("tag") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'tags
+                              (cons (match (string-split arg #\=)
+                                      ((key value) (cons key value)))
+                                    (or (assq-ref result 'tags)
+                                        '()))
+                              (alist-delete 'tags result))))))
 
 (define %build-option-defaults
   `((priority                                          . 0)
     (ignore-if-build-for-derivation-exists             . #f)
     (ignore-if-build-for-outputs-exists                . #f)
-    (ensure-all-related-derivation-outputs-have-builds . #f)))
+    (ensure-all-related-derivation-outputs-have-builds . #f)
+    (tags                                              . ())))
 
 (define %service-options
   (list (option '("pid-file") #t #f
@@ -344,7 +353,8 @@ processed?:      ~A
                 (assq-ref opts 'ignore-if-build-for-derivation-exists)
                 (assq-ref opts 'ignore-if-build-for-outputs-exists)
                 (assq-ref opts
-                          'ensure-all-related-derivation-outputs-have-builds))))
+                          'ensure-all-related-derivation-outputs-have-builds)
+                (assq-ref opts 'tags))))
           (let ((no-build-submitted-response
                  (assoc-ref response "no-build-submitted")))
             (if no-build-submitted-response

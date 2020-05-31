@@ -87,7 +87,8 @@
                        (priority 0)
                        (ignore-if-build-for-derivation-exists? #f)
                        (ignore-if-build-for-outputs-exists? #f)
-                       (ensure-all-related-derivation-outputs-have-builds? #f))
+                       (ensure-all-related-derivation-outputs-have-builds? #f)
+                       (tags '()))
   (define datastore (build-coordinator-datastore build-coordinator))
 
   (define (build-for-derivation-exists?)
@@ -132,13 +133,15 @@
                                             related-uuid
                                             ;; Let the scheduler take care of
                                             ;; the prioritisation
-                                            0)))
+                                            0
+                                            '())))
                  derivations-lacking-builds)))
 
             (datastore-store-build datastore
                                    derivation-file
                                    uuid
-                                   priority)
+                                   priority
+                                   tags)
 
             (trigger-build-allocation build-coordinator)
 
