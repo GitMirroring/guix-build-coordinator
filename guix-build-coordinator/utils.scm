@@ -84,6 +84,9 @@ arguments of the worker thread procedure."
                           (with-exception-handler
                               (lambda (exn)
                                 (backtrace)
+                                (simple-format
+                                 (current-error-port)
+                                 "worker-thread: exception: ~A\n" exn)
                                 (raise-exception exn))
                             (lambda ()
                               (apply proc args))))
