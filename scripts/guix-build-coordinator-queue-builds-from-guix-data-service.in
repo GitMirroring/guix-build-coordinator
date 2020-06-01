@@ -139,7 +139,8 @@
              priority
              #t
              #t
-             #t)))
+             #t
+             '())))
        (let ((no-build-submitted-response
               (assoc-ref response "no-build-submitted")))
          (if no-build-submitted-response
