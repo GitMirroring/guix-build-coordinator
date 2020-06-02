@@ -90,7 +90,7 @@
                  (assoc-ref data "revisions")))))
 
 (define (record-revision-as-processed commit)
-  (let ((port (open-file "processed-revisions" "a")))
+  (let ((port (open-file %processed-commits-file "a")))
     (simple-format port "~A\n" commit)
     (close-port port))
 
