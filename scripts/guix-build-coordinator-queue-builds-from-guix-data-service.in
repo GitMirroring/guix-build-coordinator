@@ -149,7 +149,7 @@
              (simple-format #t "build submitted as ~A\n"
                             (assoc-ref response "build-submitted"))))))
    #:times 6
-   #:delay 10))
+   #:delay 30))
 
 (define (submit-builds-for-revision commit)
   (simple-format #t "looking at revision ~A\n" commit)
