@@ -172,6 +172,7 @@
                 (record-revision-as-processed commit))
               (unseen-revisions))
 
-    (sleep 3600)))
+    (simple-format #t "waiting before checking for new revisions...\n")
+    (sleep 60)))
 
 (main)
