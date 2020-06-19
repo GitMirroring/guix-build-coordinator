@@ -111,11 +111,11 @@
                 (vector->list
                  (assoc-ref data "channel_instances")))))
 
-(define (package-derivations-for-commit commit)
+(define* (package-derivations-for-commit commit #:key system target)
   (let ((data (guix-data-service-request
                (string-append "/revision/" commit "/package-derivations.json")
-               '((system      . "x86_64-linux")
-                 (target      . "none")
+               `((system      . ,system)
+                 (target      . ,target)
                  (field       . "(no-additional-fields)")
                  (all_results . "on")))))
     (map (lambda (entry)
@@ -164,7 +164,9 @@
   (let ((unprocessed-package-derivations
          (filter (lambda (derivation)
                    (not (hash-ref processed-derivations-hash derivation)))
-                 (package-derivations-for-commit commit))))
+                 (package-derivations-for-commit commit
+                                                 #:system "x86_64-linux"
+                                                 #:target "none"))))
 
     (for-each submit-build unprocessed-package-derivations)
     (record-derivations-as-processed unprocessed-package-derivations)))
