@@ -321,7 +321,7 @@
 
   #t)
 
-(define (fetch-builds build-coordinator agent count)
+(define (fetch-builds build-coordinator agent systems count)
   (call-with-duration-metric
    (build-coordinator-metrics-registry build-coordinator)
    "guixbuildcoordinator_coordinator_fetch_builds_duration_seconds"
@@ -329,6 +329,7 @@
      (datastore-allocate-builds-to-agent
       (build-coordinator-datastore build-coordinator)
       agent
+      systems
       count))))
 
 (define (agent-details datastore agent-id)

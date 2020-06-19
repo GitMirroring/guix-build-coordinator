@@ -292,7 +292,10 @@ port. Also, the port used can be changed by passing the --port option.\n"
        (if (authenticated? uuid request)
            (let* ((json-body (json-string->scm (utf8->string body)))
                   (count (assoc-ref json-body "count"))
-                  (builds (fetch-builds build-coordinator uuid count)))
+                  (systems (assoc-ref json-body "systems"))
+                  (builds (fetch-builds build-coordinator uuid
+                                        (vector->list systems)
+                                        count)))
              (render-json
               `((builds . ,(list->vector builds)))))
            (render-json
@@ -696,11 +699,13 @@ port. Also, the port used can be changed by passing the --port option.\n"
    #:succeed-on-access-denied-retry? #t))
 
 (define* (fetch-builds-for-agent coordinator-uri agent-uuid password
+                                 systems
                                  #:key (count 1))
   (vector->list
    (assoc-ref (coordinator-http-request
                coordinator-uri agent-uuid password
                (string-append "/agent/" agent-uuid "/fetch-builds")
-               #:body `((count . ,count))
+               #:body `((count               . ,count)
+                        (systems . ,(list->vector systems)))
                #:method 'POST)
               "builds")))

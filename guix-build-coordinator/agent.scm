@@ -36,12 +36,14 @@
   #:export (run-agent))
 
 (define (run-agent uuid coordinator-uri password
+                   systems
                    max-parallel-builds
                    derivation-substitute-urls
                    non-derivation-substitute-urls)
   (define (fetch-new-jobs count)
     (let ((received-builds
            (fetch-builds-for-agent coordinator-uri uuid password
+                                   systems
                                    #:count count)))
       (simple-format #t "requested ~A builds, received ~A\n"
                      count (length received-builds))

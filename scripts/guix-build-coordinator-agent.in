@@ -24,6 +24,7 @@
 
 (use-modules (srfi srfi-1)
              (srfi srfi-37)
+             ((guix config) #:prefix guix-config:)
              (guix-build-coordinator agent))
 
 (define %options
@@ -62,12 +63,19 @@
                 (lambda (opt name arg result)
                   (alist-cons 'non-derivation-substitute-urls
                               (string-split arg #\space)
-                              result)))))
+                              result)))
+        (option '("system") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'systems
+                              (cons arg
+                                    (or (assq-ref result 'system-and-target)
+                                        '()))
+                              (alist-delete 'systems result))))))
 
 (define %option-defaults
-  ;; Alist of default option values
   `((coordinator         . "http://localhost:8745")
-    (max-parallel-builds . 1)))
+    (max-parallel-builds . 1)
+    (systems             . (,guix-config:%system))))
 
 (define (parse-options options defaults args)
   (args-fold
@@ -87,6 +95,7 @@
   (run-agent (assq-ref opts 'uuid)
              (assq-ref opts 'coordinator)
              (assq-ref opts 'password)
+             (assq-ref opts 'systems)
              (assq-ref opts 'max-parallel-builds)
              (or (assq-ref opts 'derivation-substitute-urls)
                  (assq-ref opts 'substitute-urls))
