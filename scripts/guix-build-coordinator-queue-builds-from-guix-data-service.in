@@ -75,8 +75,12 @@
                              query-parameters)
                         "&"))))))
 
-  (let-values (((response body) (http-get uri)))
-    (json-string->scm (utf8->string body))))
+  (retry-on-error
+   (lambda ()
+     (let-values (((response body) (http-get uri)))
+       (json-string->scm (utf8->string body))))
+   #:times 6
+   #:delay 30))
 
 (define (unseen-revisions)
   (let ((data (guix-data-service-request "/repository/1/branch/master.json")))
