@@ -734,11 +734,17 @@ WHERE setup_failure_id = :id")))
             (sqlite-prepare
              db
              "
-SELECT COUNT(*) FROM builds")))
+SELECT derivations.system, COUNT(*)
+FROM builds
+INNER JOIN derivations
+  ON builds.derivation_name = derivations.name")))
 
        (let ((result
-              (match (sqlite-step statement)
-                (#(count) count))))
+              (sqlite-map
+               (match-lambda
+                 (#(system count)
+                  (cons system count)))
+               statement)))
          (sqlite-reset statement)
 
          result)))))

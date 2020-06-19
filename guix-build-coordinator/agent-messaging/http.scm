@@ -154,7 +154,8 @@ port. Also, the port used can be changed by passing the --port option.\n"
   (let ((builds-total
          (make-gauge-metric registry
                             (string-append namespace
-                                           "_builds_total")))
+                                           "_builds_total")
+                            #:labels '(system)))
         (allocated-builds-total
          (make-gauge-metric registry
                             (string-append namespace
@@ -189,8 +190,13 @@ port. Also, the port used can be changed by passing the --port option.\n"
                 (datastore-list-agents datastore)))
 
     (lambda ()
-      (metric-set builds-total
-                  (datastore-count-builds datastore))
+      (for-each (match-lambda
+                  ((system . count)
+                   (metric-set builds-total
+                               count
+                               #:label-values
+                               `((system . ,system)))))
+                (datastore-count-builds datastore))
 
       (zero-metric-for-agents allocated-builds-total)
       (for-each (match-lambda
