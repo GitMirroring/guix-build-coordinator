@@ -737,7 +737,8 @@ WHERE setup_failure_id = :id")))
 SELECT derivations.system, COUNT(*)
 FROM builds
 INNER JOIN derivations
-  ON builds.derivation_name = derivations.name")))
+  ON builds.derivation_name = derivations.name
+GROUP BY derivations.system")))
 
        (let ((result
               (sqlite-map
