@@ -1051,6 +1051,8 @@ EXCEPT
         ON builds.derivation_name = derivation_outputs.derivation_name
       WHERE build_results.result = 'success'
   )
+EXCEPT
+  SELECT build_id FROM allocated_builds
 ")))
        (let ((builds (sqlite-map
                       (match-lambda
