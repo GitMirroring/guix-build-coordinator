@@ -179,7 +179,6 @@
 (define %options
   (list (option '("system") #t #f
                 (lambda (opt name arg result)
-                  (peek "ARG" arg)
                   (alist-cons 'systems-and-targets
                               `((,arg . "none")
                                 ,@(or (assq-ref result 'systems-and-targets) '()))
@@ -217,7 +216,7 @@
          (systems-and-targets
           (assq-ref opts 'systems-and-targets)))
 
-    (unless (peek systems-and-targets)
+    (unless systems-and-targets
       (simple-format (current-error-port)
                      "error: you must specify at least one system to fetch builds for\n")
       (exit 1))
