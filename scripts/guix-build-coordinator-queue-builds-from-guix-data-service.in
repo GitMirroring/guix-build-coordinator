@@ -153,7 +153,9 @@
                             no-build-submitted-response)
              (simple-format #t "build submitted as ~A\n"
                             (assoc-ref response "build-submitted"))))))
-   #:times 6
+   ;; The TTL Guix uses for transient failures fetching substitutes is 10
+   ;; minutes, so we need to retry for longer than that
+   #:times 30
    #:delay 30))
 
 (define (submit-builds-for-revision commit systems-and-targets)
