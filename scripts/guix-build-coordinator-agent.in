@@ -68,7 +68,7 @@
                 (lambda (opt name arg result)
                   (alist-cons 'systems
                               (cons arg
-                                    (or (assq-ref result 'system-and-target)
+                                    (or (assq-ref result 'systems)
                                         '()))
                               (alist-delete 'systems result))))))
 
