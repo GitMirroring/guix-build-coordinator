@@ -91,7 +91,10 @@ arguments of the worker thread procedure."
                                  "worker-thread: exception: ~A\n" exn)
                                 (raise-exception exn))
                             (lambda ()
-                              (apply proc args))))
+                              (call-with-values
+                                  (lambda ()
+                                    (apply proc args))
+                                (lambda vals vals)))))
                         #:unwind? #t))))
                   (loop)))))))
        (iota parallelism))
@@ -109,7 +112,7 @@ If already in the worker thread, call PROC immediately."
             (('worker-thread-error . exn)
              (raise-exception exn))
             (result
-             result))))))
+             (apply values result)))))))
 
 (define (random-v4-uuid)
   ;; https://tools.ietf.org/html/rfc4122#page-14
