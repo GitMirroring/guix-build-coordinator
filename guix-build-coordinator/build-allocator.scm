@@ -342,7 +342,7 @@
            build-ids-for-unprocessed-builds-with-built-inputs)
           (datastore-call-with-transaction
            datastore
-           (lambda ()
+           (lambda (db)
              (values
               (datastore-fetch-unprocessed-builds-with-propagated-priorities datastore)
               (datastore-list-unprocessed-builds-with-built-inputs datastore)))

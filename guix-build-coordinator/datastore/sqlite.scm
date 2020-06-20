@@ -132,7 +132,7 @@
           result))
       (thunk)))
 
-(define* (datastore-call-with-transaction datastore thunk
+(define* (datastore-call-with-transaction datastore proc
                                           #:key readonly?)
   (call-with-worker-thread
    (slot-ref datastore (if readonly?
@@ -149,7 +149,8 @@
            (raise-exception exn))
        (lambda ()
          (call-with-values
-             thunk
+             (lambda ()
+               (proc db))
            (lambda vals
              (sqlite-exec db "COMMIT TRANSACTION;")
              (apply values vals))))
