@@ -20,6 +20,7 @@
 
 (define-module (guix-build-coordinator build-allocator)
   #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-11)
   #:use-module (ice-9 match)
   #:use-module (guix memoization)
   #:use-module (guix-build-coordinator utils)
@@ -336,11 +337,16 @@
               build-ids)
           build-ids))
 
-    (let ((derived-build-priorities-hash
-           (datastore-fetch-unprocessed-builds-with-propagated-priorities
-            datastore))
-          (build-ids-for-unprocessed-builds-with-built-inputs
-           (datastore-list-unprocessed-builds-with-built-inputs datastore)))
+    (let-values
+        (((derived-build-priorities-hash
+           build-ids-for-unprocessed-builds-with-built-inputs)
+          (datastore-call-with-transaction
+           datastore
+           (lambda ()
+             (values
+              (datastore-fetch-unprocessed-builds-with-propagated-priorities datastore)
+              (datastore-list-unprocessed-builds-with-built-inputs datastore)))
+           #:readonly? #t)))
 
       (define (build-sorting-function-for-agent agent-id)
         (lambda (a b)
