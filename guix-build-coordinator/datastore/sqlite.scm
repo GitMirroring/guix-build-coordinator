@@ -351,7 +351,7 @@ WHERE builds.processed = 1
       ON other_builds.uuid = other_build_results.build_id
     WHERE derivation_outputs.derivation_name = builds.derivation_name
   AND other_build_results.result = 'success'
-) ORDER BY 3 DESC")))
+) ORDER BY 3 DESC, 2, 1")))
 
        (let ((result (sqlite-map
                       (match-lambda
