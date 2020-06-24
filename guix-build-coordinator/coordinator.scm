@@ -239,7 +239,10 @@
                          (force-output)))
                      (raise-exception exn))
                  (lambda ()
-                   (allocate-builds build-coordinator)
+                   (with-timeout (* 1000 60 10) ; 10 minutes
+                     (raise-exception
+                      (make-exception-with-message "timeout allocating builds"))
+                     (allocate-builds build-coordinator))
                    (metric-increment success-counter-metric))))
              #:unwind? #t))))))
 
