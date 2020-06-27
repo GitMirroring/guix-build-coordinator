@@ -64,7 +64,9 @@
                              build-id derivation-name)
               (report-build-start coordinator-uri uuid password
                                   build-id)
-              (let ((result (perform-build derivation-name)))
+              (let* ((result   (perform-build derivation-name))
+                     ;; TODO Check this handles timezones right
+                     (end-time (localtime (current-time) "UTC")))
                 (retry-on-error
                  (lambda ()
                    (let ((log-file (derivation-log-file derivation-name)))
@@ -87,7 +89,8 @@
                      post-build-failure)
                  uuid coordinator-uri password
                  build-id
-                 derivation-name)))
+                 derivation-name
+                 end-time)))
             (begin
               (simple-format #t "~A: failure: ~A\n" build-id pre-build-status)
               (report-setup-failure coordinator-uri uuid password
@@ -246,15 +249,16 @@
         #f)))))
 
 (define (post-build-failure uuid coordinator-uri password
-                            build-id derivation)
+                            build-id derivation end-time)
   (simple-format #t "build ~A failed, reporting to coordinator\n"
                  build-id)
   (submit-build-result coordinator-uri uuid password
                        build-id
-                       '((result . failure))))
+                       `((result   . failure)
+                         (end_time . ,(strftime "%F %T" end-time)))))
 
 (define (post-build-success uuid coordinator-uri password
-                            build-id derivation)
+                            build-id derivation end-time)
   (simple-format #t "build ~A successful, reporting to coordinator\n"
                  build-id)
   (let ((output-details
@@ -284,5 +288,6 @@
     (simple-format #t "finished submitting outputs, reporting result\n")
     (submit-build-result
      coordinator-uri uuid password build-id
-     `((result  . success)
-       (outputs . ,(list->vector output-details))))))
+     `((result   . success)
+       (end_time . ,(strftime "%F %T" end-time))
+       (outputs  . ,(list->vector output-details))))))

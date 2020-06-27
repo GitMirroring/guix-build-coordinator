@@ -420,7 +420,10 @@
                                      (if success?
                                          (vector->list
                                           (assoc-ref result-json "outputs"))
-                                         #f))
+                                         #f)
+                                     ;; TODO Check what the value of this is
+                                     (assoc-ref result-json "end_time"))
+
        #t))))
 
 (define (handle-build-start-report datastore
