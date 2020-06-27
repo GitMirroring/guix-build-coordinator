@@ -52,6 +52,7 @@
             submit-status
             submit-log-file
             submit-build-result
+            report-build-start
             report-setup-failure
             submit-output
             fetch-builds-for-agent))
@@ -318,6 +319,19 @@ port. Also, the port used can be changed by passing the --port option.\n"
                ;; Trigger build allocation, as the result of this build
                ;; could change the allocation
                (trigger-build-allocation build-coordinator)
+               (render-json
+                "message received"))
+             (render-json
+              '(("error" . "access denied"))
+              #:code 403))))
+      (('POST "build" uuid "report-build-start")
+       (let ((agent-id-for-build
+              (datastore-agent-for-build datastore uuid)))
+         (if (authenticated? agent-id-for-build request)
+             (begin
+               (handle-build-start-report datastore
+                                          agent-id-for-build
+                                          uuid)
                (render-json
                 "message received"))
              (render-json
@@ -694,6 +708,13 @@ port. Also, the port used can be changed by passing the --port option.\n"
    (string-append "/build/" build-id)
    #:method 'PUT                        ; TODO Should be PATCH
    #:body result))
+
+(define (report-build-start coordinator-uri agent-uuid password
+                            build-id)
+  (coordinator-http-request
+   coordinator-uri agent-uuid password
+   (string-append "/build/" build-id "/report-build-start")
+   #:method 'POST))
 
 (define (report-setup-failure coordinator-uri agent-uuid password
                               build-id report)

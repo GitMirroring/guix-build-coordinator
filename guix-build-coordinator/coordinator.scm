@@ -52,6 +52,7 @@
 
             build-output-file-location
             build-log-file-location
+            handle-build-start-report
             handle-build-result
             handle-setup-failure-report))
 
@@ -421,6 +422,13 @@
                                           (assoc-ref result-json "outputs"))
                                          #f))
        #t))))
+
+(define (handle-build-start-report datastore
+                                   agent-id
+                                   build-id)
+  (datastore-store-build-start datastore
+                               build-id
+                               agent-id))
 
 (define (handle-setup-failure-report datastore
                                      agent-id build-id report-json)

@@ -17,6 +17,8 @@
 (re-export datastore-find-agent)
 (re-export datastore-count-build-results)
 (re-export datastore-store-build-result)
+(re-export datastore-store-build-start)
+(re-export datastore-find-build-starts)
 (re-export datastore-count-setup-failures)
 (re-export datastore-list-setup-failures-for-build)
 (re-export datastore-fetch-setup-failures)

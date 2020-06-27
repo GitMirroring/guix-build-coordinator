@@ -62,6 +62,8 @@
             (begin
               (simple-format #t "~A: setup successful, building: ~A\n"
                              build-id derivation-name)
+              (report-build-start coordinator-uri uuid password
+                                  build-id)
               (let ((result (perform-build derivation-name)))
                 (retry-on-error
                  (lambda ()
