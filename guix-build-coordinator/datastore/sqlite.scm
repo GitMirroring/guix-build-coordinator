@@ -455,10 +455,17 @@ INSERT INTO build_tags (build_id, tag_id) VALUES (:build_id, :tag_id)"
           (sqlite-step build-tags-statement)))
        tags)))
 
+  (define (handle-inserting-unprocessed-hook-event db build-id)
+    (insert-unprocessed-hook-event
+     db
+     "build-submitted"
+     (list build-id)))
+
   (datastore-call-with-transaction
    datastore
    (lambda (db)
      (insert-build db uuid derivation-name priority)
+     (handle-inserting-unprocessed-hook-event db uuid)
      (unless (null? tags)
        (insert-tags db uuid tags))))
   #t)

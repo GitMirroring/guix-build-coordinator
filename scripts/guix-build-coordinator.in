@@ -152,6 +152,11 @@
                           arg)
                          (exit 1)))
                    result)))
+        (option '("build-submitted-hook") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'build-submitted-hook
+                              (read/eval arg)
+                              (alist-delete 'build-submitted-hook result))))
         (option '("build-success-hook") #t #f
                 (lambda (opt name arg result)
                   (alist-cons 'build-success-hook
@@ -173,6 +178,7 @@
   `((agent-communication                  . "http://0.0.0.0:8745")
     (client-communication                 . "http://127.0.0.1:8746")
     (allocation-strategy                  . ,basic-build-allocation-strategy)
+    (build-submitted-hook                 . ,default-build-submitted-hook)
     (build-success-hook                   . ,default-build-success-hook)
     (build-failure-hook                   . ,default-build-failure-hook)
     (build-missing-inputs-hook            . ,default-build-missing-inputs-hook)))
@@ -427,7 +433,8 @@ processed?:      ~A
                       (assq-ref opts 'database)
                       #:metrics-registry metrics-registry))
           (hooks
-           `((build-success        . ,(assq-ref opts 'build-success-hook))
+           `((build-submitted      . ,(assq-ref opts 'build-submitted-hook))
+             (build-success        . ,(assq-ref opts 'build-success-hook))
              (build-failure        . ,(assq-ref opts 'build-failure-hook))
              (build-missing-inputs . ,(assq-ref opts 'build-missing-inputs-hook))))
           (build-coordinator (make-build-coordinator

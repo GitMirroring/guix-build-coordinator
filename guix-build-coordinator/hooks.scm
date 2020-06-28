@@ -29,12 +29,18 @@
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator datastore)
   #:use-module (guix-build-coordinator coordinator)
-  #:export (default-build-success-hook
+  #:export (default-build-submitted-hook
+            default-build-success-hook
             build-success-publish-hook
             build-success-s3-publish-hook
             default-build-failure-hook
             build-failure-retry-hook
             default-build-missing-inputs-hook))
+
+(define (default-build-submitted-hook build-coordinator build-id)
+  (display
+   (simple-format #f "build ~A submtited\n" build-id)
+   (current-error-port)))
 
 (define (default-build-success-hook build-coordinator build-id)
   (define datastore
