@@ -29,6 +29,7 @@
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator datastore)
   #:use-module (guix-build-coordinator coordinator)
+  #:use-module (guix-build-coordinator guix-data-service)
   #:export (default-build-submitted-hook
             default-build-started-hook
             default-build-success-hook
@@ -36,7 +37,12 @@
             build-success-s3-publish-hook
             default-build-failure-hook
             build-failure-retry-hook
-            default-build-missing-inputs-hook))
+            default-build-missing-inputs-hook
+
+            build-submitted-send-event-to-guix-data-service-hook
+            build-started-send-event-to-guix-data-service-hook
+            build-success-send-event-to-guix-data-service-hook
+            build-failure-send-event-to-guix-data-service-hook))
 
 (define (default-build-submitted-hook build-coordinator build-id)
   (display
@@ -254,3 +260,96 @@
                                          (length builds-for-output)
                                          missing-input)))))
                 missing-inputs))))
+
+(define (build-submitted-send-event-to-guix-data-service-hook target-url)
+  (lambda (build-coordinator build-id)
+    (define datastore
+      (build-coordinator-datastore build-coordinator))
+
+    (let ((build-details
+           (datastore-find-build datastore build-id)))
+
+      (send-build-event-to-guix-data-service
+       target-url
+       `((type       . build)
+         (event      . scheduled)
+         (build_id   . ,build-id)
+         (derivation . ,(assq-ref build-details 'derivation-name))
+         ,@(let ((created-at (assq-ref build-details 'created-at)))
+             (if created-at
+                 `((timestamp` . ,(string->number
+                                   (strftime
+                                    "%s"
+                                    (assq-ref build-details 'created-at)))))
+                 '())))))))
+
+(define (build-started-send-event-to-guix-data-service-hook target-url)
+  (lambda (build-coordinator build-id agent-id)
+    (define datastore
+      (build-coordinator-datastore build-coordinator))
+
+    (let ((build-details
+           (datastore-find-build datastore build-id))
+          (timestamp
+           (string->number
+            (strftime
+             "%s"
+             (assq-ref
+              (first
+               (filter (lambda (start-time-and-agent)
+                         (string=? agent-id
+                                   (assq-ref start-time-and-agent 'agent-id)))
+                       (datastore-find-build-starts datastore build-id)))
+              'start-time)))))
+
+      (send-build-event-to-guix-data-service
+       target-url
+       `((type       . build)
+         (event      . started)
+         (build_id   . ,build-id)
+         (derivation . ,(assq-ref build-details 'derivation-name))
+         (timestamp  . ,timestamp))))))
+
+(define (build-success-send-event-to-guix-data-service-hook target-url)
+  (lambda (build-coordinator build-id)
+    (define datastore
+      (build-coordinator-datastore build-coordinator))
+
+    (let ((build-details
+           (datastore-find-build datastore build-id)))
+
+      (send-build-event-to-guix-data-service
+       target-url
+       `((type      . build)
+         (event     . succeeded)
+         (build_id  . ,build-id)
+         (derivation . ,(assq-ref build-details 'derivation-name))
+         ,@(let ((end-time (assq-ref build-details 'end-time)))
+             (if end-time
+                 `((timestamp` . ,(string->number
+                                   (strftime "%s"
+                                             (assq-ref build-details
+                                                       'end-time)))))
+                 '())))))))
+
+(define (build-failure-send-event-to-guix-data-service-hook target-url)
+  (lambda (build-coordinator build-id)
+    (define datastore
+      (build-coordinator-datastore build-coordinator))
+
+    (let ((build-details
+           (datastore-find-build datastore build-id)))
+
+      (send-build-event-to-guix-data-service
+       target-url
+       `((type      . build)
+         (event     . failed)
+         (build_id  . ,build-id)
+         (derivation . ,(assq-ref build-details 'derivation-name))
+         ,@(let ((end-time (assq-ref build-details 'end-time)))
+             (if end-time
+                 `((timestamp` . ,(string->number
+                                   (strftime "%s"
+                                             (assq-ref build-details
+                                                       'end-time)))))
+                 '())))))))
