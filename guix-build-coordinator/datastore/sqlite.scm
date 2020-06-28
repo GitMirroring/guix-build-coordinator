@@ -150,12 +150,17 @@
            (sqlite-exec db "ROLLBACK TRANSACTION;")
            (raise-exception exn))
        (lambda ()
-         (call-with-values
-             (lambda ()
-               (proc db))
-           (lambda vals
-             (sqlite-exec db "COMMIT TRANSACTION;")
-             (apply values vals))))
+         (with-exception-handler
+             (lambda (exn)
+               (backtrace)
+               (raise-exception exn))
+           (lambda ()
+             (call-with-values
+                 (lambda ()
+                   (proc db))
+               (lambda vals
+                 (sqlite-exec db "COMMIT TRANSACTION;")
+                 (apply values vals))))))
        #:unwind? #t))))
 
 (define-method (datastore-find-agent
