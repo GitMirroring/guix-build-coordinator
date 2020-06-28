@@ -30,6 +30,7 @@
   #:use-module (guix-build-coordinator datastore)
   #:use-module (guix-build-coordinator coordinator)
   #:export (default-build-submitted-hook
+            default-build-started-hook
             default-build-success-hook
             build-success-publish-hook
             build-success-s3-publish-hook
@@ -40,6 +41,11 @@
 (define (default-build-submitted-hook build-coordinator build-id)
   (display
    (simple-format #f "build ~A submtited\n" build-id)
+   (current-error-port)))
+
+(define (default-build-started-hook build-coordinator build-id agent-id)
+  (display
+   (simple-format #f "build ~A started on agent ~A\n" build-id agent-id)
    (current-error-port)))
 
 (define (default-build-success-hook build-coordinator build-id)
