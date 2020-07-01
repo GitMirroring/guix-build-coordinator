@@ -18,6 +18,7 @@
             datastore-list-builds-for-derivation-recursive-inputs
             datastore-store-build
             datastore-count-builds
+            datastore-for-each-build
             datastore-find-build
             datastore-find-build-result
             datastore-list-builds-for-derivation
@@ -806,6 +807,29 @@ GROUP BY derivations.system")))
          (sqlite-reset statement)
 
          result)))))
+
+(define-method (datastore-for-each-build
+                (datastore <sqlite-datastore>)
+                proc)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT uuid FROM builds ORDER BY uuid")))
+
+       (let loop ((row (sqlite-step statement)))
+         (match row
+           (#(uuid)
+            (proc uuid)
+
+            (loop (sqlite-step statement)))
+           (#f
+            (sqlite-reset statement)
+
+            #t)))))))
 
 (define-method (datastore-find-build
                 (datastore <sqlite-datastore>)
