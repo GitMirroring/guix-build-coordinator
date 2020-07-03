@@ -35,6 +35,7 @@
 (re-export datastore-for-each-build)
 (re-export datastore-find-build)
 (re-export datastore-find-build-result)
+(re-export datastore-find-build-derivation-system)
 (re-export datastore-list-builds-for-derivation)
 (re-export datastore-list-processed-builds)
 (re-export datastore-list-unprocessed-builds)

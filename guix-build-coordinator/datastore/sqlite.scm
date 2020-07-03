@@ -21,6 +21,7 @@
             datastore-for-each-build
             datastore-find-build
             datastore-find-build-result
+            datastore-find-build-derivation-system
             datastore-list-builds-for-derivation
             datastore-count-build-results
             datastore-store-build-result
@@ -902,6 +903,32 @@ WHERE build_id = :build_id")))
          (sqlite-reset statement)
 
          result)))))
+
+(define-method (datastore-find-build-derivation-system
+                (datastore <sqlite-datastore>)
+                build-id)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT derivations.system
+FROM builds
+INNER JOIN derivations ON builds.derivation_name = derivations.name
+WHERE builds.uuid = :build_id")))
+
+       (sqlite-bind-arguments
+        statement
+        #:build_id build-id)
+
+       (let ((system
+              (match (sqlite-step statement)
+                (#(system) system))))
+         (sqlite-reset statement)
+
+         system)))))
 
 (define-method (datastore-list-builds-for-output
                 (datastore <sqlite-datastore>)
