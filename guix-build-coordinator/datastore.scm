@@ -53,6 +53,8 @@
 (re-export datastore-count-build-allocation-plan-entries)
 (re-export datastore-replace-build-allocation-plan)
 (re-export datastore-count-allocated-builds)
+(re-export datastore-agent-requested-systems)
+(re-export datastore-update-agent-requested-systems)
 (re-export datastore-allocate-builds-to-agent)
 (re-export datastore-list-allocation-plan-builds)
 
