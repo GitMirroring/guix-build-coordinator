@@ -95,7 +95,7 @@
   (run-agent (assq-ref opts 'uuid)
              (assq-ref opts 'coordinator)
              (assq-ref opts 'password)
-             (assq-ref opts 'systems)
+             (delete-duplicates (assq-ref opts 'systems))
              (assq-ref opts 'max-parallel-builds)
              (or (assq-ref opts 'derivation-substitute-urls)
                  (assq-ref opts 'substitute-urls))
