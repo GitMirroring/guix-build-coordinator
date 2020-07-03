@@ -330,6 +330,13 @@
    (build-coordinator-metrics-registry build-coordinator)
    "guixbuildcoordinator_coordinator_fetch_builds_duration_seconds"
    (lambda ()
+     (let ((update-made (datastore-update-agent-requested-systems
+                         (build-coordinator-datastore build-coordinator)
+                         agent
+                         systems)))
+       (when update-made
+         (trigger-build-allocation build-coordinator)))
+
      (datastore-allocate-builds-to-agent
       (build-coordinator-datastore build-coordinator)
       agent
