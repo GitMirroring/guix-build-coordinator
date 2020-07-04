@@ -50,6 +50,7 @@
 (re-export datastore-find-derivation-system)
 (re-export datastore-find-derivation-inputs)
 (re-export datastore-list-builds-for-output)
+(re-export datastore-list-builds-for-output-and-system)
 (re-export datastore-agent-for-build)
 (re-export datastore-count-build-allocation-plan-entries)
 (re-export datastore-replace-build-allocation-plan)

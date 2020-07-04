@@ -42,6 +42,7 @@
             datastore-find-derivation-inputs
             datastore-find-derivation-outputs
             datastore-list-builds-for-output
+            datastore-list-builds-for-output-and-system
             datastore-new-agent-password
             datastore-agent-password-exists?
             datastore-list-processed-builds
@@ -970,6 +971,43 @@ WHERE derivation_outputs.output = :output"
             (sqlite-reset statement)
 
             result)))))))
+
+(define-method (datastore-list-builds-for-output-and-system
+                (datastore <sqlite-datastore>)
+                output
+                system)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT uuid, builds.derivation_name
+FROM builds
+INNER JOIN derivation_outputs
+  ON builds.derivation_name = derivation_outputs.derivation_name
+INNER JOIN derivations
+  ON builds.derivation_name = derivations.name
+WHERE derivation_outputs.output = :output
+  AND derivations.system = :system"
+             #:cache? #t)))
+
+       (sqlite-bind-arguments
+        statement
+        #:output output
+        #:system system)
+
+       (let ((result
+              (sqlite-map
+               (match-lambda
+                 (#(uuid derivation)
+                  `((uuid            . ,uuid)
+                    (derivation      . ,derivation))))
+               statement)))
+         (sqlite-reset statement)
+
+         result)))))
 
 (define-method (datastore-list-builds-for-derivation
                 (datastore <sqlite-datastore>)
