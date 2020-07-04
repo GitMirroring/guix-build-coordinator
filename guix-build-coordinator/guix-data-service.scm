@@ -70,9 +70,9 @@
        (derivation . ,derivation-name)
        ,@(let ((created-at (assq-ref build-details 'created-at)))
            (if created-at
-               `((timestamp` . ,(string->number
-                                 (strftime "%s"
-                                           (assq-ref build-details 'created-at)))))
+               `((timestamp . ,(string->number
+                                (strftime "%s"
+                                          (assq-ref build-details 'created-at)))))
                '())))
 
       ,@(map
