@@ -99,15 +99,17 @@
              derivation-file))))
 
   (define (build-for-output-already-exists?)
-    (any
-     (lambda (output-details)
-       (let ((builds-for-output
-              (datastore-list-builds-for-output
-               datastore
-               (assq-ref output-details 'output))))
-
-         (not (null? builds-for-output))))
-     (datastore-find-derivation-outputs datastore derivation-file)))
+    (let ((system (datastore-find-derivation-system datastore
+                                                    derivation-file)))
+      (any
+       (lambda (output-details)
+         (let ((builds-for-output
+                (datastore-list-builds-for-output-and-system
+                 datastore
+                 (assq-ref output-details 'output)
+                 system)))
+           (not (null? builds-for-output))))
+       (datastore-find-derivation-outputs datastore derivation-file))))
 
   (if (and ignore-if-build-for-derivation-exists?
            (build-for-derivation-exists?))
