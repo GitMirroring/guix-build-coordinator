@@ -277,10 +277,10 @@
          (derivation . ,(assq-ref build-details 'derivation-name))
          ,@(let ((created-at (assq-ref build-details 'created-at)))
              (if created-at
-                 `((timestamp` . ,(string->number
-                                   (strftime
-                                    "%s"
-                                    (assq-ref build-details 'created-at)))))
+                 `((timestamp . ,(string->number
+                                  (strftime
+                                   "%s"
+                                   (assq-ref build-details 'created-at)))))
                  '())))))))
 
 (define (build-started-send-event-to-guix-data-service-hook target-url)
@@ -326,10 +326,10 @@
          (derivation . ,(assq-ref build-details 'derivation-name))
          ,@(let ((end-time (assq-ref build-details 'end-time)))
              (if end-time
-                 `((timestamp` . ,(string->number
-                                   (strftime "%s"
-                                             (assq-ref build-details
-                                                       'end-time)))))
+                 `((timestamp . ,(string->number
+                                  (strftime "%s"
+                                            (assq-ref build-details
+                                                      'end-time)))))
                  '())))))))
 
 (define (build-failure-send-event-to-guix-data-service-hook target-url)
@@ -348,8 +348,8 @@
          (derivation . ,(assq-ref build-details 'derivation-name))
          ,@(let ((end-time (assq-ref build-details 'end-time)))
              (if end-time
-                 `((timestamp` . ,(string->number
-                                   (strftime "%s"
-                                             (assq-ref build-details
-                                                       'end-time)))))
+                 `((timestamp . ,(string->number
+                                  (strftime "%s"
+                                            (assq-ref build-details
+                                                      'end-time)))))
                  '())))))))
