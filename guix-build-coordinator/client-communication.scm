@@ -187,6 +187,9 @@
                        (if priority
                            `(#:priority ,priority)
                            '()))
+                   ,@(if (assoc-ref body "ignore-if-build-for-derivation-exists")
+                         '(#:ignore-if-build-for-derivation-exists? #t)
+                         '())
                    ,@(if (assoc-ref body "ignore-if-build-for-outputs-exists")
                          '(#:ignore-if-build-for-outputs-exists? #t)
                          '())
