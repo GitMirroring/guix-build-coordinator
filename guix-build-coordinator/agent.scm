@@ -128,7 +128,9 @@
     (let* ((output-paths
             (append-map derivation-input-output-paths inputs))
            (missing-paths
-            (remove file-exists? output-paths))
+            (remove (lambda (path)
+                      (valid-path? store path))
+                    output-paths))
            (path-substitutes
             (with-store store
               (set-build-options store #:substitute-urls
