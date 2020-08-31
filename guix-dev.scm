@@ -67,6 +67,7 @@
      ("guile-fibers" ,guile3.0-fibers)
      ("guile-gcrypt" ,guile3.0-gcrypt)
      ("guile-readline" ,guile-readline)
+     ("guile-lzlib" ,guile-lzlib)
      ("guile" ,my-guile)
      ("postgresql" ,postgresql)
      ("sqlite" ,sqlite)
