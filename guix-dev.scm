@@ -50,9 +50,9 @@
       guile-readline))
 
 (define my-guile
-  (if (defined? 'guile-3.0
+  (if (defined? 'guile-3.0-latest
         (resolve-interface '(gnu packages guile)))
-      guile-3.0
+      guile-3.0-latest
       guile-next))
 
 (package
@@ -61,7 +61,7 @@
   (source #f)
   (build-system gnu-build-system)
   (inputs
-   `(("guix" ,guile3.0-guix)
+   `(("guix" ,guix)
      ("guile-json" ,guile3.0-json)
      ("guile-squee" ,guile3.0-squee)
      ("guile-fibers" ,guile3.0-fibers)
