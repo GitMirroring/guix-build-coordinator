@@ -29,11 +29,11 @@
   #:use-module (ice-9 exceptions)
   #:use-module (gcrypt random)
   #:use-module (fibers channels)
+  #:use-module (prometheus)
   #:use-module (guix derivations)
   #:use-module (guix build utils)
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator config)
-  #:use-module (guix-build-coordinator metrics)
   #:use-module (guix-build-coordinator datastore)
   #:use-module (guix-build-coordinator build-allocator)
   #:export (make-build-coordinator

@@ -38,14 +38,13 @@
   #:use-module (web uri)
   #:use-module (fibers channels)
   #:use-module (lzlib)
+  #:use-module (prometheus)
   #:use-module (guix store)
   #:use-module (guix base64)
   #:use-module (guix serialization)
   #:use-module (guix build utils)
   #:use-module (guix-build-coordinator utils)
-  #:use-module (guix-build-coordinator metrics)
   #:use-module (guix-build-coordinator datastore)
-  #:use-module (guix-build-coordinator metrics)
   #:use-module (guix-build-coordinator coordinator)
   #:export (http-agent-messaging-start-server
 

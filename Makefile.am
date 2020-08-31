@@ -18,5 +18,4 @@ SOURCES =						\
   guix-build-coordinator/datastore/sqlite.scm		\
   guix-build-coordinator/guix-data-service.scm		\
   guix-build-coordinator/hooks.scm			\
-  guix-build-coordinator/metrics.scm			\
   guix-build-coordinator/utils.scm

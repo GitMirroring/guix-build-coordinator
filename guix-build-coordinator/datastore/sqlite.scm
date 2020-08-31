@@ -4,10 +4,10 @@
   #:use-module (ice-9 match)
   #:use-module (ice-9 threads)
   #:use-module (sqlite3)
+  #:use-module (prometheus)
   #:use-module (guix derivations)
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator config)
-  #:use-module (guix-build-coordinator metrics)
   #:use-module (guix-build-coordinator datastore abstract)
   #:export (sqlite-datastore
             datastore-update

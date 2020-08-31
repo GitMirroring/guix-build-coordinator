@@ -55,6 +55,32 @@
       guile-3.0-latest
       guile-next))
 
+(define-public guile-prometheus
+  (package
+    (name "guile-prometheus")
+    (version "0")
+    (source (origin
+              (method git-fetch)
+              (uri (git-reference
+                    (commit "5acbc44d2d6c89fd984ef2353f81f73d4e227a33")
+                    (url "https://git.cbaines.net/git/guile/prometheus")))
+              (sha256
+               (base32
+                "07qzj9nmlih6widndwk47x4nwwy5xdh32i51lym6j0ycbvb3fn0r"))
+              (file-name (string-append name "-" version "-checkout"))))
+    (build-system gnu-build-system)
+    (native-inputs
+     `(("pkg-config" ,pkg-config)
+       ("autoconf" ,autoconf)
+       ("automake" ,automake)))
+    (inputs
+     `(("guile" ,my-guile)))
+    (home-page "https://git.cbaines.net/guile/prometheus/")
+    (synopsis "")
+    (description
+     "")
+    (license license:gpl3+)))
+
 (package
   (name "guix-build-coordinator")
   (version "0.0.0")
@@ -68,6 +94,7 @@
      ("guile-gcrypt" ,guile3.0-gcrypt)
      ("guile-readline" ,guile-readline)
      ("guile-lzlib" ,guile-lzlib)
+     ("guile-prometheus" ,guile-prometheus)
      ("guile" ,my-guile)
      ("postgresql" ,postgresql)
      ("sqlite" ,sqlite)
