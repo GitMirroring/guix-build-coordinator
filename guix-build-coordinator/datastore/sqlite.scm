@@ -1737,7 +1737,14 @@ WHERE build_results.build_id = :build_id")))
          (list (%config 'sqitch)
                "deploy"
                "--db-client" (%config 'sqitch-sqlite)
-               "--chdir" (dirname (dirname (%config 'sqitch-plan)))
+               ;; if sqitch.conf exists (which it should when developing),
+               ;; just use the current directory as the chdir value. Otherwise
+               ;; use the directory which should contain the right files after
+               ;; installation.
+               "--chdir" (if (file-exists? "sqitch.conf")
+                             (getcwd)
+                             (string-append (dirname (%config 'sqitch-plan))
+                                            "/sqlite"))
                "--plan-file" (%config 'sqitch-plan)
                (string-append "db:sqlite:" database-file))))
 
