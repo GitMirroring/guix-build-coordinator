@@ -63,7 +63,9 @@
 (define %base-option-defaults
   ;; Alist of default option values
   `((update-database                      . #f)
-    (database . "sqlite://guix_build_coordinator.db")
+    (database . ,(string-append "sqlite://"
+                                (getcwd)
+                                "/guix_build_coordinator.db"))
     (port                                 . 8745)
     (host                                 . "0.0.0.0")
     (show-error-details
