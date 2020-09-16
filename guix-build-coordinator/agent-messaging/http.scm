@@ -85,7 +85,7 @@ if there was no request body."
 
   (call-with-error-handling
    (lambda ()
-     (run-server
+     (run-server/patched
       (lambda (request body)
         (display
          (format #f "~4a ~a\n"
