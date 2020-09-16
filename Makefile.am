@@ -19,3 +19,9 @@ SOURCES =						\
   guix-build-coordinator/guix-data-service.scm		\
   guix-build-coordinator/hooks.scm			\
   guix-build-coordinator/utils.scm
+
+install-data-local:
+	mkdir -p "$(DESTDIR)$(pkgdatadir)" || exit 1;
+	cp -r sqitch "$(DESTDIR)$(pkgdatadir)/" || exit 1;
+	mkdir -p "$(DESTDIR)$(docdir)";
+	cp README.org "$(DESTDIR)$(docdir)/README.org"
