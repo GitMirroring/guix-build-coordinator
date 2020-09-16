@@ -24,6 +24,7 @@
   #:use-module (gcrypt random)
   #:use-module (fibers)
   #:use-module (fibers channels)
+  #:use-module (fibers conditions)
   #:use-module (json)
   #:use-module (guix pki)
   #:use-module (guix utils)
@@ -56,7 +57,9 @@
 
             create-work-queue
 
-            with-timeout))
+            with-timeout
+
+            call-with-sigint))
 
 
 (define %worker-thread-args
@@ -634,3 +637,18 @@ again."
         (alarm 0)
         (sigaction SIGALRM SIG_DFL)
         (apply values result)))))
+
+;; Copied from (fibers web server)
+(define (call-with-sigint thunk cvar)
+  (let ((handler #f))
+    (dynamic-wind
+      (lambda ()
+        (set! handler
+          (sigaction SIGINT (lambda (sig) (signal-condition! cvar)))))
+      thunk
+      (lambda ()
+        (if handler
+            ;; restore Scheme handler, SIG_IGN or SIG_DFL.
+            (sigaction SIGINT (car handler) (cdr handler))
+            ;; restore original C handler.
+            (sigaction SIGINT #f))))))

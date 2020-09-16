@@ -467,21 +467,6 @@ processed?:      ~A
      (parameterize ((%show-error-details
                      (assoc-ref opts 'show-error-details)))
 
-       ;; Copied from (fibers web server)
-       (define (call-with-sigint thunk cvar)
-         (let ((handler #f))
-           (dynamic-wind
-             (lambda ()
-               (set! handler
-                 (sigaction SIGINT (lambda (sig) (signal-condition! cvar)))))
-             thunk
-             (lambda ()
-               (if handler
-                   ;; restore Scheme handler, SIG_IGN or SIG_DFL.
-                   (sigaction SIGINT (car handler) (cdr handler))
-                   ;; restore original C handler.
-                   (sigaction SIGINT #f))))))
-
        (let* ((agent-communication-thunk
                (let ((agent-communication-uri
                       (string->uri (assq-ref opts 'agent-communication))))
