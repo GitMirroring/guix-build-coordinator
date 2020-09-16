@@ -129,6 +129,3 @@ Unimplemented but planned features include:
  - Build/agent tags. Agents and builds should have key=value tags, a build
    will only be allocated to an agent if all the key=value tags it has matches
    the agent.
-
- - Support for multiple allocators, so different deployments can use different
-   approaches for allocating builds to agents.
