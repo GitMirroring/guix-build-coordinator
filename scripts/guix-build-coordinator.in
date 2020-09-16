@@ -420,14 +420,10 @@ processed?:      ~A
                               #:allocation-strategy
                               (assq-ref opts 'allocation-strategy))))
 
-     (when (assoc-ref opts 'update-database)
-       (datastore-update datastore))
-
-     (let ((pid-file (assq-ref opts 'pid-file)))
-       (when pid-file
-         (call-with-output-file pid-file
-           (lambda (port)
-             (simple-format port "~A\n" (getpid))))))
+     (perform-coordinator-service-startup
+      build-coordinator
+      #:update-datastore? (assoc-ref opts 'update-database)
+      #:pid-file (assq-ref opts 'pid-file))
 
      (parameterize ((%show-error-details
                      (assoc-ref opts 'show-error-details)))
@@ -442,9 +438,6 @@ processed?:      ~A
              (substitutes-channel
               (make-worker-thread-channel (const '())
                                           #:parallelism 2)))
-
-         (start-hook-processing-threads build-coordinator)
-         (trigger-build-allocation build-coordinator)
 
          (let ((finished? (make-condition)))
            (call-with-sigint

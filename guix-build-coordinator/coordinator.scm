@@ -42,6 +42,8 @@
             build-coordinator-metrics-registry
             build-coordinator-allocation-strategy
 
+            perform-coordinator-service-startup
+
             submit-build
             new-agent
             new-agent-password
@@ -82,7 +84,25 @@
      build-coordinator
      (make-build-allocator-thread build-coordinator))
 
+    (start-hook-processing-threads build-coordinator)
+
     build-coordinator))
+
+(define* (perform-coordinator-service-startup build-coordinator
+                                              #:key
+                                              (update-datastore? #t)
+                                              (pid-file #f)
+                                              (trigger-build-allocation? #t))
+  (when update-datastore?
+    (datastore-update (build-coordinator-datastore build-coordinator)))
+
+  (when pid-file
+    (call-with-output-file pid-file
+      (lambda (port)
+        (simple-format port "~A\n" (getpid)))))
+
+  (when trigger-build-allocation?
+    (trigger-build-allocation build-coordinator)))
 
 (define* (submit-build build-coordinator derivation-file
                        #:key
