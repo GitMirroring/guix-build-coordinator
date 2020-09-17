@@ -39,6 +39,8 @@
             build-failure-retry-hook
             default-build-missing-inputs-hook
 
+            %default-hooks
+
             build-submitted-send-event-to-guix-data-service-hook
             build-started-send-event-to-guix-data-service-hook
             build-success-send-event-to-guix-data-service-hook
@@ -260,6 +262,13 @@
                                          (length builds-for-output)
                                          missing-input)))))
                 missing-inputs))))
+
+(define %default-hooks
+  `((build-submitted      . ,default-build-submitted-hook)
+    (build-started        . ,default-build-started-hook)
+    (build-success        . ,default-build-success-hook)
+    (build-failure        . ,default-build-failure-hook)
+    (build-missing-inputs . ,default-build-missing-inputs-hook)))
 
 (define (build-submitted-send-event-to-guix-data-service-hook target-url)
   (lambda (build-coordinator build-id)
