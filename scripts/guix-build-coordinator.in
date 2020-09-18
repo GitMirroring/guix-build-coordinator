@@ -408,7 +408,7 @@ processed?:      ~A
              (build-failure        . ,(assq-ref opts 'build-failure-hook))
              (build-missing-inputs . ,(assq-ref opts 'build-missing-inputs-hook))))
           (hooks-with-defaults
-           `(,@(filter identity hooks)
+           `(,@(filter cdr hooks)
              ,@(remove (match-lambda
                          ((name . _) (assq-ref hooks name)))
                        %default-hooks)))
