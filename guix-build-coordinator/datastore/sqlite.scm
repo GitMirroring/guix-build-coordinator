@@ -147,23 +147,16 @@
      (with-exception-handler
          (lambda (exn)
            (simple-format (current-error-port)
-                          "error: sqlite: ~A\n"
-                          exn)
+                          "error: sqlite rolling back transaction\n")
            (sqlite-exec db "ROLLBACK TRANSACTION;")
            (raise-exception exn))
        (lambda ()
-         (with-exception-handler
-             (lambda (exn)
-               (backtrace)
-               (raise-exception exn))
-           (lambda ()
-             (call-with-values
-                 (lambda ()
-                   (proc db))
-               (lambda vals
-                 (sqlite-exec db "COMMIT TRANSACTION;")
-                 (apply values vals))))))
-       #:unwind? #t))))
+         (call-with-values
+             (lambda ()
+               (proc db))
+           (lambda vals
+             (sqlite-exec db "COMMIT TRANSACTION;")
+             (apply values vals))))))))
 
 (define-method (datastore-find-agent
                 (datastore <sqlite-datastore>)
