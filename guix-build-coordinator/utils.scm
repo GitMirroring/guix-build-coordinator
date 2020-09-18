@@ -90,10 +90,10 @@ arguments of the worker thread procedure."
                         (lambda ()
                           (with-exception-handler
                               (lambda (exn)
-                                (backtrace)
                                 (simple-format
                                  (current-error-port)
                                  "worker-thread: exception: ~A\n" exn)
+                                (backtrace)
                                 (raise-exception exn))
                             (lambda ()
                               (call-with-values
