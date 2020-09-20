@@ -484,7 +484,7 @@
      (let* ((result (assoc-ref result-json "result"))
             (success? (string=? result "success")))
        (let ((build-details (datastore-find-build datastore build-id)))
-         (when (assq-ref build-details 'processed?)
+         (when (assq-ref build-details 'processed)
            (raise-exception
             (make-exception-with-message "build already processed"))))
 
