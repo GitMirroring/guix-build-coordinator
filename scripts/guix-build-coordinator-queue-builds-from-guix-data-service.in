@@ -244,6 +244,16 @@
                      "error: you must specify at least one system to fetch builds for\n")
       (exit 1))
 
+    (let ((arguments (assq-ref opts 'arguments)))
+      (unless (null? arguments)
+        (for-each (lambda (commit)
+                    (submit-builds-for-revision (assq-ref opts 'coordinator)
+                                                guix-data-service
+                                                commit
+                                                systems-and-targets))
+                  arguments)
+        (exit 0)))
+
     (when (file-exists? processed-commits-file)
       (call-with-input-file processed-commits-file
         (lambda (port)
