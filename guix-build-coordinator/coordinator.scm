@@ -268,7 +268,9 @@
           (build-coordinator-allocation-strategy build-coordinator))
          (new-plan
           (with-time-logging "allocating builds"
-            (allocator-proc datastore))))
+            (allocator-proc datastore
+                            #:metrics-registry (build-coordinator-metrics-registry
+                                                build-coordinator)))))
     (datastore-replace-build-allocation-plan datastore new-plan))
   #t)
 
