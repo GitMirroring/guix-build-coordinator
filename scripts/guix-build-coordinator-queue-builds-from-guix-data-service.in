@@ -155,14 +155,15 @@
   (for-each
    (match-lambda
      ((system . target)
-      (for-each (lambda (derivation)
-                  (submit-build coordinator
-                                guix-data-service
-                                derivation
-                                #:priority 1000))
-                (channel-instance-derivations-for-commit guix-data-service
-                                                         commit
-                                                         system))
+      (when (string=? target "none")
+        (for-each (lambda (derivation)
+                    (submit-build coordinator
+                                  guix-data-service
+                                  derivation
+                                  #:priority 1000))
+                  (channel-instance-derivations-for-commit guix-data-service
+                                                           commit
+                                                           system)))
 
       (let ((unprocessed-package-derivations
              (filter (lambda (derivation)
