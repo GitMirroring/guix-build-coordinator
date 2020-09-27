@@ -244,7 +244,8 @@
                               %option-defaults
                               (cdr (program-arguments))))
          (systems-and-targets
-          (assq-ref opts 'systems-and-targets))
+          (reverse
+           (assq-ref opts 'systems-and-targets)))
          (guix-data-service
           (assq-ref opts 'guix-data-service))
          (processed-commits-file
