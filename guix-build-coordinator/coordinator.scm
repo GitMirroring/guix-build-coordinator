@@ -40,7 +40,7 @@
   #:use-module (guix-build-coordinator config)
   #:use-module (guix-build-coordinator datastore)
   #:use-module (guix-build-coordinator build-allocator)
-  #:use-module (guix-build-coordinator agent-messaging http)
+  #:use-module (guix-build-coordinator agent-messaging http server)
   #:use-module (guix-build-coordinator client-communication)
   #:export (make-build-coordinator
             build-coordinator-datastore
