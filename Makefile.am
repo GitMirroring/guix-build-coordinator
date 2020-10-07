@@ -18,7 +18,8 @@ SOURCES =						\
   guix-build-coordinator/datastore/sqlite.scm		\
   guix-build-coordinator/guix-data-service.scm		\
   guix-build-coordinator/hooks.scm			\
-  guix-build-coordinator/utils.scm
+  guix-build-coordinator/utils.scm			\
+  guix-build-coordinator/utils/fibers.scm
 
 install-data-local:
 	mkdir -p "$(DESTDIR)$(pkgdatadir)" || exit 1;

@@ -29,10 +29,10 @@
   #:use-module (web client)
   #:use-module (web request)
   #:use-module (web response)
-  #:use-module (fibers web server)
   #:use-module (system repl error-handling)
   #:use-module (guix derivations)
   #:use-module (guix-build-coordinator utils)
+  #:use-module (guix-build-coordinator utils fibers)
   #:use-module (guix-build-coordinator datastore)
   #:use-module (guix-build-coordinator coordinator)
   #:export (start-client-request-server

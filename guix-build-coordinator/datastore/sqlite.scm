@@ -7,6 +7,7 @@
   #:use-module (prometheus)
   #:use-module (guix derivations)
   #:use-module (guix-build-coordinator utils)
+  #:use-module (guix-build-coordinator utils fibers)
   #:use-module (guix-build-coordinator config)
   #:use-module (guix-build-coordinator datastore abstract)
   #:export (sqlite-datastore

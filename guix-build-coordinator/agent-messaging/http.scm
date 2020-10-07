@@ -28,7 +28,6 @@
   #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 binary-ports)
   #:use-module (system repl error-handling)
-  #:use-module (fibers web server)
   #:use-module (rnrs bytevectors)
   #:use-module (json)
   #:use-module (web http)
@@ -36,7 +35,6 @@
   #:use-module (web request)
   #:use-module (web response)
   #:use-module (web uri)
-  #:use-module (fibers channels)
   #:use-module (lzlib)
   #:use-module (prometheus)
   #:use-module (guix store)
@@ -44,6 +42,7 @@
   #:use-module (guix serialization)
   #:use-module (guix build utils)
   #:use-module (guix-build-coordinator utils)
+  #:use-module (guix-build-coordinator utils fibers)
   #:use-module (guix-build-coordinator datastore)
   #:use-module (guix-build-coordinator coordinator)
   #:export (http-agent-messaging-start-server
