@@ -43,6 +43,9 @@
   #:use-module (guix-build-coordinator coordinator)
   #:export (http-agent-messaging-start-server))
 
+(define (bad-request message . args)
+  (throw 'bad-request message args))
+
 (define (fixed/read-request-body r)
   "Reads the request body from R, as a bytevector.  Return ‘#f’
 if there was no request body."
