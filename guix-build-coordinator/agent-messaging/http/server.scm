@@ -337,18 +337,24 @@ port. Also, the port used can be changed by passing the --port option.\n"
        (let ((agent-id-for-build
               (datastore-agent-for-build datastore uuid)))
          (if (authenticated? agent-id-for-build request)
-             (let ((output-file-name
-                    (build-log-file-location datastore uuid format)))
+             (let* ((output-file-name
+                     (build-log-file-location datastore uuid format))
+                    (tmp-output-file-name
+                     (string-append output-file-name ".tmp")))
                (mkdir-p (dirname output-file-name))
+               (when (file-exists? tmp-output-file-name)
+                 (delete-file tmp-output-file-name))
                (if (call-with-worker-thread
                     chunked-request-channel
                     (lambda ()
-                      (call-with-output-file output-file-name
+                      (call-with-output-file tmp-output-file-name
                         (lambda (output-port)
                           (let loop ((bv (get-bytevector-some body)))
                             (unless (eof-object? bv)
                               (put-bytevector output-port bv)
                               (loop (get-bytevector-some body))))))
+                      (rename-file tmp-output-file-name
+                                   output-file-name)
                       #t))
                    (no-content)
                    (render-json
