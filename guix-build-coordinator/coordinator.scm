@@ -468,7 +468,8 @@
          (scandir (build-log-file-directory build-id)
                   (negate (cut member <> '("." ".."))))))
     (match potential-files
-      ((file) file)
+      ((file) (and (not (string-suffix? ".tmp" file))
+                   file))
       (() #f)
       (#f #f)                           ; directory doesn't exist
       (files (error
