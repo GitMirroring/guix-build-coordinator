@@ -338,7 +338,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
               (datastore-agent-for-build datastore uuid)))
          (if (authenticated? agent-id-for-build request)
              (let* ((output-file-name
-                     (build-log-file-location datastore uuid format))
+                     (build-log-file-destination uuid format))
                     (tmp-output-file-name
                      (string-append output-file-name ".tmp")))
                (mkdir-p (dirname output-file-name))
