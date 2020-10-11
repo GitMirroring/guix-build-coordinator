@@ -469,10 +469,11 @@
           (build-log-file-directory build-id))
          (potential-files
           (scandir directory
-                   (negate (cut member <> '("." ".."))))))
+                   (lambda (file)
+                     (and (not (member file '("." "..")))
+                          (not (string-suffix? ".tmp" file)))))))
     (match potential-files
-      ((file) (and (not (string-suffix? ".tmp" file))
-                   (string-append directory "/" file)))
+      ((file) (string-append directory "/" file))
       (() #f)
       (#f #f)                           ; directory doesn't exist
       (files (error
