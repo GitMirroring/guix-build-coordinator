@@ -18,6 +18,7 @@ AC_PATH_PROG([guix], [guix])
 AC_PATH_PROG([sqitch], [sqitch])
 AC_PATH_PROG([sqlite3], [sqlite3])
 AC_PATH_PROG([psql], [psql])
+AC_PATH_PROG([bzip2], [bzip2])
 
 
 AC_CONFIG_FILES([Makefile])

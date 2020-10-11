@@ -39,6 +39,7 @@
             (sqitch        . "@sqitch@")
             (sqitch-psql   . "@psql@")
             (sqitch-sqlite . "@sqlite3@")
+            (bzip2         . "@bzip2@")
             (sqitch-plan
              . ,(let ((installed-plan
                        "@prefix@/share/guix-build-coordinator/sqitch/sqitch.plan")
