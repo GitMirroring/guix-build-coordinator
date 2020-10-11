@@ -529,7 +529,12 @@ References: ~a~%"
                      ;; Add the job back to the queue so that it's tried again
                      (apply process-job job-args))
                  (lambda ()
-                   (apply proc job-args))
+                   (with-exception-handler
+                       (lambda (exn)
+                         (backtrace)
+                         (raise-exception exn))
+                     (lambda ()
+                       (apply proc job-args))))
                  #:unwind? #t)
                (with-mutex queue-mutex
                  (set! running-jobs-count (- running-jobs-count 1)))))
