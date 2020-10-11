@@ -1740,6 +1740,11 @@ WHERE build_results.build_id = :build_id")))
                              (string-append (dirname (%config 'sqitch-plan))
                                             "/sqlite"))
                "--plan-file" (%config 'sqitch-plan)
+               "--registry" (string-append
+                             (if (string-suffix? ".db" database-file)
+                                 (string-drop-right database-file 3)
+                                 database-file)
+                             "_sqitch_registry.db")
                (string-append "db:sqlite:" database-file))))
 
     (simple-format #t "running command: ~A\n"
