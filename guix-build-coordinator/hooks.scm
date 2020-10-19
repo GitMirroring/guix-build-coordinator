@@ -141,7 +141,8 @@
           #:key
           (command-line-arguments '())
           (public-key  (read-file-sexp %public-key-file))
-          (private-key (read-file-sexp %private-key-file)))
+          (private-key (read-file-sexp %private-key-file))
+          post-publish-hook)
   (define (s3-file-exists? name)
     (if (null?
          (retry-on-error
@@ -184,6 +185,11 @@
                    command-line-arguments))
           #:times 6
           #:delay 20))
+
+       (when post-publish-hook
+         (post-publish-hook directory
+                            narinfo-filename
+                            nar-filename))
 
        (delete-file (string-append directory "/" narinfo-filename))
        (delete-file (string-append directory "/" nar-filename))))))
