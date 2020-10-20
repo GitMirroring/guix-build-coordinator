@@ -242,8 +242,7 @@
                        request-body)
   (let-values (((response body)
                 (http-request (string->uri
-                               (string-append "http://localhost:8746"
-                                              path))
+                               (string-append coordinator-uri path))
                               #:method method
                               #:body (and=> request-body scm->json-string)
                               #:decode-body? #f)))
