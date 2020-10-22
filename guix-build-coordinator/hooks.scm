@@ -176,6 +176,12 @@
                    command-line-arguments))
           #:times 6
           #:delay 20)
+
+         (when post-publish-hook
+           (post-publish-hook directory
+                              narinfo-filename
+                              nar-filename))
+
          (retry-on-error
           (lambda ()
             (s3-cp s3-bucket
@@ -185,11 +191,6 @@
                    command-line-arguments))
           #:times 6
           #:delay 20))
-
-       (when post-publish-hook
-         (post-publish-hook directory
-                            narinfo-filename
-                            nar-filename))
 
        (delete-file (string-append directory "/" narinfo-filename))
        (delete-file (string-append directory "/" nar-filename))))))
