@@ -82,7 +82,7 @@
 (define* (make-build-coordinator #:key datastore hooks
                                  (metrics-registry (make-metrics-registry
                                                     #:namespace
-                                                    "guixbuildcoordinator_"))
+                                                    "guixbuildcoordinator"))
                                  (allocation-strategy
                                   basic-build-allocation-strategy))
   (let ((build-coordinator
