@@ -397,7 +397,7 @@ processed?:      ~A
                                arguments))
           (metrics-registry (make-metrics-registry
                              #:namespace
-                             "guixbuildcoordinator_"))
+                             "guixbuildcoordinator"))
           (datastore (database-uri->datastore
                       (assq-ref opts 'database)
                       #:metrics-registry metrics-registry))
