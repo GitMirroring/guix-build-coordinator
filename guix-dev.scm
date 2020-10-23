@@ -88,7 +88,7 @@
   (build-system gnu-build-system)
   (inputs
    `(("guix" ,guix)
-     ("guile-json" ,guile3.0-json)
+     ("guile-json" ,guile-json-4)
      ("guile-squee" ,guile3.0-squee)
      ("guile-fibers" ,guile3.0-fibers)
      ("guile-gcrypt" ,guile3.0-gcrypt)
