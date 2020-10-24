@@ -41,6 +41,7 @@
             datastore-find-derivation
             datastore-find-derivation-system
             datastore-find-derivation-inputs
+            datastore-find-derivation-for-output
             datastore-find-derivation-outputs
             datastore-list-builds-for-output
             datastore-list-builds-for-output-and-system
@@ -1959,6 +1960,47 @@ WHERE derivation_inputs.derivation_name = :derivation_name"
                     (output_name . ,output-name)
                     (output      . ,output))))
                statement)))
+         (sqlite-reset statement)
+
+         result)))))
+
+(define-method (datastore-find-derivation-for-output
+                (datastore <sqlite-datastore>)
+                start-derivation-name
+                output)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+WITH RECURSIVE related_derivations(name) AS (
+  VALUES(:derivation)
+UNION
+  SELECT derivation_outputs.derivation_name
+  FROM derivation_outputs
+  INNER JOIN derivation_inputs
+    ON derivation_outputs.id = derivation_inputs.derivation_output_id
+  INNER JOIN related_derivations
+    ON related_derivations.name = derivation_inputs.derivation_name
+)
+SELECT related_derivations.name
+FROM related_derivations
+INNER JOIN derivation_outputs
+  ON related_derivations.name = derivation_outputs.derivation_name
+WHERE output = :output
+")))
+
+       (sqlite-bind-arguments
+        statement
+        #:derivation start-derivation-name
+        #:output output)
+
+       (let ((result
+              (match (sqlite-step statement)
+                (#f #f)
+                (#(derivation) derivation))))
          (sqlite-reset statement)
 
          result)))))

@@ -49,6 +49,7 @@
 (re-export datastore-find-derivation-outputs)
 (re-export datastore-find-derivation-system)
 (re-export datastore-find-derivation-inputs)
+(re-export datastore-find-derivation-for-output)
 (re-export datastore-list-builds-for-output)
 (re-export datastore-list-builds-for-output-and-system)
 (re-export datastore-agent-for-build)
