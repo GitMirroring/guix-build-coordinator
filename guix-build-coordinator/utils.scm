@@ -36,6 +36,7 @@
             call-with-streaming-http-request
             make-chunked-input-port*
 
+            find-missing-substitutes-for-output
             has-substiutes-no-cache?
 
             substitute-derivation
@@ -255,6 +256,30 @@ upcoming chunk."
               (close-port port)
               (values response
                       body))))))))
+
+(define (find-missing-substitutes-for-output store substitute-urls output)
+  (if (valid-path? store output)
+      '()
+      (let ((narinfo
+             (any (lambda (substitute-url)
+                    (let ((result (lookup-narinfos substitute-url (list output))))
+                      (if (null? result)
+                          #f
+                          (first result))))
+                  substitute-urls)))
+        (if narinfo
+            (append-map
+             (lambda (reference)
+               (let ((referenced-output
+                      (string-append (%store-prefix) "/" reference)))
+                 (peek "REF" referenced-output)
+                 (if (string=? referenced-output output)
+                     '()
+                     (find-missing-substitutes-for-output store
+                                                          substitute-urls
+                                                          referenced-output))))
+             (narinfo-references narinfo))
+            (list output)))))
 
 (define (has-substiutes-no-cache? substitute-urls file)
   (define %narinfo-cache-directory
