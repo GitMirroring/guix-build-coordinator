@@ -30,6 +30,7 @@
   #:use-module (web request)
   #:use-module (web response)
   #:use-module (system repl error-handling)
+  #:use-module (guix store)
   #:use-module (guix derivations)
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator utils fibers)
@@ -166,7 +167,8 @@
          (let ((derivation-database-entry
                 (datastore-find-derivation datastore derivation-file)))
            (unless derivation-database-entry
-             (unless (file-exists? derivation-file)
+             (unless (with-store store
+                       (valid-path? store derivation-file))
                (call-with-worker-thread
                 substitutes-channel
                 (lambda ()

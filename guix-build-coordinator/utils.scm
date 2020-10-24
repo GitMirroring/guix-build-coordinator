@@ -317,7 +317,8 @@ upcoming chunk."
     (lambda (key . args)
       ;; This is a hack, to ignore errors relating to closing the store
       ;; connection.
-      (if (file-exists? derivation-name)
+      (if (with-store store
+            (valid-path? store derivation-name))
           #t
           (error (simple-format #f "could not substitute ~A\n"
                                 derivation-name))))))

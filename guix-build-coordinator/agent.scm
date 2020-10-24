@@ -186,7 +186,9 @@
                  #:delay 60)
 
                 ;; Double check everything is actually present.
-                (let ((missing-files (remove file-exists? output-paths)))
+                (let ((missing-files (remove (lambda (path)
+                                               (valid-path? store path))
+                                             output-paths)))
                   (if (null? missing-files)
                       '()
                       (begin
@@ -219,7 +221,7 @@
           #t)))
 
   (let ((derivation
-         (if (file-exists? derivation-name)
+         (if (valid-path? store derivation-name)
              (read-derivation-from-file derivation-name)
              (begin (retry-on-error
                      (lambda ()
