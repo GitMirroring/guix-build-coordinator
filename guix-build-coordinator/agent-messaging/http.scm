@@ -44,13 +44,21 @@
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator datastore)
   #:use-module (guix-build-coordinator coordinator)
-  #:export (submit-status
+  #:export (agent-error-from-coordinator?
+            agent-error-from-coordinator-details
+
+            submit-status
             submit-log-file
             submit-build-result
             report-build-start
             report-setup-failure
             submit-output
             fetch-builds-for-agent))
+
+(define-exception-type &agent-error-from-coordinator &error
+  make-agent-error-from-coordinator
+  agent-error-from-coordinator?
+  (details agent-error-from-coordinator-details))
 
 (define (coordinator-uri-for-path base-uri-string agent-path)
   (let* ((base-uri (string->uri base-uri-string))
@@ -119,7 +127,19 @@
                                    #:headers
                                    `((Authorization . ,auth-value)
                                      ,@headers))))))
-      (if (>= (response-code response) 400)
+      (let ((code (response-code response)))
+        (cond
+         ((eq? code 400)
+          (and=> (coordinator-handle-failed-request method
+                                                    path
+                                                    response
+                                                    body)
+                 (lambda (error)
+                   (raise-exception
+                    (make-agent-error-from-coordinator
+                     (assoc-ref error "error"))))))
+
+         ((>= (response-code response) 400)
           (let ((body
                  (coordinator-handle-failed-request method
                                                     path
@@ -138,14 +158,16 @@
                   (set! first-request-failed? #t)
                   (raise-exception
                    (make-exception-with-message
-                    body)))))
+                    body))))))
+         (else
           (values
            (json-string->scm (utf8->string body))
-           response))))
+           response))))))
 
   (retry-on-error make-request
                   #:times 9
-                  #:delay 10))
+                  #:delay 10
+                  #:ignore agent-error-from-coordinator?))
 
 (define (submit-status coordinator-uri agent-uuid password
                        status)
