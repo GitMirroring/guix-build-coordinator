@@ -374,10 +374,20 @@ References: ~a~%"
                       (canonical-sexp->string (signed-string info)))))
   (format #f "~aSignature: 1;~a;~a~%" info (gethostname) signature)))
 
-(define* (retry-on-error f #:key times delay)
+(define* (retry-on-error f #:key times delay ignore)
   (let loop ((attempt 1))
     (match (with-exception-handler
                (lambda (exn)
+                 (when (cond
+                        ((list? ignore)
+                         (any (lambda (test)
+                                (test exn))
+                              ignore))
+                        ((procedure? ignore)
+                         (ignore exn))
+                        (else #f))
+                   (raise-exception exn))
+
                  (cons #f exn))
              (lambda ()
                (cons #t (f)))
