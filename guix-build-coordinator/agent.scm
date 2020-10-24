@@ -194,7 +194,7 @@
                       (begin
                         (simple-format
                          (current-error-port)
-                         "error: failed to fetch substitutes for: ~A"
+                         "error: failed to fetch substitutes for: ~A\n"
                          missing-files)
 
                         missing-files))))))))
