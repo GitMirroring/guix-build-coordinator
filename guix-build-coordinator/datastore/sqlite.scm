@@ -1246,7 +1246,8 @@ UNION
   INNER JOIN derivation_outputs AS all_derivation_outputs
     ON all_derivation_outputs.output = derivation_outputs.output
   INNER JOIN builds
-    ON builds.derivation_name = all_derivation_outputs.derivation_name
+    ON builds.processed = 0
+   AND builds.derivation_name = all_derivation_outputs.derivation_name
 )
 SELECT builds_with_derived_priority.uuid, MAX(derived_priority)
 FROM builds_with_derived_priority
