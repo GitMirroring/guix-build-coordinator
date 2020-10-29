@@ -303,6 +303,7 @@
           datastore
           #:key
           (planned-builds-for-agent-limit 2048)
+          (builds-created-after "datetime('now', '-14 days')")
           metrics-registry)
   (define (log . args)
     (when #f
@@ -346,8 +347,12 @@
            datastore
            (lambda (db)
              (values
-              (datastore-fetch-unprocessed-builds-with-propagated-priorities datastore)
-              (datastore-list-unprocessed-builds-with-built-inputs datastore)))
+              (datastore-fetch-unprocessed-builds-with-propagated-priorities
+               datastore
+               builds-created-after)
+              (datastore-list-unprocessed-builds-with-built-inputs
+               datastore
+               builds-created-after)))
            #:readonly? #t)))
 
       (define systems-for-builds
