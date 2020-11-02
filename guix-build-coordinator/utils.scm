@@ -272,7 +272,6 @@ upcoming chunk."
              (lambda (reference)
                (let ((referenced-output
                       (string-append (%store-prefix) "/" reference)))
-                 (peek "REF" referenced-output)
                  (if (string=? referenced-output output)
                      '()
                      (find-missing-substitutes-for-output store
