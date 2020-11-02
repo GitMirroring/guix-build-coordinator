@@ -89,6 +89,11 @@
             ;; again for now.
             (string=? (assq-ref setup-failure 'agent-id)
                       agent-id))
+           ((string=? failure-reason "error_fetching_derivation")
+            ;; This problem might go away, but just don't try the same agent
+            ;; again for now.
+            (string=? (assq-ref setup-failure 'agent-id)
+                      agent-id))
            (else
             (error "Unknown setup failure " failure-reason)))))
 
@@ -376,6 +381,11 @@
              ((string=? failure-reason "missing_inputs")
               #f)
              ((string=? failure-reason "could_not_delete_outputs")
+              ;; This problem might go away, but just don't try the same agent
+              ;; again for now.
+              (string=? (assq-ref setup-failure 'agent-id)
+                        agent-id))
+             ((string=? failure-reason "error_fetching_derivation")
               ;; This problem might go away, but just don't try the same agent
               ;; again for now.
               (string=? (assq-ref setup-failure 'agent-id)

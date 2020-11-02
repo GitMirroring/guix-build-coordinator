@@ -243,26 +243,40 @@
   (let ((derivation
          (if (valid-path? store derivation-name)
              (read-derivation-from-file derivation-name)
-             (begin (retry-on-error
-                     (lambda ()
-                       (substitute-derivation derivation-name
-                                              #:substitute-urls
-                                              derivation-substitute-urls))
-                     #:times 12
-                     #:delay 20)
-                    (read-derivation-from-file derivation-name)))))
-    (match (delete-outputs derivation)
-      (#t
-       (let ((missing-inputs
-              (find-missing-inputs derivation (derivation-inputs derivation))))
-         (if (null? missing-inputs)
-             '((result . success))
-             `((result         . failure)
-               (failure_reason . missing_inputs)
-               (missing_inputs . ,(list->vector missing-inputs))))))
-      (failure
-       '((result         . failure)
-         (failure_reason . could_not_delete_outputs))))))
+             (and
+              (with-exception-handler
+                  (lambda (exn)
+                    (simple-format
+                     (current-error-port)
+                     "error: exception when reading/fetching derivation: ~A\n"
+                     exn)
+                    #f)
+                (lambda ()
+                  (retry-on-error
+                   (lambda ()
+                     (substitute-derivation derivation-name
+                                            #:substitute-urls
+                                            derivation-substitute-urls))
+                   #:times 12
+                   #:delay 20)
+                  #t)
+                #:unwind? #t)
+              (read-derivation-from-file derivation-name)))))
+    (if derivation
+        (match (delete-outputs derivation)
+          (#t
+           (let ((missing-inputs
+                  (find-missing-inputs derivation (derivation-inputs derivation))))
+             (if (null? missing-inputs)
+                 '((result . success))
+                 `((result         . failure)
+                   (failure_reason . missing_inputs)
+                   (missing_inputs . ,(list->vector missing-inputs))))))
+          (failure
+           '((result         . failure)
+             (failure_reason . could_not_delete_outputs))))
+        '((result         . failure)
+          (failure_reason . error_fetching_derivation)))))
 
 (define (perform-build store derivation-name)
   (set-build-options store
