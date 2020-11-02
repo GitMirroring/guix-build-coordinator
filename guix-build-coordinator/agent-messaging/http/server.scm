@@ -138,7 +138,11 @@ port. Also, the port used can be changed by passing the --port option.\n"
   (define registry
     (build-coordinator-metrics-registry build-coordinator))
 
-  (let ((builds-total
+  (let ((internal-real-time
+         (make-gauge-metric registry "guile_internal_real_time"))
+        (internal-run-time
+         (make-gauge-metric registry "guile_internal_run_time"))
+        (builds-total
          (make-gauge-metric registry "builds_total"
                             #:labels '(system)))
         (allocated-builds-total
@@ -170,6 +174,11 @@ port. Also, the port used can be changed by passing the --port option.\n"
                 (datastore-list-agents datastore)))
 
     (lambda ()
+      (metric-set internal-real-time
+                  (get-internal-real-time))
+      (metric-set internal-run-time
+                  (get-internal-run-time))
+
       (for-each (match-lambda
                   ((system . count)
                    (metric-set builds-total
