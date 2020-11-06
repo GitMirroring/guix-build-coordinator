@@ -1224,6 +1224,11 @@ ORDER BY priority DESC"
                 (datastore <sqlite-datastore>)
                 created-after)
   (define (populate-unprocessed-builds-table db)
+    (sqlite-exec
+     db
+     "
+DROP TABLE IF EXISTS temp.unprocessed_builds")
+
     (let ((statement
            (sqlite-prepare
             db
