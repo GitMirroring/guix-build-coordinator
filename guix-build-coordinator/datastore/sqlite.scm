@@ -2193,7 +2193,7 @@ INSERT INTO derivation_outputs (derivation_name, name, output) VALUES "
      db
      (string-append
       "
-INSERT INTO unbuilt_outputs (output)
+INSERT OR IGNORE INTO unbuilt_outputs (output)
   SELECT *
   FROM (VALUES "
       (string-join
@@ -2203,17 +2203,17 @@ INSERT INTO unbuilt_outputs (output)
                               (derivation-output-path derivation-output))))
             derivation-outputs)
        ", ")
-      ")
-  EXCEPT
-    SELECT * FROM unbuilt_outputs
-  EXCEPT
-    SELECT derivation_outputs.output
+      ") AS outputs
+  WHERE NOT EXISTS (
+    SELECT 1
     FROM builds
     INNER JOIN build_results
       ON builds.uuid = build_results.build_id
     INNER JOIN derivation_outputs
       ON builds.derivation_name = derivation_outputs.derivation_name
-    WHERE build_results.result = 'success'"))))
+    WHERE build_results.result = 'success'
+      AND derivation_outputs.output = outputs.column1
+  )"))))
 
 (define (insert-build db uuid derivation-name priority)
   (let ((statement
