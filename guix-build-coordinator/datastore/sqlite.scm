@@ -554,6 +554,28 @@ SET processed = 1 "
           "") "
 WHERE uuid = '" build-id "'")))
 
+  (define (delete-relevant-outputs-from-unbuilt-outputs db build-id)
+    (let ((statement
+           (sqlite-prepare
+            db
+            "
+DELETE FROM unbuilt_outputs
+WHERE output IN (
+  SELECT derivation_outputs.output
+  FROM derivation_outputs
+  INNER JOIN builds
+    ON builds.derivation_name = derivation_outputs.derivation_name
+  WHERE builds.uuid = :build_id
+)"
+            #:cache? #t)))
+
+      (sqlite-bind-arguments
+       statement
+       #:build_id build-id)
+
+      (sqlite-step statement)
+      #t))
+
   (define (store-output-metadata
            db
            build-id
@@ -620,6 +642,8 @@ VALUES "
      ;; This logic should be part of the coordinator, but it's here to be
      ;; inside the transaction
      (handle-inserting-unprocessed-hook-event db build-id result)
+     (when (string=? result "success")
+       (delete-relevant-outputs-from-unbuilt-outputs db build-id))
      (when output-metadata
        (store-output-metadata db build-id output-metadata))))
   #t)
@@ -2143,23 +2167,50 @@ INSERT INTO derivation_inputs (derivation_name, derivation_output_id) VALUES "
         ";")))))
 
 (define (insert-derivation-outputs db derivation-name derivation-outputs)
-  (sqlite-exec
-   db
-   (string-append
-    "
+  (begin
+    (sqlite-exec
+     db
+     (string-append
+      "
 INSERT INTO derivation_outputs (derivation_name, name, output) VALUES "
-    (string-join
-     (map (match-lambda
-            ((name . derivation-output)
-             (simple-format
-              #f
-              "('~A', '~A', '~A')"
-              derivation-name
-              name
-              (derivation-output-path derivation-output))))
-          derivation-outputs)
-     ", ")
-    ";")))
+      (string-join
+       (map (match-lambda
+              ((name . derivation-output)
+               (simple-format
+                #f
+                "('~A', '~A', '~A')"
+                derivation-name
+                name
+                (derivation-output-path derivation-output))))
+            derivation-outputs)
+       ", ")
+      ";"))
+
+    (sqlite-exec
+     db
+     (string-append
+      "
+INSERT INTO unbuilt_outputs (output)
+  SELECT *
+  FROM (VALUES "
+      (string-join
+       (map (match-lambda
+              ((name . derivation-output)
+               (simple-format #f "('~A')"
+                              (derivation-output-path derivation-output))))
+            derivation-outputs)
+       ", ")
+      ")
+  EXCEPT
+    SELECT * FROM unbuilt_outputs
+  EXCEPT
+    SELECT derivation_outputs.output
+    FROM builds
+    INNER JOIN build_results
+      ON builds.uuid = build_results.build_id
+    INNER JOIN derivation_outputs
+      ON builds.derivation_name = derivation_outputs.derivation_name
+    WHERE build_results.result = 'success'"))))
 
 (define (insert-build db uuid derivation-name priority)
   (let ((statement
