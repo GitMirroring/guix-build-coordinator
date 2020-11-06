@@ -348,17 +348,11 @@
     (let-values
         (((derived-build-priorities-hash
            build-ids-for-unprocessed-builds-with-built-inputs)
-          (datastore-call-with-transaction
-           datastore
-           (lambda (db)
-             (values
-              (datastore-fetch-unprocessed-builds-with-propagated-priorities
-               datastore
-               builds-created-after)
-              (datastore-list-unprocessed-builds-with-built-inputs
-               datastore
-               builds-created-after)))
-           #:readonly? #t)))
+          (with-time-logging
+           "fetch-build-ids-and-propagated-priorities-for-unprocessed-builds"
+           (datastore-fetch-build-ids-and-propagated-priorities-for-unprocessed-builds
+            datastore
+            builds-created-after))))
 
       (define systems-for-builds
         (map (lambda (build-id)
