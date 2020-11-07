@@ -28,6 +28,7 @@
   #:use-module (ice-9 binary-ports)
   #:use-module (system repl error-handling)
   #:use-module (rnrs bytevectors)
+  #:use-module (logging logger)
   #:use-module (json)
   #:use-module (web http)
   #:use-module (web client)
@@ -77,10 +78,11 @@ if there was no request body."
    (lambda ()
      (run-server/patched
       (lambda (request body)
-        (display
-         (format #f "~4a ~a\n"
-                 (request-method request)
-                 (uri-path (request-uri request))))
+        (log-msg (build-coordinator-logger build-coordinator)
+                 'INFO
+                 (format #f "~4a ~a\n"
+                         (request-method request)
+                         (uri-path (request-uri request))))
         (apply values
                (controller request
                            (cons (request-method request)
