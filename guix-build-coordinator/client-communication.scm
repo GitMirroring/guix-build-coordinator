@@ -25,6 +25,7 @@
   #:use-module (ice-9 exceptions)
   #:use-module (rnrs bytevectors)
   #:use-module (json)
+  #:use-module (logging logger)
   #:use-module (web uri)
   #:use-module (web client)
   #:use-module (web request)
@@ -55,10 +56,11 @@
    (lambda ()
      (run-server/patched
       (lambda (request body)
-        (display
-         (format #f "~4a ~a\n"
-                 (request-method request)
-                 (uri-path (request-uri request))))
+        (log-msg (build-coordinator-logger build-coordinator)
+                 'INFO
+                 (format #f "~4a ~a\n"
+                         (request-method request)
+                         (uri-path (request-uri request))))
         (apply values
                (controller request
                            (cons (request-method request)
