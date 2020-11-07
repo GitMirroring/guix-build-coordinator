@@ -67,6 +67,7 @@
      ("guile-fibers" ,guile3.0-fibers)
      ("guile-gcrypt" ,guile3.0-gcrypt)
      ("guile-readline" ,guile-readline)
+     ("guile-lib" ,guile-lib)
      ("guile-zlib" ,guile-zlib)
      ("guile-lzlib" ,guile-lzlib)
      ("guile-prometheus" ,guile-prometheus)
