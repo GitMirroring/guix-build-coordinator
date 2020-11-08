@@ -429,7 +429,13 @@
          (catch
            #t
            (lambda ()
+             (log-msg (build-coordinator-logger build-coordinator)
+                      'DEBUG
+                      "processing " event " event: " arguments)
              (apply handler build-coordinator arguments)
+             (log-msg (build-coordinator-logger build-coordinator)
+                      'DEBUG
+                      event " handler finished")
              (datastore-delete-unprocessed-hook-event datastore id)
 
              ;; If this is the hook for a successful build, once the hook
@@ -444,8 +450,9 @@
                                #:label-values
                                `((event . ,event))))
            (lambda (key . args)
-             (simple-format #t "error: running ~A hook: ~A ~A\n"
-                            event key args)
+             (log-msg (build-coordinator-logger build-coordinator)
+                      'ERROR
+                      "error running " event " hook: " key " " args)
              (metric-increment failure-counter-metric
                                #:label-values
                                `((event . ,event)))
@@ -459,9 +466,9 @@
          (lambda ()
            (with-exception-handler
                (lambda (exn)
-                 (simple-format (current-error-port)
-                                "error: ~A thread: ~A\n"
-                                event-name exn)
+                 (log-msg (build-coordinator-logger build-coordinator)
+                          'CRITICAL
+                          "hook processing thread " event-name " exception: " exn)
                  (exit 1))
              (lambda ()
                (process-events event-name handler))))))))
