@@ -624,7 +624,7 @@
                                build-id
                                agent-id)
   (build-coordinator-prompt-hook-processing-for-event build-coordinator
-                                                      'build-start))
+                                                      'build-started))
 
 (define (handle-setup-failure-report build-coordinator
                                      agent-id build-id report-json)
