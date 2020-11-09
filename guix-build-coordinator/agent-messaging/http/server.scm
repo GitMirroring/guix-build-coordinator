@@ -319,7 +319,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
               (datastore-agent-for-build datastore uuid)))
          (if (authenticated? agent-id-for-build request)
              (begin
-               (handle-build-start-report datastore
+               (handle-build-start-report build-coordinator
                                           agent-id-for-build
                                           uuid)
                (render-json
@@ -333,7 +333,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
          (if (authenticated? agent-id-for-build request)
              (begin
                (handle-setup-failure-report
-                datastore
+                build-coordinator
                 agent-id-for-build uuid
                 (json-string->scm (utf8->string body)))
                ;; Trigger build allocation, so that the allocator can handle
