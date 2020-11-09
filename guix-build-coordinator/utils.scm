@@ -514,11 +514,12 @@ References: ~a~%"
       (lambda vals
         (let* ((end     (current-time time-utc))
                (elapsed (time-difference end start)))
-          (format (current-output-port)
-                  "~a took ~a seconds~%"
-                  name
-                  (+ (time-second elapsed)
-                     (/ (time-nanosecond elapsed) 1e9)))
+          (display
+           (format #f
+                   "~a took ~a seconds~%"
+                   name
+                   (+ (time-second elapsed)
+                      (/ (time-nanosecond elapsed) 1e9))))
           (apply values vals))))))
 
 (define-syntax-rule (with-time-logging name exp ...)
