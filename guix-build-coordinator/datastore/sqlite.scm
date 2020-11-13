@@ -1185,18 +1185,13 @@ EXCEPT
     (let ((statement
            (sqlite-prepare
             db
-            (string-append
-             "
-SELECT * FROM unprocessed_builds"))))
+            "SELECT * FROM unprocessed_builds"
+            #:cache? #t)))
 
-      (let ((builds (sqlite-map
-                     (match-lambda
-                       (#(uuid) uuid))
-                     statement)))
-
-        (sqlite-finalize statement)
-
-        builds)))
+      (sqlite-map
+       (match-lambda
+         (#(uuid) uuid))
+       statement)))
 
   (define (fetch-propagated-priorities-for-unprocessed-builds db)
     (let ((statement
@@ -1264,7 +1259,8 @@ GROUP BY builds_with_derived_priority.uuid"
           db
           "
 INSERT INTO unprocessed_hook_events (event, arguments)
-VALUES (:event, :arguments)")))
+VALUES (:event, :arguments)"
+          #:cache? #t)))
 
     (sqlite-bind-arguments statement
                            #:event event
