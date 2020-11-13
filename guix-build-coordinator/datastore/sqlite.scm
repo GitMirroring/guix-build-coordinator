@@ -1269,10 +1269,13 @@ EXCEPT
             "SELECT * FROM unprocessed_builds"
             #:cache? #t)))
 
-      (sqlite-map
-       (match-lambda
-         (#(uuid) uuid))
-       statement)))
+      (let ((result (sqlite-map
+                     (match-lambda
+                       (#(uuid) uuid))
+                     statement)))
+        (sqlite-reset statement)
+
+        result)))
 
   (define (fetch-propagated-priorities-for-unprocessed-builds db)
     (let ((statement
