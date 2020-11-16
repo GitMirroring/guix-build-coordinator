@@ -174,10 +174,12 @@
                (call-with-worker-thread
                 substitutes-channel
                 (lambda ()
-                  (substitute-derivation derivation-file
-                                         #:substitute-urls
-                                         (vector->list
-                                          (assoc-ref body "substitute-urls"))))))
+                  (let ((raw-substitute-urls
+                         (assoc-ref body "substitute-urls")))
+                    (substitute-derivation derivation-file
+                                           #:substitute-urls
+                                           (and=> raw-substitute-urls
+                                                  vector->list))))))
              (datastore-store-derivation
               datastore
               (read-derivation-from-file derivation-file))))
