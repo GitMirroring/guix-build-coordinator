@@ -324,10 +324,14 @@ upcoming chunk."
   (catch #t
     (lambda ()
       (with-store store
-        (set-build-options store
-                           #:print-extended-build-trace? #t
-                           #:multiplexed-build-output? #t
-                           #:substitute-urls substitute-urls)
+        (apply set-build-options
+               store
+               `(#:print-extended-build-trace? #t
+                 #:multiplexed-build-output? #t
+                 ,@(if substitute-urls
+                       `(#:substitute-urls ,substitute-urls)
+                       '())))
+
         (with-status-report
             (lambda (event status new)
               (print-build-event event status new)
