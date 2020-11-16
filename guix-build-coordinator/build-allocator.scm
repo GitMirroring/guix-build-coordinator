@@ -275,7 +275,12 @@
                             (begin
                               (for-each
                                (lambda (build)
-                                 (when (eq? 0 (assq-ref build 'processed))
+                                 (when (and (eq? 0 (assq-ref build 'processed))
+                                            ;; The build might not be included
+                                            ;; in tis allocation, so skip it
+                                            ;; if it isn't
+                                            (hash-ref derived-build-priorities-hash
+                                                      (assq-ref build 'uuid)))
                                    (treat-build-as-required
                                     setup-failure-build-id
                                     (assq-ref build 'uuid)
