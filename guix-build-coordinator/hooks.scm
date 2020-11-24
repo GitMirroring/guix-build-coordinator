@@ -360,7 +360,11 @@
                           (simple-format #t
                                          "submitting build for ~A\n"
                                          input-derivation)
-                          (submit-build build-coordinator input-derivation))
+                          (submit-build build-coordinator
+                                        input-derivation
+                                        #:tags (datastore-fetch-build-tags
+                                                datastore
+                                                build-id)))
                         (simple-format #t "~A builds exist for ~A, skipping\n"
                                        (length builds-for-output)
                                        missing-input)))))
