@@ -282,7 +282,7 @@
                                             ;; Let the scheduler take care of
                                             ;; the prioritisation
                                             0
-                                            '())))
+                                            tags)))
                  derivations-lacking-builds)))
 
             (datastore-store-build datastore
