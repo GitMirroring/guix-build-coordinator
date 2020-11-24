@@ -21,6 +21,7 @@
             datastore-count-builds
             datastore-for-each-build
             datastore-find-build
+            datastore-fetch-build-tags
             datastore-find-build-result
             datastore-find-build-derivation-system
             datastore-list-builds-for-derivation
@@ -907,6 +908,40 @@ WHERE uuid = :uuid"
                                            (match (strptime "%F %T" end_time)
                                              ((parts . _) parts))
                                            #f)))))))
+         (sqlite-reset statement)
+
+         result)))))
+
+(define-method (datastore-fetch-build-tags
+                (datastore <sqlite-datastore>)
+                build-id)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT key, value
+FROM tags
+INNER JOIN build_tags
+  ON tags.id = build_tags.tag_id
+WHERE build_tags.build_id = :build_id"
+             #:cache? #t)))
+
+       (sqlite-bind-arguments
+        statement
+        #:build_id build-id)
+
+       (let ((result
+              (sqlite-fold
+               (lambda (row result)
+                 (match row
+                   (#(key value)
+                    `((,key . ,value)
+                      ,@result))))
+               '()
+               statement)))
          (sqlite-reset statement)
 
          result)))))
