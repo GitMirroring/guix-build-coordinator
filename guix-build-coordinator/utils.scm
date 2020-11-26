@@ -323,25 +323,35 @@ upcoming chunk."
                                 #:key substitute-urls)
   (catch #t
     (lambda ()
-      (with-store store
-        (apply set-build-options
-               store
-               `(#:print-extended-build-trace? #t
-                 #:multiplexed-build-output? #t
-                 ,@(if substitute-urls
+      (if (defined? 'ensure-path
+            (resolve-module '(guix store)))
+          (with-store store
+            (apply set-build-options
+                   store
+                   (if substitute-urls
                        `(#:substitute-urls ,substitute-urls)
-                       '())))
+                       '()))
 
-        (with-status-report
-            (lambda (event status new)
-              (print-build-event event status new)
-              (match event
-                (('substituter-succeeded substituted-drv)
-                 (when (string=? derivation-name
-                                 substituted-drv)
-                   (close-connection store)))
-                (_ #t)))
-          (build-things store (list derivation-name)))))
+            (ensure-path store derivation-name))
+          (with-store store
+            (apply set-build-options
+                   store
+                   `(#:print-extended-build-trace? #t
+                     #:multiplexed-build-output? #t
+                     ,@(if substitute-urls
+                           `(#:substitute-urls ,substitute-urls)
+                           '())))
+
+            (with-status-report
+                (lambda (event status new)
+                  (print-build-event event status new)
+                  (match event
+                    (('substituter-succeeded substituted-drv)
+                     (when (string=? derivation-name
+                                     substituted-drv)
+                       (close-connection store)))
+                    (_ #t)))
+              (build-things store (list derivation-name))))))
     (lambda (key . args)
       ;; This is a hack, to ignore errors relating to closing the store
       ;; connection.
