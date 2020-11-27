@@ -329,12 +329,12 @@
 
 (define* (fetch-builds-for-agent coordinator-uri agent-uuid password
                                  systems
-                                 #:key (count 1))
+                                 target-count)
   (vector->list
    (assoc-ref (coordinator-http-request
                coordinator-uri agent-uuid password
                (string-append "/agent/" agent-uuid "/fetch-builds")
-               #:body `((count               . ,count)
-                        (systems . ,(list->vector systems)))
+               #:body `((target_count . ,target-count)
+                        (systems      . ,(list->vector systems)))
                #:method 'POST)
               "builds")))

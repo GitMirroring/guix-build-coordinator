@@ -501,7 +501,8 @@
         (cons event-name condvar))))
    (build-coordinator-hooks build-coordinator)))
 
-(define (fetch-builds build-coordinator agent systems count)
+(define (fetch-builds build-coordinator agent systems
+                      max-builds deprecated-requested-count)
   (call-with-duration-metric
    (build-coordinator-metrics-registry build-coordinator)
    "coordinator_fetch_builds_duration_seconds"
@@ -517,7 +518,8 @@
       (build-coordinator-datastore build-coordinator)
       agent
       systems
-      count))))
+      max-builds
+      deprecated-requested-count))))
 
 (define (agent-details datastore agent-id)
   (let ((agent (datastore-find-agent datastore agent-id))

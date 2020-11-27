@@ -288,10 +288,13 @@ port. Also, the port used can be changed by passing the --port option.\n"
       (('POST "agent" uuid "fetch-builds")
        (if (authenticated? uuid request)
            (let* ((json-body (json-string->scm (utf8->string body)))
+                  ;; count is deprecated, use target_count instead
                   (count (assoc-ref json-body "count"))
+                  (target-count (assoc-ref json-body "target_count"))
                   (systems (assoc-ref json-body "systems"))
                   (builds (fetch-builds build-coordinator uuid
                                         (vector->list systems)
+                                        target-count
                                         count)))
              (render-json
               `((builds . ,(list->vector builds)))))

@@ -40,13 +40,14 @@
                    max-parallel-builds
                    derivation-substitute-urls
                    non-derivation-substitute-urls)
-  (define (fetch-new-jobs count)
+  (define (fetch-jobs current-count max-count)
     (let ((received-builds
            (fetch-builds-for-agent coordinator-uri uuid password
                                    systems
-                                   #:count count)))
-      (simple-format #t "requested ~A builds, received ~A\n"
-                     count (length received-builds))
+                                   max-count)))
+      (simple-format #t "have ~A builds, max ~A builds, received ~A\n"
+                     current-count max-count (- (length received-builds)
+                                                current-count))
       received-builds))
 
   (define (process-job build)
@@ -90,25 +91,37 @@
                 (create-work-queue max-parallel-builds
                                    process-job)))
     (let ((details (submit-status coordinator-uri uuid password 'idle)))
-      (let ((builds (vector->list (assoc-ref details "builds"))))
+      (let* ((builds (vector->list (assoc-ref details "builds")))
+             (initial-build-ids (map (lambda (build)
+                                       (assoc-ref build "uuid"))
+                                     builds)))
         (for-each
          (lambda (job-args)
            (process-job-with-queue job-args))
-         builds)))
+         builds)
 
-    (while #t
-      (let ((job-count (count-jobs)))
-        (when (< job-count max-parallel-builds)
-          (match (fetch-new-jobs (- max-parallel-builds job-count))
-            (()
-             ;; No new jobs available
-             (sleep 30))
-            ((jobs ...)
-             (for-each
-              (lambda (job-args)
-                (process-job-with-queue job-args))
-              jobs)))))
-      (sleep 5))))
+        (let loop ((build-ids initial-build-ids))
+          (let ((job-count (count-jobs)))
+            (if (< job-count max-parallel-builds)
+                (let* ((fetched-builds
+                        (fetch-jobs job-count max-parallel-builds))
+                       (new-builds
+                        (remove (lambda (build)
+                                  (member (assoc-ref build "uuid")
+                                          build-ids))
+                                fetched-builds)))
+                  (for-each
+                   (lambda (job-args)
+                     (process-job-with-queue job-args))
+                   new-builds)
+
+                  (sleep 5)
+                  (loop (map (lambda (build)
+                               (assoc-ref build "uuid"))
+                             fetched-builds)))
+                (begin
+                  (sleep 30)
+                  (loop build-ids)))))))))
 
 (define (agent-submit-log-file uuid coordinator-uri password
                                build-id derivation-name)

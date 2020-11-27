@@ -1624,7 +1624,8 @@ INSERT INTO build_allocation_agent_requested_systems (agent_id, system) VALUES "
                 (datastore <sqlite-datastore>)
                 agent-id
                 systems
-                count)
+                max-builds
+                deprecated-requested-count)
   (define (fetch-build db)
     (let ((statement
            (sqlite-prepare
@@ -1725,10 +1726,62 @@ WHERE build_id IN ("
                 (loop (cons build-details builds))
                 builds)))))
 
+  (define (select-allocated-builds db agent-id)
+    (let ((statement
+           (sqlite-prepare
+            db
+            "
+SELECT builds.uuid, builds.derivation_name
+FROM allocated_builds
+INNER JOIN builds
+  ON allocated_builds.build_id = builds.uuid
+WHERE agent_id = :agent_id"
+            #:cache? #t)))
+
+      (sqlite-bind-arguments
+       statement
+       #:agent_id agent-id)
+
+      (let ((result
+             (sqlite-fold
+              (lambda (row result)
+                (cons
+                 (match row
+                   (#(uuid derivation_name)
+                    `((uuid            . ,uuid)
+                      (derivation-name . ,derivation_name))))
+                 result))
+              '()
+              statement)))
+
+        (sqlite-reset statement)
+
+        result)))
+
   (datastore-call-with-transaction
    datastore
    (lambda (db)
-     (allocate-several-builds db agent-id count))))
+     (let* ((initially-allocated-builds
+             (select-allocated-builds db agent-id))
+            (start-count
+             (length initially-allocated-builds))
+            (target-count (or max-builds
+                              (+ start-count
+                                 deprecated-requested-count))))
+       (if (< start-count target-count)
+           (let ((new-builds
+                  (allocate-several-builds db
+                                           agent-id
+                                           (- target-count start-count))))
+             ;; Previously allocate builds just returned newly allocated
+             ;; builds, but if max-builds is provided, return all the
+             ;; builds. This means the agent can handle this in a idempotent
+             ;; manor.
+             (if max-builds
+                 (append initially-allocated-builds
+                         new-builds)
+                 new-builds))
+           '())))))
 
 (define-method (datastore-list-allocation-plan-builds
                 (datastore <sqlite-datastore>)
