@@ -315,7 +315,14 @@ upcoming chunk."
 
   (let ((narinfos
          (append-map (lambda (substitute-url)
-                       (lookup-narinfos substitute-url (list file)))
+                       (let ((log-port (open-output-string)))
+                         (with-throw-handler #t
+                           (lambda ()
+                             (parameterize ((current-error-port log-port))
+                               (lookup-narinfos substitute-url (list file))))
+                           (lambda (key . args)
+                             (display (get-output-string log-port))
+                             (close-output-port log-port)))))
                      substitute-urls)))
     (not (null? narinfos))))
 
