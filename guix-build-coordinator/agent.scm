@@ -115,6 +115,9 @@
                      (process-job-with-queue job-args))
                    new-builds)
 
+                  (when (null? new-builds)
+                    (sleep 30))
+
                   (loop (map (lambda (build)
                                (assoc-ref build "uuid"))
                              fetched-builds)))
