@@ -318,10 +318,38 @@
                             build-id derivation end-time)
   (simple-format #t "build ~A failed, reporting to coordinator\n"
                  build-id)
-  (submit-build-result coordinator-uri uuid password
-                       build-id
-                       `((result   . failure)
-                         (end_time . ,(strftime "%F %T" end-time)))))
+  (with-exception-handler
+      (lambda (exn)
+        (unless (agent-error-from-coordinator? exn)
+          (raise-exception exn))
+
+        (let ((details
+               (agent-error-from-coordinator-details exn)))
+          (if (string? details)
+              (cond
+               ((string=? details "build_already_processed")
+                (simple-format
+                 #t "warning: coordinator indicates this build is already marked as processed\n")
+                #t)
+               (else
+                (raise-exception
+                 (make-exception
+                  (make-exception-with-message
+                   "unrecognised error from coordinator")
+                  (make-exception-with-irritants
+                   details)))))
+              (raise-exception
+               (make-exception
+                (make-exception-with-message
+                 "unrecognised error from coordinator")
+                (make-exception-with-irritants
+                 details))))))
+    (lambda ()
+      (submit-build-result coordinator-uri uuid password
+                           build-id
+                           `((result   . failure)
+                             (end_time . ,(strftime "%F %T" end-time)))))
+    #:unwind? #t))
 
 (define (post-build-success uuid coordinator-uri password
                             build-id derivation end-time)
