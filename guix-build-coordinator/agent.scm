@@ -172,13 +172,16 @@
                       (and (list? non-derivation-substitute-urls)
                            (has-substiutes-no-cache? non-derivation-substitute-urls
                                                      file))
-                      (if (has-substitutes? store file)
-                          #t
-                          (begin
-                            (simple-format
-                             #t "warning: a substitute should be available for ~A, but the daemon claims it's not\n"
-                             file)
-                            #f))))
+                      (let ((log-port (open-output-string)))
+                        ;; TODO Do something with the logged output
+                        (parameterize ((current-build-output-port log-port))
+                          (if (has-substitutes? store file)
+                              #t
+                              (begin
+                                (simple-format
+                                 #t "warning: a substitute should be available for ~A, but the daemon claims it's not\n"
+                                 file)
+                                #f))))))
                    missing-paths))))
 
       (if (null? missing-paths)
