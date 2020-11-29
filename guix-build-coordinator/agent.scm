@@ -204,7 +204,14 @@
                                             #:substitute-urls
                                             non-derivation-substitute-urls))
 
-                       (build-things store missing-paths))))
+                       (let ((log-port (open-output-string)))
+                         (with-throw-handler #t
+                           (lambda ()
+                             (parameterize ((current-build-output-port log-port))
+                               (build-things store missing-paths)))
+                           (lambda (key . args)
+                             (display (get-output-string log-port))
+                             (close-output-port log-port)))))))
                  #:times 6
                  #:delay 60)
 
