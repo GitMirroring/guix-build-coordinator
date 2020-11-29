@@ -115,12 +115,11 @@
                      (process-job-with-queue job-args))
                    new-builds)
 
-                  (sleep 5)
                   (loop (map (lambda (build)
                                (assoc-ref build "uuid"))
                              fetched-builds)))
                 (begin
-                  (sleep 30)
+                  (sleep 3)
                   (loop build-ids)))))))))
 
 (define (agent-submit-log-file uuid coordinator-uri password
