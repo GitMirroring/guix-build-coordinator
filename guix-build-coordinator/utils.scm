@@ -321,45 +321,52 @@ upcoming chunk."
 
 (define* (substitute-derivation derivation-name
                                 #:key substitute-urls)
-  (catch #t
-    (lambda ()
-      (if (defined? 'ensure-path
-            (resolve-module '(guix store)))
-          (with-store store
-            (apply set-build-options
-                   store
-                   (if substitute-urls
-                       `(#:substitute-urls ,substitute-urls)
-                       '()))
+  (let ((log-port (open-output-string)))
+    (catch #t
+      (lambda ()
+        (if (defined? 'ensure-path
+              (resolve-module '(guix store)))
+            (with-store store
+              (apply set-build-options
+                     store
+                     (if substitute-urls
+                         `(#:substitute-urls ,substitute-urls)
+                         '()))
 
-            (ensure-path store derivation-name))
-          (with-store store
-            (apply set-build-options
-                   store
-                   `(#:print-extended-build-trace? #t
-                     #:multiplexed-build-output? #t
-                     ,@(if substitute-urls
-                           `(#:substitute-urls ,substitute-urls)
-                           '())))
+              (parameterize ((current-build-output-port log-port))
+                (ensure-path store derivation-name)))
+            (with-store store
+              (apply set-build-options
+                     store
+                     `(#:print-extended-build-trace? #t
+                       #:multiplexed-build-output? #t
+                       ,@(if substitute-urls
+                             `(#:substitute-urls ,substitute-urls)
+                             '())))
 
-            (with-status-report
-                (lambda (event status new)
-                  (print-build-event event status new)
-                  (match event
-                    (('substituter-succeeded substituted-drv)
-                     (when (string=? derivation-name
-                                     substituted-drv)
-                       (close-connection store)))
-                    (_ #t)))
-              (build-things store (list derivation-name))))))
-    (lambda (key . args)
-      ;; This is a hack, to ignore errors relating to closing the store
-      ;; connection.
-      (if (with-store store
-            (valid-path? store derivation-name))
-          #t
-          (error (simple-format #f "could not substitute ~A\n"
-                                derivation-name))))))
+              (with-status-report
+                  (lambda (event status new)
+                    (print-build-event event status new)
+                    (match event
+                      (('substituter-succeeded substituted-drv)
+                       (when (string=? derivation-name
+                                       substituted-drv)
+                         (close-connection store)))
+                      (_ #t)))
+                (build-things store (list derivation-name))))))
+      (lambda (key . args)
+        (let ((log-string
+               (get-output-string log-port)))
+          (close-output-port log-port)
+          ;; This is a hack, to ignore errors relating to closing the store
+          ;; connection.
+          (if (with-store store
+                (valid-path? store derivation-name))
+              #t
+              (begin
+                (display log-string)
+                (error (simple-format #f "could not substitute ~A\n"
+                                      derivation-name)))))))))
 
 (define* (narinfo-string store-path hash size references
                          compressed-files
