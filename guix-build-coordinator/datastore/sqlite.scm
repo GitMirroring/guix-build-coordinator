@@ -2,6 +2,7 @@
   #:use-module (oop goops)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 match)
+  #:use-module (ice-9 format)
   #:use-module (ice-9 threads)
   #:use-module (sqlite3)
   #:use-module (prometheus)
@@ -106,7 +107,23 @@
       #:parallelism
       (min (max (current-processor-count)
                 2)
-           8)))
+           8)
+      #:delay-logger (let ((delay-metric
+                            (make-histogram-metric
+                             metrics-registry
+                             "datastore_read_delay_seconds")))
+                       (lambda (seconds-delayed)
+                         (metric-observe delay-metric
+                                         ;; TODO exact->inexact to work around
+                                         ;; a bug in guile-prometheus where
+                                         ;; the metric sum will output in the
+                                         ;; exact form including the /q
+                                         (exact->inexact seconds-delayed))
+                         (when (> seconds-delayed 1)
+                           (format
+                            (current-error-port)
+                            "warning: database read delayed by ~1,2f seconds~%"
+                            seconds-delayed))))))
 
     (slot-set!
      datastore
@@ -120,7 +137,23 @@
           (list db)))
 
       ;; SQLite doesn't support parallel writes
-      #:parallelism 1))
+      #:parallelism 1
+      #:delay-logger (let ((delay-metric
+                            (make-histogram-metric
+                             metrics-registry
+                             "datastore_write_delay_seconds")))
+                       (lambda (seconds-delayed)
+                         (metric-observe delay-metric
+                                         ;; TODO exact->inexact to work around
+                                         ;; a bug in guile-prometheus where
+                                         ;; the metric sum will output in the
+                                         ;; exact form including the /q
+                                         (exact->inexact seconds-delayed))
+                         (when (> seconds-delayed 1)
+                           (format
+                            (current-error-port)
+                            "warning: database write delayed by ~1,2f seconds~%"
+                            seconds-delayed))))))
 
     datastore))
 
