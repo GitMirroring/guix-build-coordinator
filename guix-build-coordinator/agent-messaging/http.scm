@@ -244,7 +244,7 @@
                                  uri
                                  (lambda (port)
                                    (with-time-logging
-                                    (log 'INFO "sending " file)
+                                    (simple-format #f "sending ~A" file)
                                     (dump-port file-port port
                                                #:buffer-size (expt 2 20))))
                                  #:headers `((Authorization . ,auth-value)))))
