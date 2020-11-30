@@ -116,6 +116,8 @@
   (add-handler! lgr port-log)
   (open-log! lgr)
 
+  (log-msg lgr 'INFO "starting agent " uuid)
+  (log-msg lgr 'INFO "connecting to coordinator " coordinator-uri)
   (let-values (((process-job-with-queue count-jobs)
                 (create-work-queue max-parallel-builds
                                    process-job)))
