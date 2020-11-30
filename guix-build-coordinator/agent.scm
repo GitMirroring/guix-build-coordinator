@@ -223,7 +223,7 @@
                                    non-derivation-substitute-urls))
 
               (unless non-derivation-substitute-urls
-                (log-msg lgr 'WARNING
+                (log-msg lgr 'WARN
                          "non-derivation-substitute-urls unset,
 unable to query substitute servers without caching"))
 
@@ -238,7 +238,7 @@ unable to query substitute servers without caching"))
                           (if (has-substitutes? store file)
                               #t
                               (begin
-                                (log-msg lgr 'WARNING
+                                (log-msg lgr 'WARN
                                          "a substitute should be available for " file ",
 but the guix-daemon claims it's unavailable")
                                 #f))))))
@@ -285,7 +285,7 @@ but the guix-daemon claims it's unavailable")
                   (if (null? missing-files)
                       '()
                       (begin
-                        (log-msg lgr 'WARNING
+                        (log-msg lgr 'WARN
                                  "failed to fetch substitutes for "
                                  missing-files)
 
@@ -299,7 +299,7 @@ but the guix-daemon claims it's unavailable")
                                     missing-output))
                                  missing-files))))
 
-                          (log-msg lgr 'WARNING
+                          (log-msg lgr 'WARN
                                    "the following outputs are missing: "
                                    (string-join
                                     (map (lambda (output)
@@ -411,7 +411,7 @@ but the guix-daemon claims it's unavailable")
           (if (string? details)
               (cond
                ((string=? details "build_already_processed")
-                (log-msg lgr 'WARNING
+                (log-msg lgr 'WARN
                          build-id ": coordinator indicates this build is already marked as processed")
                 #t)
                (else
@@ -466,7 +466,7 @@ but the guix-daemon claims it's unavailable")
           (if (string? details)
               (cond
                ((string=? details "build_already_processed")
-                (log-msg lgr 'WARNING
+                (log-msg lgr 'WARN
                          build-id ": coordinator indicates this build is already marked as processed")
                 #t)
                ((string=? details "missing_build_log_file")

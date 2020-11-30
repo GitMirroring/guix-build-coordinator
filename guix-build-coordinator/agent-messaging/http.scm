@@ -155,7 +155,7 @@
                      (equal? body
                              '(("error" . "access denied"))))
                 (begin
-                  (log 'WARNING
+                  (log 'WARN
                        "treating access denied response as success")
                   (values body response))
                 (begin
