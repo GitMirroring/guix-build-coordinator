@@ -124,8 +124,10 @@
 
     datastore))
 
-(define (call-with-time-tracking datastore metric-name thunk)
+(define (call-with-time-tracking datastore thing thunk)
   (define registry (slot-ref datastore 'metrics-registry))
+  (define metric-name
+    (string-append "datastore_" thing "_duration_seconds"))
 
   (if registry
       (let* ((metric
@@ -1008,7 +1010,7 @@ WHERE builds.uuid = :build_id"
                 output)
   (call-with-time-tracking
    datastore
-   "list_builds_for_output_duration_seconds"
+   "list_builds_for_output"
    (lambda ()
      (call-with-worker-thread
       (slot-ref datastore 'worker-reader-thread-channel)
@@ -1517,7 +1519,7 @@ INSERT INTO build_allocation_plan (build_id, agent_id, ordering) VALUES "
 
   (call-with-time-tracking
    datastore
-   "replace_build_allocation_plan_duration_seconds"
+   "replace_build_allocation_plan"
    (lambda ()
      (datastore-call-with-transaction
       datastore
