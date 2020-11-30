@@ -174,26 +174,37 @@
       (thunk)))
 
 (define* (datastore-call-with-transaction datastore proc
-                                          #:key readonly?)
+                                          #:key
+                                          readonly?
+                                          duration-metric-name)
+  (define (run-proc-within-transaction db)
+    (sqlite-exec db "BEGIN TRANSACTION;")
+    (with-exception-handler
+        (lambda (exn)
+          (simple-format (current-error-port)
+                         "error: sqlite rolling back transaction\n")
+          (sqlite-exec db "ROLLBACK TRANSACTION;")
+          (raise-exception exn))
+      (lambda ()
+        (call-with-values
+            (lambda ()
+              (proc db))
+          (lambda vals
+            (sqlite-exec db "COMMIT TRANSACTION;")
+            (apply values vals))))))
+
   (call-with-worker-thread
    (slot-ref datastore (if readonly?
                            'worker-reader-thread-channel
                            'worker-writer-thread-channel))
    (lambda (db)
-     (sqlite-exec db "BEGIN TRANSACTION;")
-     (with-exception-handler
-         (lambda (exn)
-           (simple-format (current-error-port)
-                          "error: sqlite rolling back transaction\n")
-           (sqlite-exec db "ROLLBACK TRANSACTION;")
-           (raise-exception exn))
-       (lambda ()
-         (call-with-values
-             (lambda ()
-               (proc db))
-           (lambda vals
-             (sqlite-exec db "COMMIT TRANSACTION;")
-             (apply values vals))))))))
+     (if duration-metric-name
+         (call-with-time-tracking
+          datastore
+          duration-metric-name
+          (lambda ()
+            (run-proc-within-transaction db)))
+         (run-proc-within-transaction db)))))
 
 (define-method (datastore-find-agent
                 (datastore <sqlite-datastore>)
@@ -297,14 +308,12 @@ WHERE agent_id = :agent_id AND password = :password"
 (define-method (datastore-store-derivation
                 (datastore <sqlite-datastore>)
                 derivation)
-  (call-with-time-tracking
+  (datastore-call-with-transaction
    datastore
-   "store_derivation"
-   (lambda ()
-     (datastore-call-with-transaction
-      datastore
-      (lambda (db)
-        (insert-derivation-and-return-outputs db derivation)))))
+   (lambda (db)
+     (insert-derivation-and-return-outputs db derivation))
+   #:duration-metric-name "store_derivation")
+
   #t)
 
 (define-method (datastore-list-related-derivations-with-no-build-for-outputs
@@ -515,16 +524,14 @@ INSERT INTO build_tags (build_id, tag_id) VALUES (:build_id, :tag_id)"
      "build-submitted"
      (list build-id)))
 
-  (call-with-time-tracking
+  (datastore-call-with-transaction
    datastore
-   "store_build"
-   (datastore-call-with-transaction
-    datastore
-    (lambda (db)
-      (insert-build db uuid derivation-name priority)
-      (handle-inserting-unprocessed-hook-event db uuid)
-      (unless (null? tags)
-        (insert-tags db uuid tags)))))
+   (lambda (db)
+     (insert-build db uuid derivation-name priority)
+     (handle-inserting-unprocessed-hook-event db uuid)
+     (unless (null? tags)
+       (insert-tags db uuid tags)))
+   #:duration-metric-name "store_build")
   #t)
 
 (define-method (datastore-count-build-results
@@ -675,23 +682,21 @@ VALUES "
          "build-failure")
      (list build-id)))
 
-  (call-with-time-tracking
+  (datastore-call-with-transaction
    datastore
-   "store_build_result"
-   (lambda ()
-     (datastore-call-with-transaction
-      datastore
-      (lambda (db)
-        (insert-build-result db build-id agent-id result failure-reason)
-        (remove-build-allocation db build-id agent-id)
-        (mark-build-as-processed db build-id end-time)
-        ;; This logic should be part of the coordinator, but it's here to be
-        ;; inside the transaction
-        (handle-inserting-unprocessed-hook-event db build-id result)
-        (when (string=? result "success")
-          (delete-relevant-outputs-from-unbuilt-outputs db build-id))
-        (when output-metadata
-          (store-output-metadata db build-id output-metadata))))))
+   (lambda (db)
+     (insert-build-result db build-id agent-id result failure-reason)
+     (remove-build-allocation db build-id agent-id)
+     (mark-build-as-processed db build-id end-time)
+     ;; This logic should be part of the coordinator, but it's here to be
+     ;; inside the transaction
+     (handle-inserting-unprocessed-hook-event db build-id result)
+     (when (string=? result "success")
+       (delete-relevant-outputs-from-unbuilt-outputs db build-id))
+     (when output-metadata
+       (store-output-metadata db build-id output-metadata)))
+   #:duration-metric-name "store_build_result")
+
   #t)
 
 (define-method (datastore-store-build-start
@@ -812,22 +817,19 @@ INSERT INTO setup_failure_missing_inputs (
      (list build-id
            missing-inputs)))
 
-  (call-with-time-tracking
+  (datastore-call-with-transaction
    datastore
-   "store_setup_failure_missing_inputs"
-   (lambda ()
-     (datastore-call-with-transaction
-      datastore
-      (lambda (db)
-        (let ((setup-failure-id
-               (insert-setup-failure-and-remove-allocation db
-                                                           build-id
-                                                           agent-id
-                                                           "missing_inputs")))
-          (insert-missing-inputs db setup-failure-id missing-inputs))
-        ;; This logic should be part of the coordinator, but it's here to be
-        ;; inside the transaction
-        (handle-inserting-unprocessed-hook-event db build-id missing-inputs)))))
+   (lambda (db)
+     (let ((setup-failure-id
+            (insert-setup-failure-and-remove-allocation db
+                                                        build-id
+                                                        agent-id
+                                                        "missing_inputs")))
+       (insert-missing-inputs db setup-failure-id missing-inputs))
+     ;; This logic should be part of the coordinator, but it's here to be
+     ;; inside the transaction
+     (handle-inserting-unprocessed-hook-event db build-id missing-inputs))
+   #:duration-metric-name "store_setup_failure_missing_inputs")
   #t)
 
 (define-method (datastore-list-setup-failure-missing-inputs
@@ -1565,16 +1567,13 @@ INSERT INTO build_allocation_plan (build_id, agent_id, ordering) VALUES "
        ", ")
       ";")))
 
-  (call-with-time-tracking
+  (datastore-call-with-transaction
    datastore
-   "replace_build_allocation_plan"
-   (lambda ()
-     (datastore-call-with-transaction
-      datastore
-      (lambda (db)
-        (clear-current-plan db)
-        (unless (null? planned-builds)
-          (insert-new-plan db planned-builds))))))
+   (lambda (db)
+     (clear-current-plan db)
+     (unless (null? planned-builds)
+       (insert-new-plan db planned-builds)))
+   #:duration-metric-name "replace_build_allocation_plan")
   #t)
 
 (define-method (datastore-count-allocated-builds
@@ -1808,34 +1807,31 @@ WHERE agent_id = :agent_id"
 
         result)))
 
-  (call-with-time-tracking
+  (datastore-call-with-transaction
    datastore
-   "allocate_builds_to_agent"
-   (lambda ()
-     (datastore-call-with-transaction
-      datastore
-      (lambda (db)
-        (let* ((initially-allocated-builds
-                (select-allocated-builds db agent-id))
-               (start-count
-                (length initially-allocated-builds))
-               (target-count (or max-builds
-                                 (+ start-count
-                                    deprecated-requested-count))))
-          (if (< start-count target-count)
-              (let ((new-builds
-                     (allocate-several-builds db
-                                              agent-id
-                                              (- target-count start-count))))
-                ;; Previously allocate builds just returned newly allocated
-                ;; builds, but if max-builds is provided, return all the
-                ;; builds. This means the agent can handle this in a idempotent
-                ;; manor.
-                (if max-builds
-                    (append initially-allocated-builds
-                            new-builds)
-                    new-builds))
-              '())))))))
+   (lambda (db)
+     (let* ((initially-allocated-builds
+             (select-allocated-builds db agent-id))
+            (start-count
+             (length initially-allocated-builds))
+            (target-count (or max-builds
+                              (+ start-count
+                                 deprecated-requested-count))))
+       (if (< start-count target-count)
+           (let ((new-builds
+                  (allocate-several-builds db
+                                           agent-id
+                                           (- target-count start-count))))
+             ;; Previously allocate builds just returned newly allocated
+             ;; builds, but if max-builds is provided, return all the
+             ;; builds. This means the agent can handle this in a idempotent
+             ;; manor.
+             (if max-builds
+                 (append initially-allocated-builds
+                         new-builds)
+                 new-builds))
+           '())))
+   #:duration-metric-name "allocate_builds_to_agent"))
 
 (define-method (datastore-list-allocation-plan-builds
                 (datastore <sqlite-datastore>)
