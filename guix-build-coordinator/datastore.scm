@@ -8,6 +8,7 @@
   #:export (database-uri->datastore
             datastore-find-build-output))
 
+(re-export datastore-update-metrics!)
 (re-export datastore-update)
 (re-export datastore-call-with-transaction)
 (re-export datastore-store-derivation)

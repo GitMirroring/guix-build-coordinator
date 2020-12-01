@@ -181,6 +181,9 @@ port. Also, the port used can be changed by passing the --port option.\n"
       (metric-set internal-run-time
                   (get-internal-run-time))
 
+      ;; These are the db size metrics
+      (datastore-update-metrics! datastore)
+
       (for-each (match-lambda
                   ((system . count)
                    (metric-set builds-total

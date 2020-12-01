@@ -12,6 +12,7 @@
   #:use-module (guix-build-coordinator config)
   #:use-module (guix-build-coordinator datastore abstract)
   #:export (sqlite-datastore
+            datastore-update-metrics!
             datastore-update
             datastore-call-with-transaction
             datastore-store-derivation
@@ -156,6 +157,32 @@
                             seconds-delayed))))))
 
     datastore))
+
+(define-method (datastore-update-metrics!
+                (datastore <sqlite-datastore>))
+  (let* ((db-filename
+          (slot-ref datastore 'database-file))
+         (db-wal-filename
+          (string-append db-filename "-wal"))
+
+         (registry
+          (slot-ref datastore 'metrics-registry))
+         (db-bytes
+          (or (metrics-registry-fetch-metric registry
+                                             "datastore_bytes")
+              (make-gauge-metric
+               registry "datastore_bytes"
+               #:docstring "Size of the SQLite database file")))
+         (db-wal-bytes
+          (or (metrics-registry-fetch-metric registry
+                                             "datastore_wal_bytes")
+              (make-gauge-metric
+               registry "datastore_wal_bytes"
+               #:docstring "Size of the SQLite Write Ahead Log file"))))
+
+    (metric-set db-bytes (stat:size (stat db-filename)))
+    (metric-set db-wal-bytes (stat:size (stat db-wal-filename))))
+  #t)
 
 (define (call-with-time-tracking datastore thing thunk)
   (define registry (slot-ref datastore 'metrics-registry))
