@@ -5,6 +5,7 @@
   #:use-module (ice-9 format)
   #:use-module (ice-9 threads)
   #:use-module (sqlite3)
+  #:use-module (fibers)
   #:use-module (prometheus)
   #:use-module (guix derivations)
   #:use-module (guix-build-coordinator utils)
@@ -12,6 +13,7 @@
   #:use-module (guix-build-coordinator config)
   #:use-module (guix-build-coordinator datastore abstract)
   #:export (sqlite-datastore
+            datastore-spawn-fibers
             datastore-update-metrics!
             datastore-update
             datastore-call-with-transaction
@@ -102,6 +104,7 @@
                (db-open database-file)))
           (sqlite-exec db "PRAGMA journal_mode=WAL;")
           (sqlite-exec db "PRAGMA busy_timeout = 5000;")
+          (sqlite-exec db "PRAGMA wal_autocheckpoint = -1;")
           (list db)))
 
       ;; Use a minimum of 2 and a maximum of 8 threads
@@ -157,6 +160,27 @@
                             seconds-delayed))))))
 
     datastore))
+
+(define-method (datastore-spawn-fibers
+                (datastore <sqlite-datastore>))
+  (let* ((checkpoint-duration-metric-name
+          "datastore_wal_checkpoint_duration_seconds")
+         (metrics-registry
+          (slot-ref datastore 'metrics-registry)))
+
+    (spawn-fiber
+     (lambda ()
+       (while #t
+         (sleep (* 60 15))              ; 15 minutes
+         (call-with-worker-thread
+          (slot-ref datastore 'worker-writer-thread-channel)
+          (lambda (db)
+            (call-with-duration-metric
+             metrics-registry
+             checkpoint-duration-metric-name
+             (lambda ()
+               (sqlite-exec db "PRAGMA wal_checkpoint(RESTART);")))))))
+     #:parallel? #t)))
 
 (define-method (datastore-update-metrics!
                 (datastore <sqlite-datastore>))

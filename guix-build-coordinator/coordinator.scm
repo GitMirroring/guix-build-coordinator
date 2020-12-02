@@ -203,6 +203,9 @@
        (lambda ()
          (run-fibers
           (lambda ()
+            (datastore-spawn-fibers
+             (build-coordinator-datastore build-coordinator))
+
             ;; Start the agent messaging server
             (match (uri-scheme agent-communication-uri)
               ('http
