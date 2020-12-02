@@ -172,14 +172,25 @@
      (lambda ()
        (while #t
          (sleep (* 60 15))              ; 15 minutes
-         (call-with-worker-thread
-          (slot-ref datastore 'worker-writer-thread-channel)
-          (lambda (db)
-            (call-with-duration-metric
-             metrics-registry
-             checkpoint-duration-metric-name
-             (lambda ()
-               (sqlite-exec db "PRAGMA wal_checkpoint(RESTART);")))))))
+         (with-exception-handler
+             (lambda (exn)
+               (simple-format (current-error-port)
+                              "exception when performing WAL checkpoint: ~A\n"
+                              exn))
+           (lambda ()
+             (retry-on-error
+              (lambda ()
+                (call-with-worker-thread
+                 (slot-ref datastore 'worker-writer-thread-channel)
+                 (lambda (db)
+                   (call-with-duration-metric
+                    metrics-registry
+                    checkpoint-duration-metric-name
+                    (lambda ()
+                      (sqlite-exec db "PRAGMA wal_checkpoint(RESTART);"))))))
+              #:times 2
+              #:delay 3))
+           #:unwind? #t)))
      #:parallel? #t)))
 
 (define-method (datastore-update-metrics!
