@@ -188,8 +188,8 @@
                     checkpoint-duration-metric-name
                     (lambda ()
                       (sqlite-exec db "PRAGMA wal_checkpoint(RESTART);"))))))
-              #:times 2
-              #:delay 3))
+              #:times 5
+              #:delay 5))
            #:unwind? #t)))
      #:parallel? #t)))
 
