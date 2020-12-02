@@ -1734,7 +1734,6 @@ INSERT INTO build_allocation_agent_requested_systems (agent_id, system) VALUES "
 (define-method (datastore-allocate-builds-to-agent
                 (datastore <sqlite-datastore>)
                 agent-id
-                systems
                 max-builds
                 deprecated-requested-count)
   (define (fetch-build db)
@@ -1742,17 +1741,19 @@ INSERT INTO build_allocation_agent_requested_systems (agent_id, system) VALUES "
            (sqlite-prepare
             db
             ;; This needs to guard against the plan being out of date
-            (simple-format #f "
+            "
 SELECT builds.uuid, builds.derivation_name
 FROM builds
 INNER JOIN build_allocation_plan
   ON builds.uuid = build_allocation_plan.build_id
 INNER JOIN derivations
   ON builds.derivation_name = derivations.name
+INNER JOIN build_allocation_agent_requested_systems
+  ON build_allocation_agent_requested_systems.agent_id = :agent_id
+ AND build_allocation_agent_requested_systems.system = derivations.system
 WHERE build_allocation_plan.agent_id = :agent_id
   AND builds.processed = 0
   AND builds.uuid NOT IN (SELECT build_id FROM allocated_builds)
-  AND derivations.system IN (~A)
   AND NOT EXISTS (
     SELECT 1
     FROM derivation_outputs AS build_derivation_outputs
@@ -1769,11 +1770,8 @@ WHERE build_allocation_plan.agent_id = :agent_id
   )
 ORDER BY build_allocation_plan.ordering ASC
 LIMIT 1"
-                           (string-join
-                            (map (lambda (system)
-                                   (string-append "'" system "'"))
-                                 systems)
-                            ",")))))
+            #:cache? #t)))
+
       (sqlite-bind-arguments
        statement
        #:agent_id agent-id)

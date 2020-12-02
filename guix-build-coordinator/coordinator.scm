@@ -520,7 +520,6 @@
      (datastore-allocate-builds-to-agent
       (build-coordinator-datastore build-coordinator)
       agent
-      systems
       max-builds
       deprecated-requested-count))))
 
