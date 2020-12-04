@@ -349,24 +349,27 @@
                         datastore
                         (assq-ref build 'derivation-name)
                         missing-input)))
-                  (unless input-derivation
-                    (error "couldn't find a derivation for " missing-input))
-
-                  (let ((builds-for-output
-                         (datastore-list-builds-for-output datastore
-                                                           missing-input)))
-                    (if (null? builds-for-output)
-                        (begin
-                          (simple-format #t
-                                         "submitting build for ~A\n"
-                                         input-derivation)
-                          (submit-build build-coordinator
-                                        input-derivation
-                                        #:tags (datastore-fetch-build-tags
-                                                datastore
-                                                build-id)))
-                        (simple-format #t "~A builds exist for ~A, skipping\n"
-                                       (length builds-for-output)
+                  (if input-derivation
+                      (let ((builds-for-output
+                             (datastore-list-builds-for-output datastore
+                                                               missing-input)))
+                        (if (null? builds-for-output)
+                            (begin
+                              (simple-format #t
+                                             "submitting build for ~A\n"
+                                             input-derivation)
+                              (submit-build build-coordinator
+                                            input-derivation
+                                            #:tags (datastore-fetch-build-tags
+                                                    datastore
+                                                    build-id)))
+                            (simple-format #t "~A builds exist for ~A, skipping\n"
+                                           (length builds-for-output)
+                                           missing-input)))
+                      (begin
+                        (simple-format (current-error-port)
+                                       "warning: default-build-missing-inputs-hook:
+  couldn't find a derivation for ~A\n"
                                        missing-input)))))
               missing-inputs)))
 
