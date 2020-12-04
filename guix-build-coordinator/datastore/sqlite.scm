@@ -14,6 +14,7 @@
   #:use-module (guix-build-coordinator datastore abstract)
   #:export (sqlite-datastore
             datastore-spawn-fibers
+            datastore-initialise-metrics!
             datastore-update-metrics!
             datastore-update
             datastore-call-with-transaction
@@ -192,6 +193,61 @@
               #:delay 5))
            #:unwind? #t)))
      #:parallel? #t)))
+
+(define-method (datastore-initialise-metrics!
+                (datastore <sqlite-datastore>))
+  (define registry
+    (slot-ref datastore 'metrics-registry))
+
+  (let ((builds-total
+         (make-gauge-metric registry
+                            "builds_total"
+                            #:labels '(system)))
+        (build-results-total
+         (make-gauge-metric registry
+                            "build_results_total"
+                            #:labels '(agent_id result)))
+        (setup-failures-total
+         (make-gauge-metric registry
+                            "setup_failures_total"
+                            #:labels '(agent_id reason)))
+        (build-allocation-plan-total
+         (make-gauge-metric registry
+                            "build_allocation_plan_total"
+                            #:labels '(agent_id))))
+
+    (for-each (match-lambda
+                ((system . count)
+                 (metric-set builds-total
+                             count
+                             #:label-values
+                             `((system . ,system)))))
+              (datastore-count-builds datastore))
+    (for-each (match-lambda
+                (((agent-id result) . count)
+                 (metric-set build-results-total
+                             count
+                             #:label-values
+                             `((agent_id . ,agent-id)
+                               (result   . ,result)))))
+              (datastore-count-build-results datastore))
+
+    (for-each (match-lambda
+                (((agent-id reason) . count)
+                 (metric-set setup-failures-total
+                             count
+                             #:label-values
+                             `((agent_id . ,agent-id)
+                               (reason   . ,reason)))))
+              (datastore-count-setup-failures datastore))
+    (for-each (match-lambda
+                ((agent-id . count)
+                 (metric-set build-allocation-plan-total
+                             count
+                             #:label-values
+                             `((agent_id . ,agent-id)))))
+              (datastore-count-build-allocation-plan-entries  datastore)))
+  #t)
 
 (define-method (datastore-update-metrics!
                 (datastore <sqlite-datastore>))
@@ -594,6 +650,13 @@ INSERT INTO build_tags (build_id, tag_id) VALUES (:build_id, :tag_id)"
      (unless (null? tags)
        (insert-tags db uuid tags)))
    #:duration-metric-name "store_build")
+
+  (metric-increment
+   (metrics-registry-fetch-metric (slot-ref datastore 'metrics-registry)
+                                  "builds_total")
+   #:label-values `((system . ,(datastore-find-derivation-system
+                                datastore
+                                derivation-name))))
   #t)
 
 (define-method (datastore-count-build-results
@@ -759,6 +822,11 @@ VALUES "
        (store-output-metadata db build-id output-metadata)))
    #:duration-metric-name "store_build_result")
 
+  (metric-increment
+   (metrics-registry-fetch-metric (slot-ref datastore 'metrics-registry)
+                                  "build_results_total")
+   #:label-values `((agent_id . ,agent-id)
+                    (result   . ,result)))
   #t)
 
 (define-method (datastore-store-build-start
@@ -892,6 +960,12 @@ INSERT INTO setup_failure_missing_inputs (
      ;; inside the transaction
      (handle-inserting-unprocessed-hook-event db build-id missing-inputs))
    #:duration-metric-name "store_setup_failure_missing_inputs")
+
+  (metric-increment
+   (metrics-registry-fetch-metric (slot-ref datastore 'metrics-registry)
+                                  "setup_failures_total")
+   #:label-values `((agent_id . ,agent-id)
+                    (reason   . "missing_inputs")))
   #t)
 
 (define-method (datastore-list-setup-failure-missing-inputs
@@ -932,7 +1006,15 @@ WHERE setup_failure_id = :id"
      (insert-setup-failure-and-remove-allocation db
                                                  build-id
                                                  agent-id
-                                                 failure-reason))))
+                                                 failure-reason)
+
+     (metric-increment
+      (metrics-registry-fetch-metric (slot-ref datastore 'metrics-registry)
+                                     "setup_failures_total")
+      #:label-values `((agent_id . ,agent-id)
+                       (reason   . ,failure-reason)))))
+  #t)
+
 
 (define-method (datastore-count-builds
                 (datastore <sqlite-datastore>))
@@ -1636,6 +1718,37 @@ INSERT INTO build_allocation_plan (build_id, agent_id, ordering) VALUES "
      (unless (null? planned-builds)
        (insert-new-plan db planned-builds)))
    #:duration-metric-name "replace_build_allocation_plan")
+
+  (let* ((agent-ids
+          (map (lambda (agent-details)
+                 (assq-ref agent-details 'uuid))
+               (datastore-list-agents datastore)))
+         (counts-by-agent
+          (make-vector (length agent-ids) 0)))
+    (for-each
+     (match-lambda
+       ((_ agent-id _)
+        (let ((index (list-index (lambda (list-agent-id)
+                                   (string=? agent-id list-agent-id))
+                                 agent-ids)))
+          (vector-set! counts-by-agent
+                       index
+                       (+ (vector-ref counts-by-agent
+                                      index)
+                          1)))))
+     planned-builds)
+
+    (let ((metric
+           (metrics-registry-fetch-metric (slot-ref datastore 'metrics-registry)
+                                          "build_allocation_plan_total")))
+      (for-each
+       (lambda (index agent-id)
+         (metric-set metric
+                     (vector-ref counts-by-agent index)
+                     #:label-values
+                     `((agent_id . ,agent-id))))
+       (iota (length agent-ids))
+       agent-ids)))
   #t)
 
 (define-method (datastore-count-allocated-builds

@@ -144,24 +144,9 @@ port. Also, the port used can be changed by passing the --port option.\n"
          (make-gauge-metric registry "guile_internal_real_time"))
         (internal-run-time
          (make-gauge-metric registry "guile_internal_run_time"))
-        (builds-total
-         (make-gauge-metric registry "builds_total"
-                            #:labels '(system)))
         (allocated-builds-total
          (make-gauge-metric registry
                             "allocated_builds_total"
-                            #:labels '(agent_id)))
-        (build-results-total
-         (make-gauge-metric registry
-                            "build_results_total"
-                            #:labels '(agent_id result)))
-        (setup-failures-total
-         (make-gauge-metric registry
-                            "setup_failures_total"
-                            #:labels '(agent_id reason)))
-        (build-allocation-plan-total
-         (make-gauge-metric registry
-                            "build_allocation_plan_total"
                             #:labels '(agent_id)))
         (unprocessed-hook-events-total
          (make-gauge-metric registry
@@ -184,14 +169,6 @@ port. Also, the port used can be changed by passing the --port option.\n"
       ;; These are the db size metrics
       (datastore-update-metrics! datastore)
 
-      (for-each (match-lambda
-                  ((system . count)
-                   (metric-set builds-total
-                               count
-                               #:label-values
-                               `((system . ,system)))))
-                (datastore-count-builds datastore))
-
       (zero-metric-for-agents allocated-builds-total)
       (for-each (match-lambda
                   ((agent-id . count)
@@ -200,30 +177,6 @@ port. Also, the port used can be changed by passing the --port option.\n"
                                #:label-values
                                `((agent_id . ,agent-id)))))
                 (datastore-count-allocated-builds datastore))
-      (for-each (match-lambda
-                  (((agent-id result) . count)
-                   (metric-set build-results-total
-                               count
-                               #:label-values
-                               `((agent_id . ,agent-id)
-                                 (result   . ,result)))))
-                (datastore-count-build-results datastore))
-      (for-each (match-lambda
-                  (((agent-id reason) . count)
-                   (metric-set setup-failures-total
-                               count
-                               #:label-values
-                               `((agent_id . ,agent-id)
-                                 (reason   . ,reason)))))
-                (datastore-count-setup-failures datastore))
-      (zero-metric-for-agents build-allocation-plan-total)
-      (for-each (match-lambda
-                  ((agent-id . count)
-                   (metric-set build-allocation-plan-total
-                               count
-                               #:label-values
-                               `((agent_id . ,agent-id)))))
-                (datastore-count-build-allocation-plan-entries  datastore))
 
       (for-each (match-lambda
                   ((event . _)

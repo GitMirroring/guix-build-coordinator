@@ -169,6 +169,14 @@
       (lambda (port)
         (simple-format port "~A\n" (getpid)))))
 
+  (log-msg (build-coordinator-logger build-coordinator)
+           'INFO
+           "initialising metrics")
+  (with-time-logging
+   "datastore initialise metrics"
+   (datastore-initialise-metrics! (build-coordinator-datastore
+                                   build-coordinator)))
+
   (when trigger-build-allocation?
     (trigger-build-allocation build-coordinator)))
 
