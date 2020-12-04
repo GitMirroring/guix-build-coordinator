@@ -1895,7 +1895,7 @@ LIMIT 1"
                (#(uuid derivation_name)
                 `((uuid            . ,uuid)
                   (derivation-name . ,derivation_name))))))
-        (sqlite-finalize statement)
+        (sqlite-reset statement)
 
         build)))
 
