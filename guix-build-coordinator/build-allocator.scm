@@ -32,7 +32,7 @@
 
 (define* (basic-build-allocation-strategy datastore
                                           #:key
-                                          (planned-builds-for-agent-limit 2048)
+                                          (planned-builds-for-agent-limit 512)
                                           metrics-registry)
   (define (log . args)
     (when #f
@@ -339,7 +339,7 @@
 (define* (derivation-ordered-build-allocation-strategy
           datastore
           #:key
-          (planned-builds-for-agent-limit 2048)
+          (planned-builds-for-agent-limit 512)
           (builds-created-after "datetime('now', '-14 days')")
           metrics-registry)
   (define (log . args)
