@@ -561,7 +561,7 @@ References: ~a~%"
   (let ((queue (make-q))
         (queue-mutex (make-mutex))
         (job-available (make-condition-variable))
-        (running-jobs-count 0))
+        (running-job-args (make-vector thread-count #f)))
 
     (define (process-job . args)
       (with-mutex queue-mutex
@@ -571,10 +571,30 @@ References: ~a~%"
     (define (count-jobs)
       (with-mutex queue-mutex
         (+ (q-length queue)
-           running-jobs-count)))
+           (fold (lambda (index count)
+                   (if (list? (vector-ref running-job-args
+                                          index))
+                       (+ 1 count)
+                       count))
+                 0
+                 (iota thread-count)))))
+
+    (define (list-jobs)
+      (with-mutex queue-mutex
+        (append (list-copy
+                 (car queue))
+                (fold (lambda (index result)
+                        (or (and=> (vector-ref running-job-args
+                                               index)
+                                   (lambda (job-args)
+                                     (cons job-args
+                                           result)))
+                            result))
+                      '()
+                      (iota thread-count)))))
 
     (for-each
-     (lambda (i)
+     (lambda (thread-index)
        (call-with-new-thread
         (lambda ()
           (let loop ()
@@ -594,7 +614,9 @@ References: ~a~%"
                  (deq! queue))
                #:unwind? #t)
              (lambda (job-args)
-               (set! running-jobs-count (+ 1 running-jobs-count))
+               (vector-set! running-job-args
+                            thread-index
+                            job-args)
                (unlock-mutex queue-mutex)
                (with-exception-handler
                    (lambda (exn)
@@ -612,11 +634,13 @@ References: ~a~%"
                        (apply proc job-args))))
                  #:unwind? #t)
                (with-mutex queue-mutex
-                 (set! running-jobs-count (- running-jobs-count 1)))))
+                 (vector-set! running-job-args
+                              thread-index
+                              #f))))
             (loop)))))
      (iota thread-count))
 
-    (values process-job count-jobs)))
+    (values process-job count-jobs list-jobs)))
 
 (define %random-state
   (seed->random-state (+ (ash (cdr (gettimeofday)) 32) (getpid))))
