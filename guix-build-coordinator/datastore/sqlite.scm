@@ -1884,7 +1884,8 @@ INNER JOIN derivation_outputs AS allocated_builds_derivation_outputs
      allocated_builds_derivation_outputs.derivation_name
 WHERE build_derivation_outputs.derivation_name = :derivation_name
   AND build_derivation_outputs.output =
-      allocated_builds_derivation_outputs.output")))
+      allocated_builds_derivation_outputs.output"
+            #:cache? #t)))
 
       (sqlite-bind-arguments
        statement
