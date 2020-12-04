@@ -2003,7 +2003,12 @@ WHERE agent_id = :agent_id"
                  (append initially-allocated-builds
                          new-builds)
                  new-builds))
-           '())))
+           ;; Previously allocate builds just returned newly allocated builds,
+           ;; but if max-builds is provided, return all the builds. This means
+           ;; the agent can handle this in a idempotent manor.
+           (if max-builds
+               initially-allocated-builds
+               '()))))
    #:duration-metric-name "allocate_builds_to_agent"))
 
 (define-method (datastore-list-allocation-plan-builds
