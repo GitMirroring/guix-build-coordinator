@@ -272,7 +272,7 @@ but the guix-daemon claims it's unavailable")
                              (display (get-output-string log-port))
                              (close-output-port log-port)))))))
                  #:times 6
-                 #:delay 60)
+                 #:delay (+ 15 (random 30)))
 
                 ;; Double check everything is actually present.
                 (let ((missing-files (remove (lambda (path)
@@ -352,8 +352,8 @@ but the guix-daemon claims it's unavailable")
                      (substitute-derivation derivation-name
                                             #:substitute-urls
                                             derivation-substitute-urls))
-                   #:times 12
-                   #:delay 20)
+                   #:times 20
+                   #:delay (+ 5 (random 25)))
                   #t)
                 #:unwind? #t)
               (read-derivation-from-file derivation-name)))))
