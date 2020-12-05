@@ -339,9 +339,11 @@ upcoming chunk."
             (with-store store
               (apply set-build-options
                      store
-                     (if substitute-urls
-                         `(#:substitute-urls ,substitute-urls)
-                         '()))
+                     `(,@(if substitute-urls
+                             `(#:substitute-urls ,substitute-urls)
+                             '())
+                       #:max-silent-time 60
+                       #:timeout ,(* 10 60)))
 
               (parameterize ((current-build-output-port log-port))
                 (ensure-path store derivation-name)))

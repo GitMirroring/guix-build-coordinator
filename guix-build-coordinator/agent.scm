@@ -205,9 +205,14 @@
                     output-paths))
            (path-substitutes
             (begin
-              (when non-derivation-substitute-urls
-                (set-build-options store #:substitute-urls
-                                   non-derivation-substitute-urls))
+              (apply set-build-options
+                     store
+                     `(,@(if non-derivation-substitute-urls
+                             (list #:substitute-urls
+                                   non-derivation-substitute-urls)
+                             '())
+                       #:max-silent-time 60
+                       #:timeout ,(* 10 60)))
 
               (unless non-derivation-substitute-urls
                 (log-msg lgr 'WARN
@@ -244,15 +249,19 @@ but the guix-daemon claims it's unavailable")
               (begin
                 (retry-on-error
                  (lambda ()
-                   (with-timeout (* 1000 60 10) ; 10 minutes
+                   (with-timeout (* 1000 60 11) ; 11 minutes
                      (raise-exception
                       (make-exception-with-message "timeout fetching inputs"))
                      (begin
                        ;; Download the substitutes
-                       (when non-derivation-substitute-urls
-                         (set-build-options store
-                                            #:substitute-urls
-                                            non-derivation-substitute-urls))
+                       (apply set-build-options
+                              store
+                              `(,@(if non-derivation-substitute-urls
+                                      (list #:substitute-urls
+                                            non-derivation-substitute-urls)
+                                      '())
+                                #:max-silent-time 60
+                                #:timeout ,(* 10 60)))
 
                        (let ((log-port (open-output-string)))
                          (with-throw-handler #t
