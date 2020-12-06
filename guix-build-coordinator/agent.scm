@@ -205,36 +205,39 @@
                     output-paths))
            (path-substitutes
             (begin
-              (apply set-build-options
-                     store
-                     `(,@(if non-derivation-substitute-urls
-                             (list #:substitute-urls
-                                   non-derivation-substitute-urls)
-                             '())
-                       #:max-silent-time 60
-                       #:timeout ,(* 10 60)))
+              (with-store store
+                (apply set-build-options
+                       store
+                       `(,@(if non-derivation-substitute-urls
+                               (list #:substitute-urls
+                                     non-derivation-substitute-urls)
+                               '())
+                         #:max-silent-time 60
+                         #:timeout ,(* 10 60)))
 
-              (unless non-derivation-substitute-urls
-                (log-msg lgr 'WARN
-                         "non-derivation-substitute-urls unset,
+                (unless non-derivation-substitute-urls
+                  (log-msg lgr 'WARN
+                           "non-derivation-substitute-urls unset,
 unable to query substitute servers without caching"))
 
-              (map (lambda (file)
-                     (and
-                      (and (list? non-derivation-substitute-urls)
-                           (has-substiutes-no-cache? non-derivation-substitute-urls
-                                                     file))
-                      (let ((log-port (open-output-string)))
-                        ;; TODO Do something with the logged output
-                        (parameterize ((current-build-output-port log-port))
-                          (if (has-substitutes? store file)
-                              #t
-                              (begin
-                                (log-msg lgr 'WARN
-                                         "a substitute should be available for " file ",
+                (map (lambda (file)
+                       (and
+                        (and (list? non-derivation-substitute-urls)
+                             (has-substiutes-no-cache?
+                              non-derivation-substitute-urls
+                              file))
+                        (let ((log-port (open-output-string)))
+                          ;; TODO Do something with the logged output
+                          (parameterize ((current-build-output-port log-port))
+                            (if (has-substitutes? store file)
+                                #t
+                                (begin
+                                  (log-msg
+                                   lgr 'WARN
+                                   "a substitute should be available for " file ",
 but the guix-daemon claims it's unavailable")
-                                #f))))))
-                   missing-paths))))
+                                  #f))))))
+                     missing-paths)))))
 
       (if (null? missing-paths)
           '()
@@ -253,24 +256,25 @@ but the guix-daemon claims it's unavailable")
                      (raise-exception
                       (make-exception-with-message "timeout fetching inputs"))
                      (begin
-                       ;; Download the substitutes
-                       (apply set-build-options
-                              store
-                              `(,@(if non-derivation-substitute-urls
-                                      (list #:substitute-urls
-                                            non-derivation-substitute-urls)
-                                      '())
-                                #:max-silent-time 60
-                                #:timeout ,(* 10 60)))
+                       (with-store store
+                         ;; Download the substitutes
+                         (apply set-build-options
+                                store
+                                `(,@(if non-derivation-substitute-urls
+                                        (list #:substitute-urls
+                                              non-derivation-substitute-urls)
+                                        '())
+                                  #:max-silent-time 60
+                                  #:timeout ,(* 10 60)))
 
-                       (let ((log-port (open-output-string)))
-                         (with-throw-handler #t
-                           (lambda ()
-                             (parameterize ((current-build-output-port log-port))
-                               (build-things store missing-paths)))
-                           (lambda (key . args)
-                             (display (get-output-string log-port))
-                             (close-output-port log-port)))))))
+                         (let ((log-port (open-output-string)))
+                           (with-throw-handler #t
+                             (lambda ()
+                               (parameterize ((current-build-output-port log-port))
+                                 (build-things store missing-paths)))
+                             (lambda (key . args)
+                               (display (get-output-string log-port))
+                               (close-output-port log-port))))))))
                  #:times 6
                  #:delay (+ 15 (random 30)))
 
