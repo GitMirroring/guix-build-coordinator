@@ -383,10 +383,15 @@ but the guix-daemon claims it's unavailable")
   (parameterize ((current-build-output-port (%make-void-port "w")))
     (with-exception-handler
         (lambda (exn)
-          (if (and (store-protocol-error? exn)
-                   (eq? (store-protocol-error-status exn)
-                        100))
-              (log-msg lgr 'INFO build-id ": build failed")
+          (if (store-protocol-error? exn)
+              (cond
+               ((eq? (store-protocol-error-status exn) 100)
+                (log-msg lgr 'INFO build-id ": build failed"))
+               ((eq? (store-protocol-error-status exn) 101)
+                (log-msg lgr 'INFO build-id ": build failed due to a timeout"))
+               (else
+                (log-msg lgr 'ERROR build-id ": unknown error status "
+                         (store-protocol-error-status exn))))
               (log-msg lgr 'ERROR build-id ": unknown exception " exn))
           #f)
       (lambda ()
