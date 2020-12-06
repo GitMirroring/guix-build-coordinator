@@ -612,28 +612,31 @@ INSERT INTO build_tags (build_id, tag_id) VALUES (:build_id, :tag_id)"
             #:cache? #t)))
 
       (define (tag->id key value)
-        (sqlite-reset find-tag-statement)
         (sqlite-bind-arguments find-tag-statement
                                #:tag_key key
                                #:tag_value value)
-        (match (sqlite-step find-tag-statement)
-          (#(id) id)
-          (#f
-           (sqlite-reset insert-tag-statement)
-           (sqlite-bind-arguments insert-tag-statement
-                                  #:tagkey key
-                                  #:tagvalue value)
-           (sqlite-step insert-tag-statement)
-           (last-insert-rowid db))))
+        (let ((result
+               (match (sqlite-step find-tag-statement)
+                 (#(id) id)
+                 (#f
+                  (sqlite-bind-arguments insert-tag-statement
+                                         #:tagkey key
+                                         #:tagvalue value)
+                  (sqlite-step insert-tag-statement)
+                  (sqlite-reset insert-tag-statement)
+                  (last-insert-rowid db)))))
+          (sqlite-reset find-tag-statement)
+
+          result))
 
       (for-each
        (match-lambda
          ((key . value)
-          (sqlite-reset build-tags-statement)
           (sqlite-bind-arguments build-tags-statement
                                  #:build_id build-id
                                  #:tag_id (tag->id key value))
-          (sqlite-step build-tags-statement)))
+          (sqlite-step build-tags-statement)
+          (sqlite-reset build-tags-statement)))
        tags)))
 
   (define (handle-inserting-unprocessed-hook-event db build-id)
@@ -748,6 +751,7 @@ WHERE output IN (
        #:build_id build-id)
 
       (sqlite-step statement)
+      (sqlite-reset statement)
       #t))
 
   (define (store-output-metadata
@@ -1550,6 +1554,7 @@ GROUP BY builds_with_derived_priority.uuid"
                        result)
                      (make-hash-table 10000)
                      statement)))
+        (sqlite-reset statement)
 
         result)))
 
