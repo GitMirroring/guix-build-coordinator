@@ -138,7 +138,6 @@
                (db-open database-file)))
           (sqlite-exec db "PRAGMA journal_mode=WAL;")
           (sqlite-exec db "PRAGMA busy_timeout = 5000;")
-          (sqlite-exec db "PRAGMA wal_autocheckpoint = -1;")
           (list db)))
 
       ;; SQLite doesn't support parallel writes
