@@ -77,12 +77,19 @@
                               (cons arg
                                     (or (assq-ref result 'systems)
                                         '()))
-                              (alist-delete 'systems result))))))
+                              (alist-delete 'systems result))))
+        (option '("metrics-file") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'metrics-file
+                              arg
+                              result)))))
 
 (define %option-defaults
   `((coordinator         . "http://localhost:8745")
     (max-parallel-builds . 1)
-    (systems             . (,guix-config:%system))))
+    (systems             . (,guix-config:%system))
+    (metrics-file
+     . "/var/lib/prometheus/node-exporter/guix-build-coordinator-agent.prom")))
 
 (define (parse-options options defaults args)
   (args-fold
@@ -107,4 +114,5 @@
              (or (assq-ref opts 'derivation-substitute-urls)
                  (assq-ref opts 'substitute-urls))
              (or (assq-ref opts 'non-derivation-substitute-urls)
-                 (assq-ref opts 'substitute-urls))))
+                 (assq-ref opts 'substitute-urls))
+             (assq-ref opts 'metrics-file)))
