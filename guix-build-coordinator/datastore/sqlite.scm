@@ -1527,16 +1527,16 @@ UNION
   SELECT builds.uuid, builds.derivation_name,
          max(builds.priority, builds_with_derived_priority.derived_priority)
   FROM builds_with_derived_priority
-  INNER JOIN derivation_inputs
-    ON builds_with_derived_priority.derivation_name =
-       derivation_inputs.derivation_name
   INNER JOIN derivation_outputs
-    ON derivation_inputs.derivation_output_id = derivation_outputs.id
+    ON builds_with_derived_priority.derivation_name =
+       derivation_outputs.derivation_name
   INNER JOIN derivation_outputs AS all_derivation_outputs
     ON all_derivation_outputs.output = derivation_outputs.output
+  INNER JOIN derivation_inputs
+    ON derivation_inputs.derivation_output_id = all_derivation_outputs.id
   INNER JOIN builds
     ON builds.processed = 0
-   AND builds.derivation_name = all_derivation_outputs.derivation_name
+   AND builds.derivation_name = derivation_inputs.derivation_name
 )
 SELECT builds_with_derived_priority.uuid, MAX(derived_priority)
 FROM builds_with_derived_priority
