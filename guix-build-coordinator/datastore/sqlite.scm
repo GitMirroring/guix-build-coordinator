@@ -102,7 +102,7 @@
      (make-worker-thread-channel
       (lambda ()
         (let ((db
-               (db-open database-file)))
+               (db-open database-file #:write? #f)))
           (sqlite-exec db "PRAGMA journal_mode=WAL;")
           (sqlite-exec db "PRAGMA busy_timeout = 5000;")
           (list db)))
@@ -2135,9 +2135,12 @@ WHERE build_results.build_id = :build_id"
 
          result)))))
 
-(define (db-open database)
+(define* (db-open database
+                  #:key (write? #t))
   (define flags
-    (list SQLITE_OPEN_READWRITE
+    (list (if write?
+              SQLITE_OPEN_READWRITE
+              SQLITE_OPEN_READONLY)
           SQLITE_OPEN_NOMUTEX))
 
   (unless (file-exists? database)
