@@ -174,7 +174,8 @@
 (define (priority-for-derivation type system target)
   (cond
    ((eq? type 'channel-instance)
-    (if (string=? system "x86_64-linux")
+    (if (and (string=? system "x86_64-linux")
+             (string=? target "none"))
         1000
         500))
    ((eq? type 'package)
