@@ -156,6 +156,7 @@
                                    process-job)))
     (let ((details (submit-status coordinator-uri uuid password 'idle
                                   #:log (build-log-procedure
+                                         lgr
                                          (assoc-ref build "uuid")))))
       (for-each
        (lambda (job-args)
