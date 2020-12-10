@@ -2019,6 +2019,19 @@ WHERE agent_id = :agent_id"
                   (allocate-several-builds db
                                            agent-id
                                            (- target-count start-count))))
+             (unless (null? new-builds)
+               (let ((allocation-plan-metric
+                      (metrics-registry-fetch-metric
+                       (slot-ref datastore 'metrics-registry)
+                       "build_allocation_plan_total")))
+                 (metric-set allocation-plan-metric
+                             (assoc-ref
+                              (datastore-count-build-allocation-plan-entries
+                               datastore)
+                              agent-id)
+                             #:label-values
+                             `((agent_id . ,agent-id)))))
+
              ;; Previously allocate builds just returned newly allocated
              ;; builds, but if max-builds is provided, return all the
              ;; builds. This means the agent can handle this in a idempotent
