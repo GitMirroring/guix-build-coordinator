@@ -2025,10 +2025,11 @@ WHERE agent_id = :agent_id"
                        (slot-ref datastore 'metrics-registry)
                        "build_allocation_plan_total")))
                  (metric-set allocation-plan-metric
-                             (assoc-ref
-                              (datastore-count-build-allocation-plan-entries
-                               datastore)
-                              agent-id)
+                             (or (assoc-ref
+                                  (datastore-count-build-allocation-plan-entries
+                                   datastore)
+                                  agent-id)
+                                 0)
                              #:label-values
                              `((agent_id . ,agent-id)))))
 
