@@ -420,7 +420,10 @@
                       (make-exception-with-message "timeout allocating builds"))
                      (allocate-builds build-coordinator))
                    (metric-increment success-counter-metric))))
-             #:unwind? #t))))))
+             #:unwind? #t))
+         #:buckets ((@@ (prometheus) exponential-histogram-buckets) ; TODO
+                    #:start 1
+                    #:end (* 30 60)))))))
 
   (parameterize (((@@ (fibers internal) current-fiber) #f))
     (call-with-new-thread
