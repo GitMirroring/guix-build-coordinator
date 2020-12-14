@@ -346,7 +346,7 @@
           datastore
           #:key
           (planned-builds-for-agent-limit 512)
-          (builds-created-after "datetime('now', '-14 days')")
+          (builds-created-after "datetime('now', '-60 days')")
           metrics-registry)
   (define (log . args)
     (when #f
