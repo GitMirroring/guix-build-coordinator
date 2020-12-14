@@ -179,7 +179,8 @@
         1000
         500))
    ((eq? type 'package)
-    (if (string=? system "x86_64-linux")
+    (if (and (string=? system "x86_64-linux")
+             (string=? target "none"))
         500
         0))
    (else
