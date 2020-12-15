@@ -350,7 +350,10 @@ but the guix-daemon claims it's unavailable")
                                             " - " output))
                                          unavailable-outputs)))
 
-                          unavailable-outputs)))))))))
+                          (if (null? unavailable-outputs) ; TODO This probably
+                                                          ; shouldn't happen
+                              missing-files
+                              unavailable-outputs))))))))))
 
   (define (delete-outputs derivation)
     (let* ((outputs (derivation-outputs derivation))
