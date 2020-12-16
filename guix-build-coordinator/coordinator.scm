@@ -45,7 +45,8 @@
   #:use-module (guix-build-coordinator build-allocator)
   #:use-module (guix-build-coordinator agent-messaging http server)
   #:use-module (guix-build-coordinator client-communication)
-  #:export (agent-error?
+  #:export (make-agent-error            ; TODO Remove export once unused
+            agent-error?
             agent-error-details
 
             make-build-coordinator
@@ -61,6 +62,7 @@
             run-coordinator-service
 
             submit-build
+            cancel-build
             new-agent
             new-agent-password
             fetch-builds
@@ -312,6 +314,11 @@
                (trigger-build-allocation build-coordinator)
 
                `((build-submitted . ,uuid))))))))
+
+(define (cancel-build build-coordinator uuid)
+  (datastore-cancel-build
+   (build-coordinator-datastore build-coordinator)
+   uuid))
 
 (define* (new-agent datastore
                     #:key

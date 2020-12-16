@@ -520,6 +520,10 @@ but the guix-daemon claims it's unavailable")
                 (log-msg lgr 'WARN
                          build-id ": coordinator indicates this build is already marked as processed")
                 #t)
+               ((string=? details "cannot_store_result_for_canceled_build")
+                (log-msg lgr 'WARN
+                         build-id ": coordinator indicates this build is now canceled")
+                #t)
                ((string=? details "missing_build_log_file")
                 ;; Retry submitting the log file
                 (agent-submit-log-file lgr uuid coordinator-uri password

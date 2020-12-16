@@ -224,10 +224,14 @@
        (simple-format #t "derivation name: ~A
 priority:        ~A
 processed?:      ~A
+canceled?:       ~A
 "
                       (assoc-ref build-details "derivation-name")
                       (assoc-ref build-details "priority")
                       (if (assoc-ref build-details "processed")
+                          "yes"
+                          "no")
+                      (if (assoc-ref build-details "canceled")
                           "yes"
                           "no"))
 
@@ -310,6 +314,17 @@ processed?:      ~A
            (assoc-ref build "blocked_count")
            (assoc-ref build "derivation_name")))
         (vector->list (assoc-ref response "builds"))))))
+  (("build" "cancel" rest ...)
+   (let ((opts (parse-options (append %build-options
+                                      %base-options)
+                              (append %build-option-defaults
+                                      %client-option-defaults
+                                      %base-option-defaults)
+                              rest)))
+     (match (assq-ref opts 'arguments)
+       ((build-id)
+        (send-cancel-build-request (assq-ref opts 'coordinator)
+                                   build-id)))))
   (("build" rest ...)
    (let ((opts (parse-options (append %build-options
                                       %base-options)

@@ -40,6 +40,7 @@
   #:export (start-client-request-server
 
             send-submit-build-request
+            send-cancel-build-request
             request-build-details
             request-output-details
             request-agents-list
@@ -136,6 +137,10 @@
              `(,@build-details
                (derivation-inputs . ,(list->vector derivation-inputs))
                (setup-failures    . ,(list->vector setup-failures))))))))
+      (('POST "build" uuid "cancel")
+       (cancel-build build-coordinator uuid)
+       (render-json
+        `((result . "build-canceled"))))
       (('GET "builds" "blocking")
        (render-json
         `((builds
@@ -313,6 +318,13 @@
                                             `((key   . ,key)
                                               (value . ,value))))
                                          tags))))))))
+
+(define (send-cancel-build-request
+         coordinator-uri
+         build-id)
+  (send-request coordinator-uri
+                'POST
+                (string-append "/build/" build-id "/cancel")))
 
 (define (request-build-details coordinator-uri
                                uuid)

@@ -4,6 +4,7 @@
   #:use-module (ice-9 match)
   #:use-module (ice-9 format)
   #:use-module (ice-9 threads)
+  #:use-module (ice-9 exceptions)
   #:use-module (sqlite3)
   #:use-module (fibers)
   #:use-module (prometheus)
@@ -23,6 +24,7 @@
             datastore-list-failed-builds-with-blocking-count
             datastore-list-builds-for-derivation-recursive-inputs
             datastore-store-build
+            datastore-cancel-build
             datastore-count-builds
             datastore-for-each-build
             datastore-find-build
@@ -660,6 +662,65 @@ INSERT INTO build_tags (build_id, tag_id) VALUES (:build_id, :tag_id)"
                                 derivation-name))))
   #t)
 
+(define-method (datastore-cancel-build
+                (datastore <sqlite-datastore>)
+                uuid)
+  (define (update-build-allocation-plan-metrics)
+    (let ((allocation-plan-metric
+           (metrics-registry-fetch-metric
+            (slot-ref datastore 'metrics-registry)
+            "build_allocation_plan_total")))
+      (for-each
+       (match-lambda
+         ((agent-id . count)
+          (metric-set allocation-plan-metric
+                      count
+                      #:label-values
+                      `((agent_id . ,agent-id)))))
+       (datastore-count-build-allocation-plan-entries datastore))))
+
+  (datastore-call-with-transaction
+   datastore
+   (lambda (db)
+     (let ((build-details (datastore-find-build datastore uuid)))
+       (when (assq-ref build-details 'canceled)
+         (raise-exception
+          (make-exception-with-message
+           "cannot cancel and already canceled build")))
+
+       (when (assq-ref build-details 'processed)
+         (raise-exception
+          (make-exception-with-message
+           "cannot cancel and already processed build")))
+
+       (let ((statement (sqlite-prepare
+                         db
+                         "
+UPDATE builds SET canceled = 1 WHERE uuid = :uuid"
+                         #:cache? #t)))
+         (sqlite-bind-arguments
+          statement
+          #:uuid uuid)
+
+         (sqlite-step statement)
+         (sqlite-reset statement)))
+
+     (let ((statement (sqlite-prepare
+                       db
+                       "
+DELETE FROM build_allocation_plan WHERE build_id = :build_id"
+                       #:cache? #t)))
+       (sqlite-bind-arguments
+        statement
+        #:build_id uuid)
+
+       (sqlite-step statement)
+       (sqlite-reset statement)
+
+       (unless (eq? 0 (changes-count db))
+         (update-build-allocation-plan-metrics)))))
+  #t)
+
 (define-method (datastore-count-build-results
                 (datastore <sqlite-datastore>))
   (call-with-worker-thread
@@ -809,20 +870,43 @@ VALUES "
          "build-failure")
      (list build-id)))
 
-  (datastore-call-with-transaction
-   datastore
-   (lambda (db)
-     (insert-build-result db build-id agent-id result failure-reason)
-     (remove-build-allocation db build-id agent-id)
-     (mark-build-as-processed db build-id end-time)
-     ;; This logic should be part of the coordinator, but it's here to be
-     ;; inside the transaction
-     (handle-inserting-unprocessed-hook-event db build-id result)
-     (when (string=? result "success")
-       (delete-relevant-outputs-from-unbuilt-outputs db build-id))
-     (when output-metadata
-       (store-output-metadata db build-id output-metadata)))
-   #:duration-metric-name "store_build_result")
+  ;; Work around module circular dependency issues
+  (define make-agent-error
+    (lambda args
+      (let ((module (resolve-interface
+                               '(guix-build-coordinator coordinator))))
+        (apply (module-ref module 'make-agent-error)
+               args))))
+
+  (let ((exception
+         (datastore-call-with-transaction
+          datastore
+          (lambda (db)
+            (let ((build-details (datastore-find-build datastore build-id)))
+              (if
+               (assq-ref build-details 'canceled)
+               (begin
+                 (remove-build-allocation db build-id agent-id)
+
+                 (make-agent-error
+                  'cannot_store_result_for_canceled_build))
+               (begin
+                 (insert-build-result db build-id agent-id result failure-reason)
+                 (remove-build-allocation db build-id agent-id)
+                 (mark-build-as-processed db build-id end-time)
+                 ;; This logic should be part of the coordinator, but it's
+                 ;; here to be inside the transaction
+                 (handle-inserting-unprocessed-hook-event db build-id result)
+                 (when (string=? result "success")
+                   (delete-relevant-outputs-from-unbuilt-outputs db build-id))
+                 (when output-metadata
+                   (store-output-metadata db build-id output-metadata))
+
+                 #f))))
+          #:duration-metric-name "store_build_result")))
+    (when exception
+      ;; Raise the exception here to avoid aborting the transaction
+      (raise-exception exception)))
 
   (metric-increment
    (metrics-registry-fetch-metric (slot-ref datastore 'metrics-registry)
@@ -1078,7 +1162,7 @@ SELECT uuid FROM builds ORDER BY uuid"
             (sqlite-prepare
              db
              "
-SELECT uuid, derivation_name, priority, processed, created_at, end_time
+SELECT uuid, derivation_name, priority, processed, canceled, created_at, end_time
 FROM builds
 WHERE uuid = :uuid"
              #:cache? #t)))
@@ -1089,7 +1173,8 @@ WHERE uuid = :uuid"
 
        (let ((result
               (match (sqlite-step statement)
-                (#(uuid derivation_name priority processed created_at end_time)
+                (#(uuid derivation_name priority processed canceled
+                        created_at end_time)
                  `((uuid            . ,uuid)
                    (derivation-name . ,derivation_name)
                    (priority        . ,priority)
@@ -1098,6 +1183,11 @@ WHERE uuid = :uuid"
                                         ((= 1 processed) #t)
                                         (else
                                          (error "unknown processed value"))))
+                   (canceled        . ,(cond
+                                        ((= 0 canceled) #f)
+                                        ((= 1 canceled) #t)
+                                        (else
+                                         (error "unknown canceled value"))))
                    (created-at      . ,(if (string? created_at)
                                            (match (strptime "%F %T" created_at)
                                              ((parts . _) parts))
@@ -1439,6 +1529,7 @@ SELECT uuid, derivation_name, priority FROM builds WHERE processed = 1"
 SELECT uuid, derivation_name, priority
 FROM builds
 WHERE processed = 0
+  AND canceled = 0
 ORDER BY priority DESC"
              #:cache? #t)))
 
@@ -1471,6 +1562,7 @@ CREATE TEMP TABLE unprocessed_builds AS
 SELECT uuid
 FROM builds
 WHERE processed = 0
+  AND canceled = 0
 "
              (if created-after
                  (simple-format
@@ -1869,6 +1961,7 @@ INNER JOIN build_allocation_agent_requested_systems
  AND build_allocation_agent_requested_systems.system = derivations.system
 WHERE build_allocation_plan.agent_id = :agent_id
   AND builds.processed = 0
+  AND builds.canceled = 0
   AND builds.uuid NOT IN (SELECT build_id FROM allocated_builds)
 ORDER BY build_allocation_plan.ordering DESC"
             #:cache? #t))

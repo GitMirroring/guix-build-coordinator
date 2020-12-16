@@ -15,6 +15,7 @@
 (re-export datastore-call-with-transaction)
 (re-export datastore-store-derivation)
 (re-export datastore-store-build)
+(re-export datastore-cancel-build)
 (re-export datastore-new-agent)
 (re-export datastore-list-agents)
 (re-export datastore-find-agent)
