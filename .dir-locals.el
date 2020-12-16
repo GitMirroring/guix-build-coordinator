@@ -8,6 +8,7 @@
   (indent-tabs-mode)
   (eval put 'make-parameter 'scheme-indent-function 1)
   (eval put 'with-db-worker-thread 'scheme-indent-function 1)
+  (eval put 'with-time-logging 'scheme-indent-function 1)
   (eval put 'with-timeout 'scheme-indent-function 1)
   (eval . (put 'call-with-lzip-output-port 'scheme-indent-function 1))
   (eval . (put 'with-store 'scheme-indent-function 1))))
