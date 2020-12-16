@@ -417,36 +417,47 @@ canceled?:       ~A
                                (append %service-option-defaults
                                        %base-option-defaults)
                                arguments))
-          (metrics-registry (make-metrics-registry
-                             #:namespace
-                             "guixbuildcoordinator"))
-          (datastore (database-uri->datastore
-                      (assq-ref opts 'database)
-                      #:metrics-registry metrics-registry))
-          (hooks
-           `((build-submitted      . ,(assq-ref opts 'build-submitted-hook))
-             (build-started        . ,(assq-ref opts 'build-started-hook))
-             (build-success        . ,(assq-ref opts 'build-success-hook))
-             (build-failure        . ,(assq-ref opts 'build-failure-hook))
-             (build-missing-inputs . ,(assq-ref opts 'build-missing-inputs-hook))))
-          (hooks-with-defaults
-           `(,@(filter cdr hooks)
-             ,@(remove (match-lambda
-                         ((name . _) (assq-ref hooks name)))
-                       %default-hooks)))
-          (build-coordinator (make-build-coordinator
-                              #:datastore datastore
-                              #:hooks hooks-with-defaults
-                              #:metrics-registry metrics-registry
-                              #:allocation-strategy
-                              (assq-ref opts 'allocation-strategy))))
+          (unknown-arguments
+           (or (assq-ref opts 'arguments)
+               '())))
 
-     (parameterize ((%show-error-details
-                     (assoc-ref opts 'show-error-details)))
+     (unless (null? unknown-arguments)
+       (simple-format (current-error-port)
+                      "unknown arguments: ~A\n"
+                      unknown-arguments)
 
-       (run-coordinator-service
-        build-coordinator
-        #:update-datastore? (assoc-ref opts 'update-database)
-        #:pid-file (assq-ref opts 'pid-file)
-        #:agent-communication-uri (assq-ref opts 'agent-communication)
-        #:client-communication-uri (assq-ref opts 'client-communication))))))
+       (exit 1))
+
+     (let* ((metrics-registry (make-metrics-registry
+                               #:namespace
+                               "guixbuildcoordinator"))
+            (datastore (database-uri->datastore
+                        (assq-ref opts 'database)
+                        #:metrics-registry metrics-registry))
+            (hooks
+             `((build-submitted      . ,(assq-ref opts 'build-submitted-hook))
+               (build-started        . ,(assq-ref opts 'build-started-hook))
+               (build-success        . ,(assq-ref opts 'build-success-hook))
+               (build-failure        . ,(assq-ref opts 'build-failure-hook))
+               (build-missing-inputs . ,(assq-ref opts 'build-missing-inputs-hook))))
+            (hooks-with-defaults
+             `(,@(filter cdr hooks)
+               ,@(remove (match-lambda
+                           ((name . _) (assq-ref hooks name)))
+                         %default-hooks)))
+            (build-coordinator (make-build-coordinator
+                                #:datastore datastore
+                                #:hooks hooks-with-defaults
+                                #:metrics-registry metrics-registry
+                                #:allocation-strategy
+                                (assq-ref opts 'allocation-strategy))))
+
+       (parameterize ((%show-error-details
+                       (assoc-ref opts 'show-error-details)))
+
+         (run-coordinator-service
+          build-coordinator
+          #:update-datastore? (assoc-ref opts 'update-database)
+          #:pid-file (assq-ref opts 'pid-file)
+          #:agent-communication-uri (assq-ref opts 'agent-communication)
+          #:client-communication-uri (assq-ref opts 'client-communication)))))))
