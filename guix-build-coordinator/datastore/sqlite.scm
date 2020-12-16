@@ -67,6 +67,7 @@
             datastore-agent-for-build
             datastore-count-build-allocation-plan-entries
             datastore-replace-build-allocation-plan
+            datastore-remove-build-from-allocation-plan
             datastore-count-allocated-builds
             datastore-agent-requested-systems
             datastore-update-agent-requested-systems
@@ -645,6 +646,25 @@ INSERT INTO build_tags (build_id, tag_id) VALUES (:build_id, :tag_id)"
 (define-method (datastore-cancel-build
                 (datastore <sqlite-datastore>)
                 uuid)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-writer-thread-channel)
+   (lambda (db)
+     (let ((statement (sqlite-prepare
+                       db
+                       "
+UPDATE builds SET canceled = 1 WHERE uuid = :uuid"
+                       #:cache? #t)))
+       (sqlite-bind-arguments
+        statement
+        #:uuid uuid)
+
+       (sqlite-step statement)
+       (sqlite-reset statement))))
+  #t)
+
+(define-method (datastore-remove-build-from-allocation-plan
+                (datastore <sqlite-datastore>)
+                uuid)
   (define (update-build-allocation-plan-metrics)
     (let ((allocation-plan-metric
            (metrics-registry-fetch-metric
@@ -659,32 +679,9 @@ INSERT INTO build_tags (build_id, tag_id) VALUES (:build_id, :tag_id)"
                       `((agent_id . ,agent-id)))))
        (datastore-count-build-allocation-plan-entries datastore))))
 
-  (datastore-call-with-transaction
-   datastore
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-writer-thread-channel)
    (lambda (db)
-     (let ((build-details (datastore-find-build datastore uuid)))
-       (when (assq-ref build-details 'canceled)
-         (raise-exception
-          (make-exception-with-message
-           "cannot cancel and already canceled build")))
-
-       (when (assq-ref build-details 'processed)
-         (raise-exception
-          (make-exception-with-message
-           "cannot cancel and already processed build")))
-
-       (let ((statement (sqlite-prepare
-                         db
-                         "
-UPDATE builds SET canceled = 1 WHERE uuid = :uuid"
-                         #:cache? #t)))
-         (sqlite-bind-arguments
-          statement
-          #:uuid uuid)
-
-         (sqlite-step statement)
-         (sqlite-reset statement)))
-
      (let ((statement (sqlite-prepare
                        db
                        "

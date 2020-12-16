@@ -350,9 +350,25 @@
                `((build-submitted . ,build-id))))))))
 
 (define (cancel-build build-coordinator uuid)
-  (datastore-cancel-build
-   (build-coordinator-datastore build-coordinator)
-   uuid))
+  (define datastore (build-coordinator-datastore build-coordinator))
+
+  (datastore-call-with-transaction
+   datastore
+   (lambda (db)
+     (let ((build-details (datastore-find-build datastore uuid)))
+       (when (assq-ref build-details 'canceled)
+         (raise-exception
+          (make-exception-with-message
+           "cannot cancel and already canceled build")))
+
+       (when (assq-ref build-details 'processed)
+         (raise-exception
+          (make-exception-with-message
+           "cannot cancel and already processed build"))))
+
+     (datastore-remove-build-from-allocation-plan datastore uuid)
+     (datastore-cancel-build datastore uuid)))
+  #t)
 
 (define* (new-agent datastore
                     #:key
