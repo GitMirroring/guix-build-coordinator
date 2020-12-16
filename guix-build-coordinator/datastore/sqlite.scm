@@ -23,11 +23,12 @@
             datastore-list-related-derivations-with-no-build-for-outputs
             datastore-list-failed-builds-with-blocking-count
             datastore-list-builds-for-derivation-recursive-inputs
-            datastore-store-build
+            datastore-insert-build
             datastore-cancel-build
             datastore-count-builds
             datastore-for-each-build
             datastore-find-build
+            datastore-insert-build-tags
             datastore-fetch-build-tags
             datastore-find-build-result
             datastore-find-build-derivation-system
@@ -58,6 +59,7 @@
             datastore-list-processed-builds
             datastore-list-unprocessed-builds
             datastore-fetch-build-ids-and-propagated-priorities-for-unprocessed-builds
+            datastore-insert-unprocessed-hook-event
             datastore-count-unprocessed-hook-events
             datastore-list-unprocessed-hook-events
             datastore-delete-unprocessed-hook-event
@@ -585,81 +587,59 @@ INNER JOIN related_derivations
 
          result)))))
 
-(define-method (datastore-store-build
+(define-method (datastore-insert-build-tags
                 (datastore <sqlite-datastore>)
-                derivation-name
-                uuid
-                priority
+                build-id
                 tags)
-  (define (insert-tags db build-id tags)
-    (let ((insert-tag-statement
-           (sqlite-prepare
-            db
-            "
-INSERT INTO tags (\"key\", \"value\") VALUES (:tagkey, :tagvalue)"
-            #:cache? #t))
-          (find-tag-statement
-           (sqlite-prepare
-            db
-            "
-SELECT id FROM tags WHERE key = :tag_key AND value = :tag_value"
-            #:cache? #t))
-          (build-tags-statement
-           (sqlite-prepare
-            db
-            "
-INSERT INTO build_tags (build_id, tag_id) VALUES (:build_id, :tag_id)"
-            #:cache? #t)))
-
-      (define (tag->id key value)
-        (sqlite-bind-arguments find-tag-statement
-                               #:tag_key key
-                               #:tag_value value)
-        (let ((result
-               (match (sqlite-step find-tag-statement)
-                 (#(id) id)
-                 (#f
-                  (sqlite-bind-arguments insert-tag-statement
-                                         #:tagkey key
-                                         #:tagvalue value)
-                  (sqlite-step insert-tag-statement)
-                  (sqlite-reset insert-tag-statement)
-                  (last-insert-rowid db)))))
-          (sqlite-reset find-tag-statement)
-
-          result))
-
-      (for-each
-       (match-lambda
-         ((key . value)
-          (sqlite-bind-arguments build-tags-statement
-                                 #:build_id build-id
-                                 #:tag_id (tag->id key value))
-          (sqlite-step build-tags-statement)
-          (sqlite-reset build-tags-statement)))
-       tags)))
-
-  (define (handle-inserting-unprocessed-hook-event db build-id)
-    (insert-unprocessed-hook-event
-     db
-     "build-submitted"
-     (list build-id)))
-
-  (datastore-call-with-transaction
-   datastore
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-writer-thread-channel)
    (lambda (db)
-     (insert-build db uuid derivation-name priority)
-     (handle-inserting-unprocessed-hook-event db uuid)
-     (unless (null? tags)
-       (insert-tags db uuid tags)))
-   #:duration-metric-name "store_build")
+     (let ((insert-tag-statement
+            (sqlite-prepare
+             db
+             "
+INSERT INTO tags (\"key\", \"value\") VALUES (:tagkey, :tagvalue)"
+             #:cache? #t))
+           (find-tag-statement
+            (sqlite-prepare
+             db
+             "
+SELECT id FROM tags WHERE key = :tag_key AND value = :tag_value"
+             #:cache? #t))
+           (build-tags-statement
+            (sqlite-prepare
+             db
+             "
+INSERT INTO build_tags (build_id, tag_id) VALUES (:build_id, :tag_id)"
+             #:cache? #t)))
 
-  (metric-increment
-   (metrics-registry-fetch-metric (slot-ref datastore 'metrics-registry)
-                                  "builds_total")
-   #:label-values `((system . ,(datastore-find-derivation-system
-                                datastore
-                                derivation-name))))
+       (define (tag->id key value)
+         (sqlite-bind-arguments find-tag-statement
+                                #:tag_key key
+                                #:tag_value value)
+         (let ((result
+                (match (sqlite-step find-tag-statement)
+                  (#(id) id)
+                  (#f
+                   (sqlite-bind-arguments insert-tag-statement
+                                          #:tagkey key
+                                          #:tagvalue value)
+                   (sqlite-step insert-tag-statement)
+                   (sqlite-reset insert-tag-statement)
+                   (last-insert-rowid db)))))
+           (sqlite-reset find-tag-statement)
+
+           result))
+
+       (for-each
+        (match-lambda
+          ((key . value)
+           (sqlite-bind-arguments build-tags-statement
+                                  #:build_id build-id
+                                  #:tag_id (tag->id key value))
+           (sqlite-step build-tags-statement)
+           (sqlite-reset build-tags-statement)))
+        tags))))
   #t)
 
 (define-method (datastore-cancel-build
@@ -1661,6 +1641,17 @@ GROUP BY builds_with_derived_priority.uuid"
        (values propagated-priorities
                unprocessed-build-ids)))
    #:readonly? #t))
+
+(define-method (datastore-insert-unprocessed-hook-event
+                (datastore <sqlite-datastore>)
+                event
+                arguments)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-writer-thread-channel)
+   (lambda (db)
+     (insert-unprocessed-hook-event db
+                                    event
+                                    arguments))))
 
 (define (insert-unprocessed-hook-event
          db
@@ -2694,23 +2685,29 @@ INSERT INTO derivation_outputs (derivation_name, name, output) VALUES "
                  derivation-outputs))
   #t)
 
-(define (insert-build db uuid derivation-name priority)
-  (let ((statement
-         (sqlite-prepare
-          db
-          "
+(define-method (datastore-insert-build
+                (datastore <sqlite-datastore>)
+                uuid derivation-name priority)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-writer-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
 INSERT INTO builds (uuid, derivation_name, priority, created_at)
 VALUES (:uuid, :derivation_name, :priority, datetime('now'))"
-          #:cache? #t)))
+             #:cache? #t)))
 
-    (sqlite-bind-arguments
-     statement
-     #:uuid uuid
-     #:derivation_name derivation-name
-     #:priority priority)
+       (sqlite-bind-arguments
+        statement
+        #:uuid uuid
+        #:derivation_name derivation-name
+        #:priority priority)
 
-    (sqlite-step statement)
-    (sqlite-reset statement)))
+       (sqlite-step statement)
+       (sqlite-reset statement))))
+  #t)
 
 (define (insert-agent db uuid description)
   (let ((statement

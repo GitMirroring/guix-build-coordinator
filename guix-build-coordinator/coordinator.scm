@@ -277,6 +277,55 @@
            (not (null? builds-for-output))))
        (datastore-find-derivation-outputs datastore derivation-file))))
 
+  (define (store-build derivation-name
+                       uuid
+                       priority
+                       tags)
+    (datastore-insert-build datastore
+                            derivation-name
+                            uuid
+                            priority)
+    (datastore-insert-unprocessed-hook-event datastore
+                                             "build-submitted"
+                                             (list uuid))
+    (unless (null? tags)
+      (datastore-insert-build-tags datastore
+                                   uuid
+                                   tags))
+    #t)
+
+  (define build-id
+    (or requested-uuid
+        (random-v4-uuid)))
+
+  (define (perform-datastore-changes)
+    ;; Actually create a build
+    (when ensure-all-related-derivation-outputs-have-builds?
+      (let ((derivations-lacking-builds
+             (datastore-list-related-derivations-with-no-build-for-outputs
+              datastore
+              derivation-file)))
+        (for-each
+         (lambda (related-derivation)
+           (let ((related-uuid (random-v4-uuid)))
+             (simple-format #t "submtiting ~A for related ~A\n"
+                            related-uuid
+                            related-derivation)
+             (store-build related-derivation
+                          related-uuid
+                          ;; Let the scheduler take care of
+                          ;; the prioritisation
+                          0
+                          tags)))
+         derivations-lacking-builds)))
+
+    (store-build derivation-file
+                 build-id
+                 priority
+                 tags)
+
+    #t)
+
   (call-with-duration-metric
    (build-coordinator-metrics-registry build-coordinator)
    "coordinator_submit_build_duration_seconds"
@@ -287,41 +336,18 @@
          (if (and ignore-if-build-for-outputs-exists?
                   (build-for-output-already-exists?))
              '((no-build-submitted . build-already-exists-for-a-output))
-
-             ;; Actually create a build
-             (let ((uuid (or requested-uuid (random-v4-uuid))))
-               (when ensure-all-related-derivation-outputs-have-builds?
-                 (let ((derivations-lacking-builds
-                        (datastore-list-related-derivations-with-no-build-for-outputs
-                         datastore
-                         derivation-file)))
-                   (for-each
-                    (lambda (related-derivation)
-                      (let ((related-uuid (random-v4-uuid)))
-                        (simple-format #t "submtiting ~A for related ~A\n"
-                                       related-uuid
-                                       related-derivation)
-                        (datastore-store-build datastore
-                                               related-derivation
-                                               related-uuid
-                                               ;; Let the scheduler take care of
-                                               ;; the prioritisation
-                                               0
-                                               tags)))
-                    derivations-lacking-builds)))
-
-               (datastore-store-build datastore
-                                      derivation-file
-                                      uuid
-                                      priority
-                                      tags)
+             (begin
+               (datastore-call-with-transaction datastore
+                                                perform-datastore-changes
+                                                #:duration-metric-name
+                                                "store_build")
 
                (build-coordinator-prompt-hook-processing-for-event
                 build-coordinator
                 'build-submitted)
                (trigger-build-allocation build-coordinator)
 
-               `((build-submitted . ,uuid))))))))
+               `((build-submitted . ,build-id))))))))
 
 (define (cancel-build build-coordinator uuid)
   (datastore-cancel-build
