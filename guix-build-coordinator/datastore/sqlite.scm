@@ -2593,8 +2593,7 @@ INSERT INTO derivation_outputs (derivation_name, name, output) VALUES "
     ";"))
 
   (for-each (lambda (output)
-              (unless (with-time-logging "output-has-successful-build?"
-                        (output-has-successful-build? output))
+              (unless (output-has-successful-build? output)
                 (insert-into-unbuilt-outputs output)))
             (map (match-lambda
                    ((_ . derivation-output)
