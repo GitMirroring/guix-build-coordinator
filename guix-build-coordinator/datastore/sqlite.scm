@@ -87,6 +87,7 @@
     (run-sqitch database-file))
 
   (let ((db (db-open database-file)))
+    (sqlite-exec db "PRAGMA journal_mode=WAL;")
     (sqlite-exec db "PRAGMA optimize;")
     (sqlite-exec db "PRAGMA wal_checkpoint(TRUNCATE);")
     (sqlite-close db))
@@ -103,7 +104,6 @@
       (lambda ()
         (let ((db
                (db-open database-file #:write? #f)))
-          (sqlite-exec db "PRAGMA journal_mode=WAL;")
           (sqlite-exec db "PRAGMA busy_timeout = 5000;")
           (list db)))
 
@@ -136,7 +136,6 @@
       (lambda ()
         (let ((db
                (db-open database-file)))
-          (sqlite-exec db "PRAGMA journal_mode=WAL;")
           (sqlite-exec db "PRAGMA busy_timeout = 5000;")
           (list db)))
 
