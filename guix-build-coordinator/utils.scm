@@ -549,7 +549,7 @@ References: ~a~%"
                (elapsed (time-difference end start)))
           (display
            (format #f
-                   "~a took ~a seconds~%"
+                   "~a took ~f seconds~%"
                    name
                    (+ (time-second elapsed)
                       (/ (time-nanosecond elapsed) 1e9))))
