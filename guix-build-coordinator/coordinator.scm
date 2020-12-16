@@ -24,6 +24,7 @@
   #:use-module (srfi srfi-26)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 match)
+  #:use-module (ice-9 format)
   #:use-module (ice-9 atomic)
   #:use-module (ice-9 threads)
   #:use-module (ice-9 exceptions)
@@ -137,7 +138,14 @@
         hooks))
 
   (let* ((lgr      (make <logger>))
-         (port-log (make <port-log> #:port (current-output-port)))
+         (port-log (make <port-log>
+                     #:port (current-output-port)
+                     #:formatter
+                     (lambda (lvl time str)
+                       (format #f "~a (~5a): ~a~%"
+                               (strftime "%F %H:%M:%S" (localtime time))
+                               lvl
+                               str))))
          (build-coordinator
           (make-build-coordinator-record datastore
                                          hooks
