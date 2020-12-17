@@ -282,8 +282,8 @@
                        priority
                        tags)
     (datastore-insert-build datastore
-                            derivation-name
                             uuid
+                            derivation-name
                             priority)
     (datastore-insert-unprocessed-hook-event datastore
                                              "build-submitted"
