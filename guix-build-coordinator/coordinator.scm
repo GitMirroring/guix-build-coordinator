@@ -298,7 +298,7 @@
     (or requested-uuid
         (random-v4-uuid)))
 
-  (define (perform-datastore-changes)
+  (define (perform-datastore-changes db)
     ;; Actually create a build
     (when ensure-all-related-derivation-outputs-have-builds?
       (let ((derivations-lacking-builds
