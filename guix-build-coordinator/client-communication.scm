@@ -19,6 +19,7 @@
 ;;; <http://www.gnu.org/licenses/>.
 
 (define-module (guix-build-coordinator client-communication)
+  #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-11)
   #:use-module (ice-9 format)
   #:use-module (ice-9 match)
@@ -134,7 +135,19 @@
                    datastore
                    (assq-ref build-details 'uuid)))))
             (render-json
-             `(,@build-details
+             `(,@(alist-delete
+                  'created-at
+                  (alist-delete
+                   'end-time
+                   build-details))
+               (created-at        . ,(strftime
+                                      "%F %T"
+                                      (assq-ref build-details 'created-at)))
+               (end-time          . ,(or (and=>
+                                          (assq-ref build-details 'end-time)
+                                          (lambda (time)
+                                            (strftime "%F %T" time)))
+                                         'null))
                (derivation-inputs . ,(list->vector derivation-inputs))
                (setup-failures    . ,(list->vector setup-failures))))))))
       (('POST "build" uuid "cancel")
