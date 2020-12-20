@@ -524,7 +524,13 @@
            (log-msg (build-coordinator-logger build-coordinator)
                     'DEBUG
                     "processing " event " event: " arguments)
-           (apply handler build-coordinator arguments)
+           (call-with-duration-metric
+            (build-coordinator-metrics-registry build-coordinator)
+            "hook_duration_seconds"
+            (lambda ()
+              (apply handler build-coordinator arguments))
+            #:labels '(event)
+            #:label-values `((event . ,event)))
            (log-msg (build-coordinator-logger build-coordinator)
                     'DEBUG
                     event " handler finished")
