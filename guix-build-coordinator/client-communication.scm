@@ -133,7 +133,9 @@
                             '())))
                   (datastore-list-setup-failures-for-build
                    datastore
-                   (assq-ref build-details 'uuid)))))
+                   (assq-ref build-details 'uuid))))
+                (tags
+                 (datastore-fetch-build-tags datastore uuid)))
             (render-json
              `(,@(alist-delete
                   'created-at
@@ -148,6 +150,7 @@
                                           (lambda (time)
                                             (strftime "%F %T" time)))
                                          'null))
+               (tags              . ,tags)
                (derivation-inputs . ,(list->vector derivation-inputs))
                (setup-failures    . ,(list->vector setup-failures))))))))
       (('POST "build" uuid "cancel")
