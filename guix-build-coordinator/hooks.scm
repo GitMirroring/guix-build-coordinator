@@ -132,9 +132,18 @@
                           port)))
 
              (when post-publish-hook
-               (post-publish-hook publish-directory
-                                  narinfo-filename
-                                  nar-filename)))))
+               (with-exception-handler
+                   (lambda (exn)
+                     ;; Rollback narinfo creation, to make this more
+                     ;; transactional
+                     (delete-file narinfo-location)
+
+                     (raise-exception exn))
+                 (lambda ()
+                   (post-publish-hook publish-directory
+                                      narinfo-filename
+                                      nar-filename))
+                 #:unwind? #t)))))
        (datastore-list-build-outputs datastore build-id)))))
 
 (define* (build-success-s3-publish-hook
