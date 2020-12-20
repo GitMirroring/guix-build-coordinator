@@ -179,6 +179,16 @@
                     #:description (assoc-ref body "description"))))
          (render-json
           `((agent-id . ,uuid)))))
+      (('GET "agent" agent-id)
+       (let ((agent-details (datastore-find-agent datastore agent-id)))
+         (render-json
+          `((id . ,agent-id)
+            ,@agent-details
+            (build_allocation_plan . ,(list->vector
+                                       (datastore-list-allocation-plan-builds
+                                        datastore
+                                        agent-id
+                                        2048))))))) ; TODO Do something with this
       (('POST "agent" agent-id "passwords")
        (let ((password (new-agent-password
                         datastore
