@@ -76,6 +76,26 @@
       #:port port))
    #:on-error 'backtrace))
 
+(define (request-query-parameters request)
+  (define (parse-query-string query)
+    "Parse and decode the URI query string QUERY and return an alist."
+    (let lp ((lst (map uri-decode (string-split query (char-set #\& #\=)))))
+      (match lst
+        ((key value . rest)
+         (cons (cons key value) (lp rest)))
+        (("") '())
+        (() '()))))
+
+  (let ((query (uri-query (request-uri request))))
+    (if (and query
+             (not (string-null? query)))
+        (map (match-lambda
+               ((name . value)
+                (cons (string->symbol name)
+                      value)))
+             (parse-query-string query))
+        '())))
+
 (define (controller request
                     method-and-path-components
                     raw-body
@@ -195,6 +215,64 @@
                         #:agent agent-id)))
          (render-json
           `((new-password . ,password)))))
+      (('GET "builds")
+       (let ((query-parameters (request-query-parameters request)))
+         (render-json
+          `((builds
+             . ,(list->vector
+                 (map
+                  (lambda (build-details)
+                    `(,@(alist-delete
+                         'created-at
+                         (alist-delete
+                          'end-time
+                          build-details))
+                      (created-at        . ,(strftime
+                                             "%F %T"
+                                             (assq-ref build-details 'created-at)))
+                      (end-time          . ,(or (and=>
+                                                 (assq-ref build-details 'end-time)
+                                                 (lambda (time)
+                                                   (strftime "%F %T" time)))
+                                                'null))
+                      (tags              . ,(datastore-fetch-build-tags
+                                             datastore
+                                             (assq-ref build-details 'uuid)))))
+                  (datastore-list-builds
+                   datastore
+                   #:tags
+                   (filter-map (match-lambda
+                                 ((key . value)
+                                  (if (eq? key 'tag)
+                                      (match (string-split value #\:)
+                                        ((tag-key tag-value)
+                                         (cons tag-key tag-value)))
+                                      #f)))
+                               query-parameters)
+                   #:not-tags
+                   (filter-map (match-lambda
+                                 ((key . value)
+                                  (if (eq? key 'not-tag)
+                                      (match (string-split value #\:)
+                                        ((tag-key tag-value)
+                                         (cons tag-key tag-value)))
+                                      #f)))
+                               query-parameters)
+                   #:processed
+                   (or (and=> (assq-ref query-parameters 'processed)
+                              (lambda (val)
+                                (string=? val "true")))
+                       'unset)
+                   #:canceled
+                   (or (and=> (assq-ref query-parameters 'canceled)
+                              (lambda (val)
+                                (string=? val "true")))
+                       'unset)
+                   #:limit
+                   (or (and=> (assq-ref query-parameters 'limit)
+                              (lambda (val)
+                                (string->number val)))
+                       1000)))))))))
       (('POST "builds")
        (let ((derivation-file (assoc-ref body "derivation")))
          (let ((derivation-database-entry
