@@ -1282,7 +1282,7 @@ WHERE builds.uuid = :build_id"
                (sqlite-prepare
                 db
                 "
-SELECT uuid, builds.derivation_name, priority, processed, result
+SELECT uuid, builds.derivation_name, priority, processed, canceled, result
 FROM builds
 INNER JOIN derivation_outputs
   ON builds.derivation_name = derivation_outputs.derivation_name
@@ -1298,11 +1298,18 @@ WHERE derivation_outputs.output = :output"
           (let ((result
                  (sqlite-map
                   (match-lambda
-                    (#(uuid derivation priority processed result)
+                    (#(uuid derivation priority processed canceled result)
                      `((uuid            . ,uuid)
                        (derivation      . ,derivation)
                        (priority        . ,priority)
-                       (processed       . ,processed)
+                       (processed       . ,(cond
+                                            ((= 0 processed) #f)
+                                            ((= 1 processed) #t)
+                                            (else (error "unknown value"))))
+                       (canceled        . ,(cond
+                                            ((= 0 canceled) #f)
+                                            ((= 1 canceled) #t)
+                                            (else (error "unknown value"))))
                        (result          . ,result))))
                   statement)))
             (sqlite-reset statement)
