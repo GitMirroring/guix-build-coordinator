@@ -38,6 +38,7 @@
 (re-export datastore-count-builds)
 (re-export datastore-for-each-build)
 (re-export datastore-find-build)
+(re-export datastore-list-builds)
 (re-export datastore-insert-build-tags)
 (re-export datastore-fetch-build-tags)
 (re-export datastore-find-build-result)
