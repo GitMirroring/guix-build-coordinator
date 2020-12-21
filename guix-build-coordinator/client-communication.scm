@@ -260,15 +260,15 @@
                                       #f)))
                                query-parameters)
                    #:processed
-                   (or (and=> (assq-ref query-parameters 'processed)
-                              (lambda (val)
-                                (string=? val "true")))
-                       'unset)
+                   (match (assq 'processed query-parameters)
+                     ((_ . val)
+                      (string=? val "true"))
+                     (#f 'unset))
                    #:canceled
-                   (or (and=> (assq-ref query-parameters 'canceled)
-                              (lambda (val)
-                                (string=? val "true")))
-                       'unset)
+                   (match (assq 'canceled query-parameters)
+                     ((_ . val)
+                      (string=? val "true"))
+                     (#f 'unset))
                    #:after-id
                    (assq-ref query-parameters 'after_id)
                    #:limit
