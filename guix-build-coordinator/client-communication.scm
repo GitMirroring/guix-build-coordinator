@@ -268,6 +268,8 @@
                               (lambda (val)
                                 (string=? val "true")))
                        'unset)
+                   #:after-id
+                   (assq-ref query-parameters 'after_id)
                    #:limit
                    (or (and=> (assq-ref query-parameters 'limit)
                               (lambda (val)

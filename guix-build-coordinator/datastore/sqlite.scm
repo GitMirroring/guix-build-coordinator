@@ -1187,6 +1187,7 @@ WHERE uuid = :uuid"
                         (not-tags '())
                         (processed 'unset)
                         (canceled 'unset)
+                        (after-id #f)
                         (limit 1000))
     (call-with-worker-thread
      (slot-ref datastore 'worker-reader-thread-channel)
@@ -1268,14 +1269,23 @@ INNER JOIN (
                               (cond
                                ((eq? canceled #t) '("canceled = 1"))
                                ((eq? canceled #f) '("canceled = 0"))
-                               (else '())))
+                               (else '()))
+                              (if after-id
+                                  '("uuid > :after_id")
+                                  '()))
                              " AND ")
                             "\n")
                            "")
+                       "ORDER BY uuid ASC\n"
                        (if limit
                            (string-append "LIMIT " (number->string limit) "\n")
                            ""))
                       #:cache? #f)))
+
+               (when after-id
+                 (sqlite-bind-arguments
+                  statement
+                  #:after_id after-id))
 
                (let ((result
                       (sqlite-map
