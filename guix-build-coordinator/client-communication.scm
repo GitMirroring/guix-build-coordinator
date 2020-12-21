@@ -43,6 +43,7 @@
             send-submit-build-request
             send-cancel-build-request
             request-build-details
+            request-builds-list
             request-output-details
             request-agents-list
             request-failed-builds-with-blocking-count-list
@@ -437,6 +438,53 @@
   (send-request coordinator-uri
                 'GET
                 (string-append "/build/" uuid)))
+
+(define* (request-builds-list coordinator-uri
+                              #:key
+                              (tags '())
+                              (not-tags '())
+                              (processed 'unset)
+                              (canceled 'unset)
+                              (after-id #f)
+                              (limit 1000))
+  (let ((query-parameters
+         `(,@(if (null? tags)
+                 '()
+                 (map (match-lambda
+                        ((key . value)
+                         (simple-format #f "tag=~A:~A" key value)))
+                      tags))
+           ,@(if (null? not-tags)
+                 '()
+                 (map (match-lambda
+                        ((key . value)
+                         (simple-format #f "not_tag=~A:~A" key value)))
+                      not-tags))
+           ,@(if (boolean? processed)
+                 (if processed
+                     '("processed=true")
+                     '("processed=false"))
+                 '())
+           ,@(if (boolean? canceled)
+                 (if canceled
+                     '("canceled=true")
+                     '("canceled=false"))
+                 '())
+           ,@(if after-id
+                 (list (string-append "after_id=" after-id))
+                 '())
+           ,@(if limit
+                 (list (simple-format #f "limit=~A" limit))
+                 '()))))
+    (send-request coordinator-uri
+                  'GET
+                  (string-append
+                   "/builds"
+                   (if (null? query-parameters)
+                       ""
+                       (string-append
+                        "?"
+                        (string-join query-parameters "&")))))))
 
 (define (request-output-details coordinator-uri
                                 output)
