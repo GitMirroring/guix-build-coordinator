@@ -103,6 +103,7 @@
     build-started
     build-success
     build-failure
+    build-canceled
     build-missing-inputs))
 
 (define* (make-build-coordinator #:key datastore hooks
@@ -367,7 +368,13 @@
            "cannot cancel and already processed build"))))
 
      (datastore-remove-build-from-allocation-plan datastore uuid)
-     (datastore-cancel-build datastore uuid)))
+     (datastore-cancel-build datastore uuid)
+     (datastore-insert-unprocessed-hook-event datastore
+                                              "build-canceled"
+                                              (list uuid))))
+
+  (build-coordinator-prompt-hook-processing-for-event build-coordinator
+                                                      'build-canceled)
   #t)
 
 (define* (new-agent datastore
