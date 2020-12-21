@@ -360,10 +360,21 @@
                         (assq-ref build 'derivation-name)
                         missing-input)))
                   (if input-derivation
-                      (let ((builds-for-output
-                             (datastore-list-builds-for-output datastore
-                                                               missing-input)))
-                        (if (null? builds-for-output)
+                      (let* ((builds-for-output
+                              (datastore-list-builds-for-output datastore
+                                                                missing-input))
+                             (processed-builds
+                              (filter (lambda (build-details)
+                                        (assq-ref build-details 'processed))
+                                      builds-for-output))
+                             (pending-builds
+                              (filter (lambda (build-details)
+                                        (and
+                                         (not (assq-ref build-details 'processed))
+                                         (not (assq-ref build-details 'canceled))))
+                                      builds-for-output)))
+                        (if (or (null? processed-builds)
+                                (null? pending-builds))
                             (begin
                               (simple-format #t
                                              "submitting build for ~A\n"
