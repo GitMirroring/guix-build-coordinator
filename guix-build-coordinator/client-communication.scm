@@ -252,7 +252,7 @@
                    #:not-tags
                    (filter-map (match-lambda
                                  ((key . value)
-                                  (if (eq? key 'not-tag)
+                                  (if (eq? key 'not_tag)
                                       (match (string-split value #\:)
                                         ((tag-key tag-value)
                                          (cons tag-key tag-value)))
