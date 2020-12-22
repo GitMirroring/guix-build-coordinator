@@ -1600,7 +1600,8 @@ SELECT id, build_id, agent_id, failure_reason
 FROM setup_failures
 INNER JOIN builds
   ON builds.uuid = setup_failures.build_id
-WHERE builds.processed = 0"
+WHERE builds.processed = 0
+  AND builds.canceled = 0"
              #:cache? #t)))
 
        (let ((result (sqlite-fold
