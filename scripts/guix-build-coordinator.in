@@ -326,8 +326,7 @@ canceled?:       ~A
                                 #t
                                 "        - ~A~A\n"
                                 (assoc-ref missing-input-build "uuid")
-                                (if (= 1 (assoc-ref missing-input-build
-                                                    "processed"))
+                                (if (assoc-ref missing-input-build "processed")
                                     " (finished)"
                                     "")))
                              (vector->list
