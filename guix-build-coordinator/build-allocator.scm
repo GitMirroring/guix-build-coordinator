@@ -292,7 +292,7 @@
                             (begin
                               (for-each
                                (lambda (build)
-                                 (when (and (eq? 0 (assq-ref build 'processed))
+                                 (when (and (not (assq-ref build 'processed))
                                             ;; The build might not be included
                                             ;; in tis allocation, so skip it
                                             ;; if it isn't
