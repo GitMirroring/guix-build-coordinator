@@ -26,6 +26,7 @@
              (srfi srfi-37)
              (ice-9 textual-ports)
              ((guix config) #:prefix guix-config:)
+             (guix-build-coordinator utils)
              (guix-build-coordinator agent))
 
 (define %options
@@ -54,6 +55,11 @@
         (option '("max-parallel-builds") #t #f
                 (lambda (opt name arg result)
                   (alist-cons 'max-parallel-builds
+                              (string->number arg)
+                              result)))
+        (option '("max-5min-load-average") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'max-5min-load-average
                               (string->number arg)
                               result)))
         (option '("substitute-urls") #t #f
@@ -89,7 +95,9 @@
     (max-parallel-builds . 1)
     (systems             . (,guix-config:%system))
     (metrics-file
-     . "/var/lib/prometheus/node-exporter/guix-build-coordinator-agent.prom")))
+     . "/var/lib/prometheus/node-exporter/guix-build-coordinator-agent.prom")
+    (max-5min-load-average
+     . ,(get-available-processing-units))))
 
 (define (parse-options options defaults args)
   (args-fold
@@ -115,4 +123,5 @@
                  (assq-ref opts 'substitute-urls))
              (or (assq-ref opts 'non-derivation-substitute-urls)
                  (assq-ref opts 'substitute-urls))
-             (assq-ref opts 'metrics-file)))
+             (assq-ref opts 'metrics-file)
+             (assq-ref opts 'max-5min-load-average)))

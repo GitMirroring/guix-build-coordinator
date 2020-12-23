@@ -52,7 +52,10 @@
 
             create-work-queue
 
-            with-timeout))
+            with-timeout
+
+            get-load-average
+            get-available-processing-units))
 
 (define (random-v4-uuid)
   ;; https://tools.ietf.org/html/rfc4122#page-14
@@ -682,3 +685,21 @@ again."
         (alarm 0)
         (sigaction SIGALRM SIG_DFL)
         (apply values result)))))
+
+(define* (get-load-average #:key (period 5))
+  (if (file-exists? "/proc/loadavg")
+      (let ((line (call-with-input-file "/proc/loadavg" get-line)))
+        (match (string-split line #\space)
+          ((1min 5min 15min _ _)
+           (string->number
+            (cond
+             ((= period 1) 1min)
+             ((= period 5) 5min)
+             ((= period 15) 15min))))))
+      #f))
+
+(define (get-available-processing-units)
+  (let* ((port (open-input-pipe "nproc --all"))
+         (str  (read-line port)))
+    (close-pipe port)
+    (string->number str)))
