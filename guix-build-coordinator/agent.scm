@@ -264,22 +264,32 @@
 unable to query substitute servers without caching"))
 
                 (map (lambda (file)
-                       (and
-                        (and (list? non-derivation-substitute-urls)
-                             (has-substiutes-no-cache?
-                              non-derivation-substitute-urls
-                              file))
-                        (let ((log-port (open-output-string)))
-                          ;; TODO Do something with the logged output
-                          (parameterize ((current-build-output-port log-port))
-                            (if (has-substitutes? store file)
-                                #t
-                                (begin
-                                  (log-msg
-                                   lgr 'WARN
-                                   "a substitute should be available for " file ",
-but the guix-daemon claims it's unavailable")
-                                  #f))))))
+                       (let ((substitute-urls-with-substitute
+                              (if (list? non-derivation-substitute-urls)
+                                  (has-substiutes-no-cache?
+                                   non-derivation-substitute-urls
+                                   file)
+                                  #f)))
+                         (and
+                          (if (eq? substitute-urls-with-substitute #f)
+                              #t        ; keep going
+                              (not (null? substitute-urls-with-substitute)))
+                          (let ((log-port (open-output-string)))
+                            ;; TODO Do something with the logged output
+                            (parameterize ((current-build-output-port log-port))
+                              (if (has-substitutes? store file)
+                                  #t
+                                  (begin
+                                    (log-msg
+                                     lgr 'WARN
+                                     "a substitute should be available for " file ",
+but the guix-daemon claims it's unavailable"
+                                     (if substitute-urls-with-substitute
+                                         (string-append
+                                          ":\n"
+                                          (string-join substitute-urls-with-substitute "\n"))
+                                         ""))
+                                    #f)))))))
                      missing-paths)))))
 
       (if (null? missing-paths)

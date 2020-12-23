@@ -316,18 +316,21 @@ upcoming chunk."
                        #:unwind? #t)))))
               (or directories '())))
 
-  (let ((narinfos
+  (let ((substitute-urls
          (append-map (lambda (substitute-url)
                        (let ((log-port (open-output-string)))
                          (with-throw-handler #t
                            (lambda ()
-                             (parameterize ((current-error-port log-port))
-                               (lookup-narinfos substitute-url (list file))))
+                             (if (null?
+                                  (parameterize ((current-error-port log-port))
+                                    (lookup-narinfos substitute-url (list file))))
+                                 '()
+                                 (list substitute-url)))
                            (lambda (key . args)
                              (display (get-output-string log-port))
                              (close-output-port log-port)))))
                      substitute-urls)))
-    (not (null? narinfos))))
+    substitute-urls))
 
 (define* (substitute-derivation derivation-name
                                 #:key substitute-urls)
