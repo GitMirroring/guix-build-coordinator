@@ -57,9 +57,9 @@
                   (alist-cons 'max-parallel-builds
                               (string->number arg)
                               result)))
-        (option '("max-5min-load-average") #t #f
+        (option '("max-1min-load-average") #t #f
                 (lambda (opt name arg result)
-                  (alist-cons 'max-5min-load-average
+                  (alist-cons 'max-1min-load-average
                               (string->number arg)
                               result)))
         (option '("substitute-urls") #t #f
@@ -124,4 +124,4 @@
              (or (assq-ref opts 'non-derivation-substitute-urls)
                  (assq-ref opts 'substitute-urls))
              (assq-ref opts 'metrics-file)
-             (assq-ref opts 'max-5min-load-average)))
+             (assq-ref opts 'max-1min-load-average)))
