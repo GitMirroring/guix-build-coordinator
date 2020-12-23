@@ -97,7 +97,8 @@
     (metrics-file
      . "/var/lib/prometheus/node-exporter/guix-build-coordinator-agent.prom")
     (max-1min-load-average
-     . ,(get-available-processing-units))))
+     . ,(max (- (get-available-processing-units) 1)
+             1))))
 
 (define (parse-options options defaults args)
   (args-fold
