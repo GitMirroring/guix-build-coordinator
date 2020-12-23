@@ -96,7 +96,7 @@
       (when (>= current-load max-1min-load-average)
         (log-msg lgr 'INFO
                  build-id
-                 ": holding build start due to high load")
+                 ": holding build start due to high load (" current-load ")")
         (sleep 30)
         (wait-for-low-load build-id))))
 
