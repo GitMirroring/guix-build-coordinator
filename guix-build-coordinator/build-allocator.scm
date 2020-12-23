@@ -360,9 +360,9 @@
             (lambda (agent-id)
               (log "considering builds for" agent-id)
               (let ((builds-sorted-by-derived-priority
-                     (sort (filter (filter-builds-for-agent agent-id)
-                                   builds)
-                           (build-sorting-function-for-agent agent-id))))
+                     (sort-list (filter (filter-builds-for-agent agent-id)
+                                        builds)
+                                (build-sorting-function-for-agent agent-id))))
                 (if (null? builds-sorted-by-derived-priority)
                     '()
                     (let ((final-ordered-builds
