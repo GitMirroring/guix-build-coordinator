@@ -96,7 +96,7 @@
     (systems             . (,guix-config:%system))
     (metrics-file
      . "/var/lib/prometheus/node-exporter/guix-build-coordinator-agent.prom")
-    (max-5min-load-average
+    (max-1min-load-average
      . ,(get-available-processing-units))))
 
 (define (parse-options options defaults args)

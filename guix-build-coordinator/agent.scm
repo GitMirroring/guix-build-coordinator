@@ -92,7 +92,7 @@
                       metrics-file)))
 
   (define (wait-for-low-load build-id)
-    (let ((current-load (get-load-average)))
+    (let ((current-load (get-load-average #:period 1)))
       (when (>= current-load max-1min-load-average)
         (log-msg lgr 'INFO
                  build-id
