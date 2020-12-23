@@ -186,17 +186,11 @@
                                       ((key value) (cons key value)))
                                     (or (assq-ref result 'not-tags)
                                         '()))
-                              (alist-delete 'not-tags result))))
-        (option '("processed") #t #f
-                (lambda (opt name arg result)
-                  (alist-cons 'processed
-                              (string=? arg "true")
-                              result)))))
+                              (alist-delete 'not-tags result))))))
 
 (define %build-cancel-option-defaults
   `((tags         . ())
-    (not-tags     . ())
-    (processed    . 'unset)))
+    (not-tags     . ())))
 
 (define %service-options
   (list (option '("pid-file") #t #f
@@ -447,7 +441,7 @@ tags:
                            (assq-ref opts 'coordinator)
                            #:tags (assq-ref opts 'tags)
                            #:not-tags (assq-ref opts 'not-tags)
-                           #:processed (assq-ref opts 'processed)
+                           #:processed #f
                            #:canceled #f
                            #:after-id after-id
                            #:limit 1000))
