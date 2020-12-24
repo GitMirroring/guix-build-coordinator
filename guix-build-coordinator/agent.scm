@@ -337,7 +337,11 @@ but the guix-daemon claims it's unavailable"
                                (parameterize ((current-build-output-port log-port))
                                  (build-things store missing-paths)))
                              (lambda (key . args)
+                               (log-msg lgr 'ERROR
+                                        "exception when fetching missing paths "
+                                        key ": " args)
                                (display (get-output-string log-port))
+                               (display (newline))
                                (close-output-port log-port))))))))
                  #:times 6
                  #:delay (+ 15 (random 30)))
