@@ -277,9 +277,13 @@ unable to query substitute servers without caching"))
                 (map (lambda (file)
                        (let ((substitute-urls-with-substitute
                               (if (list? non-derivation-substitute-urls)
-                                  (has-substiutes-no-cache?
-                                   non-derivation-substitute-urls
-                                   file)
+                                  (retry-on-error
+                                   (lambda ()
+                                     (has-substiutes-no-cache?
+                                      non-derivation-substitute-urls
+                                      file))
+                                   #:times 6
+                                   #:delay (+ 15 (random 30)))
                                   #f)))
                          (and
                           (if (eq? substitute-urls-with-substitute #f)

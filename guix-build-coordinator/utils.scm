@@ -332,11 +332,12 @@ upcoming chunk."
                            (lambda (key . args)
                              (simple-format
                               (current-error-port)
-                              "exception in has-substiutes-no-cache? ~A: ~A\n"
-                              key args)
+                              "exception in has-substiutes-no-cache? (~A) ~A: ~A\n"
+                              substitute-url key args)
                              (display (string-append
                                        (get-output-string log-port)
-                                       "\n"))
+                                       "\n")
+                                      (current-error-port))
                              (close-output-port log-port)))))
                      substitute-urls)))
     substitute-urls))
