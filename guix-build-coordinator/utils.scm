@@ -54,8 +54,7 @@
 
             with-timeout
 
-            get-load-average
-            get-available-processing-units))
+            get-load-average))
 
 (define (random-v4-uuid)
   ;; https://tools.ietf.org/html/rfc4122#page-14
@@ -707,9 +706,3 @@ again."
              ((= period 5) 5min)
              ((= period 15) 15min))))))
       #f))
-
-(define (get-available-processing-units)
-  (let* ((port (open-input-pipe "nproc --all"))
-         (str  (read-line port)))
-    (close-pipe port)
-    (string->number str)))

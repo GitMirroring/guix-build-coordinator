@@ -24,6 +24,7 @@
 
 (use-modules (srfi srfi-1)
              (srfi srfi-37)
+             (ice-9 threads)
              (ice-9 textual-ports)
              ((guix config) #:prefix guix-config:)
              (guix-build-coordinator utils)
@@ -97,7 +98,7 @@
     (metrics-file
      . "/var/lib/prometheus/node-exporter/guix-build-coordinator-agent.prom")
     (max-1min-load-average
-     . ,(max (- (get-available-processing-units) 1)
+     . ,(max (- (total-processor-count) 1)
              1))))
 
 (define (parse-options options defaults args)
