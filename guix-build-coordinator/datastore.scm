@@ -43,7 +43,7 @@
 (re-export datastore-fetch-build-tags)
 (re-export datastore-find-build-result)
 (re-export datastore-find-build-derivation-system)
-(re-export datastore-list-builds-for-derivation)
+(re-export datastore-count-builds-for-derivation)
 (re-export datastore-list-processed-builds)
 (re-export datastore-list-unprocessed-builds)
 (re-export datastore-fetch-build-ids-and-propagated-priorities-for-unprocessed-builds)

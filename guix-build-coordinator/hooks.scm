@@ -237,8 +237,10 @@
 
     (let* ((build-details (datastore-find-build datastore build-id))
            (derivation-name (assq-ref build-details 'derivation-name))
-           (all-builds-for-derivation (datastore-list-builds-for-derivation
-                                       datastore derivation-name))
+           (all-builds-for-derivation (datastore-count-builds-for-derivation
+                                       datastore
+                                       derivation-name
+                                       #:include-canceled? #f))
            (all-builds-for-derivation-count (length all-builds-for-derivation)))
 
       (when (= 1 all-builds-for-derivation-count)

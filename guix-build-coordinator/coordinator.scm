@@ -261,9 +261,10 @@
 
   (define (build-for-derivation-exists?)
     (not
-     (null? (datastore-list-builds-for-derivation
+     (null? (datastore-count-builds-for-derivation
              datastore
-             derivation-file))))
+             derivation-file
+             #:include-canceled? #f))))
 
   (define (build-for-output-already-exists?)
     (let ((system (datastore-find-derivation-system datastore
@@ -274,7 +275,8 @@
                 (datastore-list-builds-for-output-and-system
                  datastore
                  (assq-ref output-details 'output)
-                 system)))
+                 system
+                 #:include-canceled? #f)))
            (not (null? builds-for-output))))
        (datastore-find-derivation-outputs datastore derivation-file))))
 
