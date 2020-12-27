@@ -237,12 +237,10 @@
 
     (let* ((build-details (datastore-find-build datastore build-id))
            (derivation-name (assq-ref build-details 'derivation-name))
-           (all-builds-for-derivation (datastore-count-builds-for-derivation
-                                       datastore
-                                       derivation-name
-                                       #:include-canceled? #f))
-           (all-builds-for-derivation-count (length all-builds-for-derivation)))
-
+           (all-builds-for-derivation-count (datastore-count-builds-for-derivation
+                                             datastore
+                                             derivation-name
+                                             #:include-canceled? #f)))
       (when (= 1 all-builds-for-derivation-count)
         (display
          (simple-format #f "~A: submitting ~A retries for\n  ~A\n"

@@ -1537,7 +1537,9 @@ WHERE derivation_name = :derivation"
            statement
            #:derivation derivation)
 
-          (let ((result (sqlite-step statement)))
+          (let ((result
+                 (match (sqlite-step statement)
+                   (#(x) x))))
             (sqlite-reset statement)
 
             result)))))

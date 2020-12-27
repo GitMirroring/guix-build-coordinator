@@ -261,11 +261,11 @@
   (define datastore (build-coordinator-datastore build-coordinator))
 
   (define (build-for-derivation-exists?)
-    (not
-     (null? (datastore-count-builds-for-derivation
-             datastore
-             derivation-file
-             #:include-canceled? #f))))
+    (> (datastore-count-builds-for-derivation
+        datastore
+        derivation-file
+        #:include-canceled? #f)
+       0))
 
   (define (build-for-output-already-exists?)
     (let ((system (datastore-find-derivation-system datastore
