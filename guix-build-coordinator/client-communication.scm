@@ -21,6 +21,7 @@
 (define-module (guix-build-coordinator client-communication)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-11)
+  #:use-module (srfi srfi-19)
   #:use-module (ice-9 format)
   #:use-module (ice-9 match)
   #:use-module (ice-9 exceptions)
@@ -322,6 +323,11 @@
                                (cons (assoc-ref tag "key")
                                      (assoc-ref tag "value")))
                              (vector->list (assoc-ref body "tags"))))
+                         '())
+                   ,@(or (and=> (assoc-ref body "defer-until")
+                                (lambda (date)
+                                  `(#:defer-until
+                                    ,(string->date date "~Y-~m-~d ~H:~M:~S"))))
                          '())))))
            (render-json submit-build-result))))
       (_
@@ -390,16 +396,18 @@
          (json-string->scm (utf8->string body))
          response))))
 
-(define (send-submit-build-request
-         coordinator-uri
-         derivation-file-name
-         substitute-urls
-         requested-uuid
-         priority
-         ignore-if-build-for-derivation-exists?
-         ignore-if-build-for-outputs-exists?
-         ensure-all-related-derivation-outputs-have-builds?
-         tags)
+(define* (send-submit-build-request
+          coordinator-uri
+          derivation-file-name
+          substitute-urls
+          requested-uuid
+          priority
+          ignore-if-build-for-derivation-exists?
+          ignore-if-build-for-outputs-exists?
+          ensure-all-related-derivation-outputs-have-builds?
+          tags
+          #:key
+          defer-until)
   (send-request coordinator-uri
                 'POST
                 "/builds"
@@ -424,7 +432,11 @@
                                            ((key . value)
                                             `((key   . ,key)
                                               (value . ,value))))
-                                         tags))))))))
+                                         tags)))))
+                  ,@(if defer-until
+                        `((defer-until . ,(date->string defer-until "~1 ~3")))
+                        '()))))
+
 
 (define (send-cancel-build-request
          coordinator-uri

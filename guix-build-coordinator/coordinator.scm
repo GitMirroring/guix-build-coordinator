@@ -256,7 +256,8 @@
                        (ignore-if-build-for-derivation-exists? #f)
                        (ignore-if-build-for-outputs-exists? #f)
                        (ensure-all-related-derivation-outputs-have-builds? #f)
-                       (tags '()))
+                       (tags '())
+                       defer-until)
   (define datastore (build-coordinator-datastore build-coordinator))
 
   (define (build-for-derivation-exists?)
@@ -287,7 +288,8 @@
     (datastore-insert-build datastore
                             uuid
                             derivation-name
-                            priority)
+                            priority
+                            defer-until)
     (datastore-insert-unprocessed-hook-event datastore
                                              "build-submitted"
                                              (list uuid))
