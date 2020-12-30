@@ -91,15 +91,6 @@
       (write-textfile metrics-registry
                       metrics-file)))
 
-  (define (wait-for-low-load build-id)
-    (let ((current-load (get-load-average #:period 1)))
-      (when (>= current-load max-1min-load-average)
-        (log-msg lgr 'INFO
-                 build-id
-                 ": holding build start due to high load (" current-load ")")
-        (sleep 30)
-        (wait-for-low-load build-id))))
-
   (define (process-job build)
     (let ((build-id (assoc-ref build "uuid"))
           (derivation-name (assoc-ref build "derivation-name")))
@@ -123,7 +114,6 @@
           (write-metrics)
           (if (eq? (assq-ref pre-build-status 'result) 'success)
               (begin
-                (wait-for-low-load build-id)
                 (log-msg lgr 'INFO
                          build-id
                          ": setup successful, building: "
@@ -163,8 +153,13 @@
   (log-msg lgr 'INFO "starting agent " uuid)
   (log-msg lgr 'INFO "connecting to coordinator " coordinator-uri)
   (let-values (((process-job-with-queue count-jobs list-jobs)
-                (create-work-queue max-parallel-builds
-                                   process-job)))
+                (create-work-queue
+                 (lambda ()
+                   (let ((current-load (get-load-average #:period 1)))
+                     (if (>= current-load max-1min-load-average)
+                         1
+                         max-parallel-builds)))
+                 process-job)))
     (let ((details (submit-status coordinator-uri uuid password 'idle
                                   #:log (build-log-procedure
                                          lgr
