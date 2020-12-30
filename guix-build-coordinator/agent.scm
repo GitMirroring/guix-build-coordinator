@@ -147,19 +147,20 @@
                                       #:log (build-log-procedure lgr
                                                                  build-id))))))))
 
+  (define (current-max-builds)
+    (let ((current-load (get-load-average #:period 1)))
+      (if (>= current-load max-1min-load-average)
+          1
+          max-parallel-builds)))
+
   (add-handler! lgr port-log)
   (open-log! lgr)
 
   (log-msg lgr 'INFO "starting agent " uuid)
   (log-msg lgr 'INFO "connecting to coordinator " coordinator-uri)
   (let-values (((process-job-with-queue count-jobs list-jobs)
-                (create-work-queue
-                 (lambda ()
-                   (let ((current-load (get-load-average #:period 1)))
-                     (if (>= current-load max-1min-load-average)
-                         1
-                         max-parallel-builds)))
-                 process-job)))
+                (create-work-queue current-max-builds
+                                   process-job)))
     (let ((details (submit-status coordinator-uri uuid password 'idle
                                   #:log (build-log-procedure
                                          lgr
@@ -170,7 +171,7 @@
        (vector->list (assoc-ref details "builds")))
 
       (while #t
-        (if (< (count-jobs) max-parallel-builds)
+        (if (< (count-jobs) (current-max-builds))
             (let* ((queued-build-ids
                     (map (lambda (job-args)
                            (assoc-ref (car job-args) "uuid"))
