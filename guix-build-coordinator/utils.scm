@@ -571,13 +571,19 @@ References: ~a~%"
   "Log under NAME the time taken to evaluate EXP."
   (call-with-time-logging name (lambda () exp ...)))
 
-(define (create-work-queue thread-count proc)
+(define (create-work-queue thread-count-parameter proc)
   (let ((queue (make-q))
         (queue-mutex (make-mutex))
         (job-available (make-condition-variable))
-        (running-job-args (make-vector thread-count #f)))
+        (running-job-args (make-hash-table)))
+
+    (define get-thread-count
+      (if (number? thread-count-parameter)
+          (const thread-count-parameter)
+          thread-count-parameter))
 
     (define (process-job . args)
+      (start-new-threads-if-necessary (get-thread-count))
       (with-mutex queue-mutex
         (enq! queue args)
         (signal-condition-variable job-available)))
@@ -585,77 +591,110 @@ References: ~a~%"
     (define (count-jobs)
       (with-mutex queue-mutex
         (+ (q-length queue)
-           (fold (lambda (index count)
-                   (if (list? (vector-ref running-job-args
-                                          index))
-                       (+ 1 count)
-                       count))
-                 0
-                 (iota thread-count)))))
+           (hash-count (lambda (index val)
+                         (list? val))
+                       running-job-args))))
 
     (define (list-jobs)
       (with-mutex queue-mutex
         (append (list-copy
                  (car queue))
-                (fold (lambda (index result)
-                        (or (and=> (vector-ref running-job-args
-                                               index)
-                                   (lambda (job-args)
-                                     (cons job-args
-                                           result)))
-                            result))
-                      '()
-                      (iota thread-count)))))
+                (hash-fold (lambda (key val result)
+                             (or (and val
+                                      (cons val result))
+                                 result))
+                           '()
+                           running-job-args))))
 
-    (for-each
-     (lambda (thread-index)
-       (call-with-new-thread
-        (lambda ()
-          (let loop ()
-            (lock-mutex queue-mutex)
-            (when (q-empty? queue)
-              (wait-condition-variable job-available
-                                       queue-mutex))
-            (and=>
+    (define (thread-process-job thread-index)
+      (and=>
+       (with-exception-handler
+           (lambda (exn)
+             (simple-format (current-error-port)
+                            "exception for deq!: ~A\n"
+                            exn)
+             (unlock-mutex queue-mutex)
+             #f)
+         (lambda ()
+           (deq! queue))
+         #:unwind? #t)
+       (lambda (job-args)
+         (hash-set! running-job-args
+                    thread-index
+                    job-args)
+         (unlock-mutex queue-mutex)
+         (with-exception-handler
+             (lambda (exn)
+               (simple-format (current-error-port)
+                              "requeuing job due to exception: ~A\n"
+                              exn)
+               ;; Add the job back to the queue so that it's tried again
+               (apply process-job job-args))
+           (lambda ()
              (with-exception-handler
                  (lambda (exn)
                    (simple-format (current-error-port)
-                                  "exception for deq!: ~A\n"
+                                  "exception when handling job: ~A\n"
                                   exn)
-                   (unlock-mutex queue-mutex)
-                   #f)
+                   (backtrace)
+                   (raise-exception exn))
                (lambda ()
-                 (deq! queue))
-               #:unwind? #t)
-             (lambda (job-args)
-               (vector-set! running-job-args
+                 (apply proc job-args))))
+           #:unwind? #t)
+         (with-mutex queue-mutex
+           (hash-set! running-job-args
+                      thread-index
+                      #f)))))
+
+    (define (start-thread thread-index)
+      (call-with-new-thread
+       (lambda ()
+         (let loop ()
+           (lock-mutex queue-mutex)
+
+           (let ((running-jobs-count
+                  (hash-count (lambda (index val)
+                                (list? val))
+                              running-job-args))
+                 (desired-thread-count (get-thread-count)))
+             (if (>= running-jobs-count desired-thread-count)
+                 (begin
+                   (hash-remove! running-job-args
+                                 thread-index)
+                   (unlock-mutex queue-mutex)
+                   #t)
+                 (begin
+                   (when (q-empty? queue)
+                     (wait-condition-variable job-available
+                                              queue-mutex))
+                   (thread-process-job thread-index)
+                   (loop))))))))
+
+    (define (start-new-threads-if-necessary desired-count)
+      (with-mutex queue-mutex
+        (let* ((thread-count
+                (hash-count (const #t) running-job-args))
+               (threads-to-start
+                (- desired-count thread-count)))
+          (when (> threads-to-start 0)
+            (for-each
+             (lambda (thread-index)
+               (when (eq? (hash-ref running-job-args
+                                    thread-index
+                                    'slot-free)
+                          'slot-free)
+                 (hash-set! running-job-args
                             thread-index
-                            job-args)
-               (unlock-mutex queue-mutex)
-               (with-exception-handler
-                   (lambda (exn)
-                     (simple-format (current-error-port)
-                                    "requeuing job due to exception: ~A\n"
-                                    exn)
-                     ;; Add the job back to the queue so that it's tried again
-                     (apply process-job job-args))
-                 (lambda ()
-                   (with-exception-handler
-                       (lambda (exn)
-                         (simple-format (current-error-port)
-                                        "exception when handling job: ~A\n"
-                                        exn)
-                         (backtrace)
-                         (raise-exception exn))
-                     (lambda ()
-                       (apply proc job-args))))
-                 #:unwind? #t)
-               (with-mutex queue-mutex
-                 (vector-set! running-job-args
-                              thread-index
-                              #f))))
-            (loop)))))
-     (iota thread-count))
+                            #f)
+                 (start-thread thread-index)))
+             (iota desired-count))))))
+
+    (when (procedure? thread-count-parameter)
+      (call-with-new-thread
+       (lambda ()
+         (while #t
+           (sleep 15)
+           (start-new-threads-if-necessary (get-thread-count))))))
 
     (values process-job count-jobs list-jobs)))
 
