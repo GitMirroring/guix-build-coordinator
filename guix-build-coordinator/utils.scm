@@ -571,7 +571,8 @@ References: ~a~%"
   "Log under NAME the time taken to evaluate EXP."
   (call-with-time-logging name (lambda () exp ...)))
 
-(define (create-work-queue thread-count-parameter proc)
+(define* (create-work-queue thread-count-parameter proc
+                            #:key thread-start-delay)
   (let ((queue (make-q))
         (queue-mutex (make-mutex))
         (job-available (make-condition-variable))
@@ -670,24 +671,32 @@ References: ~a~%"
                    (thread-process-job thread-index)
                    (loop))))))))
 
-    (define (start-new-threads-if-necessary desired-count)
-      (with-mutex queue-mutex
-        (let* ((thread-count
-                (hash-count (const #t) running-job-args))
-               (threads-to-start
-                (- desired-count thread-count)))
-          (when (> threads-to-start 0)
-            (for-each
-             (lambda (thread-index)
-               (when (eq? (hash-ref running-job-args
+    (define start-new-threads-if-necessary
+      (let ((previous-thread-started-at (make-time time-monotonic 0 0)))
+        (lambda (desired-count)
+          (with-mutex queue-mutex
+            (let* ((thread-count
+                    (hash-count (const #t) running-job-args))
+                   (threads-to-start
+                    (- desired-count thread-count)))
+              (when (> threads-to-start 0)
+                (for-each
+                 (lambda (thread-index)
+                   (when (eq? (hash-ref running-job-args
+                                        thread-index
+                                        'slot-free)
+                              'slot-free)
+                     (let* ((now     (current-time time-monotonic))
+                            (elapsed (time-difference now
+                                                      previous-thread-started-at)))
+                       (when (or (eq? #f thread-start-delay)
+                                 (time>=? elapsed thread-start-delay))
+                         (set! previous-thread-started-at now)
+                         (hash-set! running-job-args
                                     thread-index
-                                    'slot-free)
-                          'slot-free)
-                 (hash-set! running-job-args
-                            thread-index
-                            #f)
-                 (start-thread thread-index)))
-             (iota desired-count))))))
+                                    #f)
+                         (start-thread thread-index)))))
+                 (iota desired-count))))))))
 
     (when (procedure? thread-count-parameter)
       (call-with-new-thread
