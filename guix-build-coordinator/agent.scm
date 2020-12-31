@@ -167,9 +167,21 @@
                                    (make-time time-duration 0 60))))
     (define (display-info)
       (display
-       (simple-format #f "current threads: ~A current jobs: ~A\n"
-                      (count-threads)
-                      (count-jobs))
+       (simple-format
+        #f "current threads: ~A current jobs: ~A\n~A\n"
+        (count-threads)
+        (count-jobs)
+        (string-join
+         (map (match-lambda
+                ((build-details)
+                 (simple-format
+                  #f " - ~A (priority: ~A)
+     ~A"
+                  (assoc-ref build-details "uuid")
+                  (assoc-ref build-details "priority")
+                  (assoc-ref build-details "derivation-name"))))
+              (list-jobs))
+         "\n"))
        (current-error-port)))
 
     (let ((details (submit-status coordinator-uri uuid password 'idle
