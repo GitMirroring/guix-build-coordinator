@@ -589,6 +589,10 @@ References: ~a~%"
         (enq! queue args)
         (signal-condition-variable job-available)))
 
+    (define (count-threads)
+      (with-mutex queue-mutex
+        (hash-count (const #t) running-job-args)))
+
     (define (count-jobs)
       (with-mutex queue-mutex
         (+ (q-length queue)
@@ -705,7 +709,7 @@ References: ~a~%"
            (sleep 15)
            (start-new-threads-if-necessary (get-thread-count))))))
 
-    (values process-job count-jobs list-jobs)))
+    (values process-job count-jobs count-threads list-jobs)))
 
 (define %random-state
   (seed->random-state (+ (ash (cdr (gettimeofday)) 32) (getpid))))

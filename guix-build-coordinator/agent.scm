@@ -159,7 +159,7 @@
 
   (log-msg lgr 'INFO "starting agent " uuid)
   (log-msg lgr 'INFO "connecting to coordinator " coordinator-uri)
-  (let-values (((process-job-with-queue count-jobs list-jobs)
+  (let-values (((process-job-with-queue count-jobs count-threads list-jobs)
                 (create-work-queue current-max-builds
                                    process-job
                                    #:thread-start-delay
@@ -174,38 +174,39 @@
        (vector->list (assoc-ref details "builds")))
 
       (while #t
-        (if (< (count-jobs) (current-max-builds))
-            (let* ((queued-build-ids
-                    (map (lambda (job-args)
-                           (assoc-ref (car job-args) "uuid"))
-                         (list-jobs)))
-                   (fetched-builds
-                    (fetch-builds-for-agent coordinator-uri uuid password
-                                            systems
-                                            max-parallel-builds
-                                            #:log (build-log-procedure lgr)))
-                   (new-builds
-                    (remove (lambda (build)
-                              (member (assoc-ref build "uuid")
-                                      queued-build-ids))
-                            fetched-builds)))
+        (let ((current-threads (count-threads)))
+          (if (< (count-jobs) current-threads)
+              (let* ((queued-build-ids
+                      (map (lambda (job-args)
+                             (assoc-ref (car job-args) "uuid"))
+                           (list-jobs)))
+                     (fetched-builds
+                      (fetch-builds-for-agent coordinator-uri uuid password
+                                              systems
+                                              current-threads
+                                              #:log (build-log-procedure lgr)))
+                     (new-builds
+                      (remove (lambda (build)
+                                (member (assoc-ref build "uuid")
+                                        queued-build-ids))
+                              fetched-builds)))
 
-              (log-msg lgr 'INFO
-                       "max " max-parallel-builds
-                       " builds, currently allocated "
-                       (length fetched-builds))
-              (log-msg lgr 'INFO
-                       "starting " (length new-builds)
-                       " new "
-                       (if (eq? (length new-builds) 1) "build" "builds"))
-              (for-each
-               (lambda (job-args)
-                 (process-job-with-queue job-args))
-               new-builds)
+                (log-msg lgr 'INFO
+                         "running " current-threads
+                         " threads, currently allocated "
+                         (length fetched-builds))
+                (log-msg lgr 'INFO
+                         "starting " (length new-builds)
+                         " new "
+                         (if (eq? (length new-builds) 1) "build" "builds"))
+                (for-each
+                 (lambda (job-args)
+                   (process-job-with-queue job-args))
+                 new-builds)
 
-              (when (null? new-builds)
-                (sleep 30)))
-            (sleep 3))))))
+                (when (null? new-builds)
+                  (sleep 30)))
+              (sleep 3)))))))
 
 (define* (build-log-procedure lgr #:optional build-id)
   (lambda (level . components)
