@@ -28,6 +28,7 @@
   #:use-module (ice-9 atomic)
   #:use-module (ice-9 threads)
   #:use-module (ice-9 exceptions)
+  #:use-module (ice-9 textual-ports)
   #:use-module (rnrs bytevectors)
   #:use-module (web http)
   #:use-module (oop goops)
@@ -164,6 +165,13 @@
                                    process-job
                                    #:thread-start-delay
                                    (make-time time-duration 0 60))))
+    (define (display-info)
+      (display
+       (simple-format #f "current threads: ~A current jobs: ~A\n"
+                      (count-threads)
+                      (count-jobs))
+       (current-error-port)))
+
     (let ((details (submit-status coordinator-uri uuid password 'idle
                                   #:log (build-log-procedure
                                          lgr
@@ -172,6 +180,20 @@
        (lambda (job-args)
          (process-job-with-queue job-args))
        (vector->list (assoc-ref details "builds")))
+
+      (call-with-new-thread
+       (lambda ()
+         (sigaction SIGUSR1
+           (lambda _
+             (display-info)))
+
+         (while #t (sleep 100000))))
+
+      (call-with-new-thread
+       (lambda ()
+         (while #t
+           (get-line (current-input-port))
+           (display-info))))
 
       (while #t
         (let ((current-threads (count-threads)))
