@@ -228,7 +228,7 @@
                 (log-msg lgr 'INFO
                          "running " current-threads
                          " threads, currently allocated "
-                         (length fetched-builds))
+                         (length fetched-builds) " builds")
                 (log-msg lgr 'INFO
                          "starting " (length new-builds)
                          " new "
