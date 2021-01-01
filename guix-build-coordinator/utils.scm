@@ -282,6 +282,12 @@ upcoming chunk."
              (narinfo-references narinfo))
             (list output)))))
 
+;; Work around Guix holding on to broken connections to substitute servers
+;; (because of mishandling gnutls errors).
+(let ((mod (resolve-module '(guix scripts substitute))))
+  (when (module-variable mod '%max-cached-connections)
+    (module-set! mod '%max-cached-connections 0)))
+
 (define (has-substiutes-no-cache? substitute-urls file)
   (define %narinfo-cache-directory
     (if (zero? (getuid))
