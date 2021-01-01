@@ -219,8 +219,8 @@
                    (write-file file port))
                  #:level 9))
              #:headers `((Authorization . ,auth-value))))))
-       #:times 3
-       #:delay 30)
+       #:times 6
+       #:delay 15)
       (let* ((directory (or (getenv "TMPDIR") "/tmp"))
              (template  (string-append directory
                                        "/guix-build-coordinator-file.XXXXXX"))
@@ -256,8 +256,8 @@
                                                            (uri-path uri)
                                                            response
                                                            body))))))))))
-         #:times 9
-         #:delay (+ 60 (random 120)))
+         #:times 12
+         #:delay (random 15))
 
         (delete-file template))))
 
@@ -310,8 +310,8 @@
                      (response-code response)
                      ")")
                 #t))))))
-   #:times 9
-   #:delay (+ 30 (random 60))))
+   #:times 12
+   #:delay (random 15)))
 
 (define* (submit-build-result coordinator-uri agent-uuid password
                               build-id result

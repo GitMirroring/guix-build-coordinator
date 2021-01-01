@@ -273,8 +273,8 @@
         build-id
         log-file
         #:log (build-log-procedure lgr build-id))))
-   #:times 6
-   #:delay 30))
+   #:times 12
+   #:delay 10))
 
 (define (pre-build-process lgr
                            store
@@ -316,8 +316,8 @@ unable to query substitute servers without caching"))
                                      (has-substiutes-no-cache?
                                       non-derivation-substitute-urls
                                       file))
-                                   #:times 6
-                                   #:delay (+ 15 (random 30)))
+                                   #:times 20
+                                   #:delay (random 15))
                                   #f)))
                          (and
                           (if (eq? substitute-urls-with-substitute #f)
@@ -381,8 +381,8 @@ but the guix-daemon claims it's unavailable"
                                (display (get-output-string log-port))
                                (display (newline))
                                (close-output-port log-port))))))))
-                 #:times 6
-                 #:delay (+ 15 (random 30)))
+                 #:times 12
+                 #:delay (random 15))
 
                 ;; Double check everything is actually present.
                 (let ((missing-files (remove (lambda (path)
@@ -466,7 +466,7 @@ but the guix-daemon claims it's unavailable"
                                             #:substitute-urls
                                             derivation-substitute-urls))
                    #:times 20
-                   #:delay (+ 5 (random 25)))
+                   #:delay (random 15))
                   #t)
                 #:unwind? #t)
               (read-derivation-from-file derivation-name)))))
