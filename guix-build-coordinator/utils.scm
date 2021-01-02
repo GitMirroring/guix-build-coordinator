@@ -330,8 +330,12 @@ upcoming chunk."
                          (with-throw-handler #t
                            (lambda ()
                              (if (null?
-                                  (parameterize ((current-error-port log-port))
-                                    (lookup-narinfos substitute-url (list file))))
+                                  ;; I doubt the caching is thread safe, so
+                                  ;; only make one request at a time.
+                                  (monitor
+                                   (parameterize ((current-error-port log-port))
+                                     (lookup-narinfos substitute-url
+                                                      (list file)))))
                                  '()
                                  (list substitute-url)))
                            (lambda (key . args)
