@@ -679,10 +679,16 @@ References: ~a~%"
                    (unlock-mutex queue-mutex)
                    #t)
                  (begin
-                   (when (q-empty? queue)
-                     (wait-condition-variable job-available
-                                              queue-mutex))
-                   (thread-process-job thread-index)
+                   (if (q-empty? queue)
+                       ;; #f from wait-condition-variable indicates a timeout
+                       (if (wait-condition-variable
+                            job-available
+                            queue-mutex
+                            (+ 60 (time-second (current-time))))
+                           ;; thread-process-job will unlock queue-mutex
+                           (thread-process-job thread-index)
+                           (unlock-mutex queue-mutex))
+                       (thread-process-job thread-index))
                    (loop))))))))
 
     (define start-new-threads-if-necessary
