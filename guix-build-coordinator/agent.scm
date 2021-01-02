@@ -208,8 +208,10 @@
            (display-info))))
 
       (while #t
-        (let ((current-threads (count-threads)))
-          (if (< (count-jobs) current-threads)
+        (let ((current-threads (count-threads))
+              (job-count (count-jobs)))
+          (if (or (< job-count current-threads)
+                  (= job-count 0))
               (let* ((queued-build-ids
                       (map (lambda (job-args)
                              (assoc-ref (car job-args) "uuid"))
