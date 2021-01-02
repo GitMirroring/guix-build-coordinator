@@ -717,7 +717,8 @@ References: ~a~%"
        (lambda ()
          (while #t
            (sleep 15)
-           (start-new-threads-if-necessary (get-thread-count))))))
+           (unless (null? (list-jobs))
+             (start-new-threads-if-necessary (get-thread-count)))))))
 
     (values process-job count-jobs count-threads list-jobs)))
 
