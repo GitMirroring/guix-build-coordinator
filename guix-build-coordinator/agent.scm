@@ -203,9 +203,10 @@
 
       (call-with-new-thread
        (lambda ()
-         (while #t
-           (peek "LINE" (get-line (peek "INPUT" (current-input-port))))
-           (display-info))))
+         (let loop ((line (get-line (current-input-port))))
+           (unless (eof-object? line)
+             (display-info)
+             (loop (get-line (current-input-port)))))))
 
       (while #t
         (let ((current-threads (count-threads))
