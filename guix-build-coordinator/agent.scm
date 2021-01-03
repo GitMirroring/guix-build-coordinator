@@ -370,7 +370,7 @@ but the guix-daemon claims it's unavailable"
                                               non-derivation-substitute-urls)
                                         '())
                                   #:max-silent-time 60
-                                  #:timeout ,(* 10 60)))
+                                  #:timeout ,(* 60 60)))
 
                          (let ((log-port (open-output-string)))
                            (with-throw-handler #t
