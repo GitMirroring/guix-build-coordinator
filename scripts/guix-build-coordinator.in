@@ -136,7 +136,8 @@
                 (lambda (opt name arg result)
                   (alist-cons 'tags
                               (cons (match (string-split arg #\=)
-                                      ((key value) (cons key value)))
+                                      ((key value) (cons key value))
+                                      ((key) key))
                                     (or (assq-ref result 'tags)
                                         '()))
                               (alist-delete 'tags result))))
@@ -144,7 +145,8 @@
                 (lambda (opt name arg result)
                   (alist-cons 'not-tags
                               (cons (match (string-split arg #\=)
-                                      ((key value) (cons key value)))
+                                      ((key value) (cons key value))
+                                      ((key) key))
                                     (or (assq-ref result 'not-tags)
                                         '()))
                               (alist-delete 'not-tags result))))
@@ -181,7 +183,8 @@
                 (lambda (opt name arg result)
                   (alist-cons 'tags
                               (cons (match (string-split arg #\=)
-                                      ((key value) (cons key value)))
+                                      ((key value) (cons key value))
+                                      ((key) key))
                                     (or (assq-ref result 'tags)
                                         '()))
                               (alist-delete 'tags result))))
@@ -189,7 +192,8 @@
                 (lambda (opt name arg result)
                   (alist-cons 'not-tags
                               (cons (match (string-split arg #\=)
-                                      ((key value) (cons key value)))
+                                      ((key value) (cons key value))
+                                      ((key) key))
                                     (or (assq-ref result 'not-tags)
                                         '()))
                               (alist-delete 'not-tags result))))))

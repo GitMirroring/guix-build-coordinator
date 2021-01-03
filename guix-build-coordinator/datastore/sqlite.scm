@@ -1201,6 +1201,12 @@ WHERE uuid = :uuid"
                  db
                  "
 SELECT id FROM tags WHERE key = :key AND value = :value"
+                 #:cache? #t))
+               (key-statement
+                (sqlite-prepare
+                 db
+                 "
+SELECT id FROM tags WHERE key = :key"
                  #:cache? #t)))
            (lambda (tag not?)
              (match tag
@@ -1219,6 +1225,31 @@ SELECT id FROM tags WHERE key = :key AND value = :value"
                                   id))
                                 (#f #f))))
                   (sqlite-reset statement)
+
+                  result))
+               (key
+                (sqlite-bind-arguments key-statement
+                                       #:key key)
+
+                (let* ((tag-ids (sqlite-map
+                                 (match-lambda
+                                   (#(id) id))
+                                 key-statement))
+                       (result
+                        (string-append
+                         "("
+                         (string-join
+                          (map (lambda (id)
+                                 (simple-format
+                                  #f "tag_string ~A '%,~A,%'"
+                                  (if not?
+                                      "NOT LIKE"
+                                      "LIKE")
+                                  id))
+                               tag-ids)
+                          (if not? " AND " " OR "))
+                         ")")))
+                  (sqlite-reset key-statement)
 
                   result))))))
 
