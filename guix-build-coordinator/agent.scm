@@ -204,7 +204,7 @@
       (call-with-new-thread
        (lambda ()
          (while #t
-           (get-line (current-input-port))
+           (peek "LINE" (get-line (peek "INPUT" (current-input-port))))
            (display-info))))
 
       (while #t
