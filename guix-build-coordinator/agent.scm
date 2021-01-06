@@ -220,7 +220,8 @@
                      (fetched-builds
                       (fetch-builds-for-agent coordinator-uri uuid password
                                               systems
-                                              (max current-threads 1)
+                                              (min (max current-threads 1)
+                                                   (+ 1 job-count))
                                               #:log (build-log-procedure lgr)))
                      (new-builds
                       (remove (lambda (build)

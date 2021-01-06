@@ -594,9 +594,9 @@ References: ~a~%"
           thread-count-parameter))
 
     (define (process-job . args)
-      (start-new-threads-if-necessary (get-thread-count))
       (with-mutex queue-mutex
         (enq! queue args)
+        (start-new-threads-if-necessary (get-thread-count))
         (signal-condition-variable job-available)))
 
     (define (count-threads)
@@ -626,8 +626,8 @@ References: ~a~%"
        (with-exception-handler
            (lambda (exn)
              (simple-format (current-error-port)
-                            "exception for deq!: ~A\n"
-                            exn)
+                            "thread ~A: exception for deq!: ~A\n"
+                            thread-index exn)
              (unlock-mutex queue-mutex)
              #f)
          (lambda ()
@@ -662,39 +662,57 @@ References: ~a~%"
                       #f)))))
 
     (define (start-thread thread-index)
+      (define (too-many-threads?)
+        (let ((running-jobs-count
+               (hash-count (lambda (index val)
+                             (list? val))
+                           running-job-args))
+              (idle-thread-count
+               (hash-count (lambda (index val)
+                             (eq? #f val))
+                           running-job-args))
+              (desired-thread-count (get-thread-count)))
+          (or (>= running-jobs-count desired-thread-count)
+              (> idle-thread-count 1))))
+
+      (define (stop-thread)
+        (hash-remove! running-job-args
+                      thread-index)
+        (unlock-mutex queue-mutex))
+
       (call-with-new-thread
        (lambda ()
          (let loop ()
            (lock-mutex queue-mutex)
 
-           (let ((running-jobs-count
-                  (hash-count (lambda (index val)
-                                (list? val))
-                              running-job-args))
-                 (desired-thread-count (get-thread-count)))
-             (if (>= running-jobs-count desired-thread-count)
-                 (begin
-                   (hash-remove! running-job-args
-                                 thread-index)
-                   (unlock-mutex queue-mutex)
-                   #t)
-                 (begin
-                   (if (q-empty? queue)
-                       ;; #f from wait-condition-variable indicates a timeout
-                       (if (wait-condition-variable
-                            job-available
-                            queue-mutex
-                            (+ 60 (time-second (current-time))))
-                           ;; thread-process-job will unlock queue-mutex
-                           (thread-process-job thread-index)
-                           (unlock-mutex queue-mutex))
-                       (thread-process-job thread-index))
-                   (loop))))))))
+           (if (too-many-threads?)
+               (stop-thread)
+               (if (q-empty? queue)
+                   ;; #f from wait-condition-variable indicates a timeout
+                   (if (wait-condition-variable
+                        job-available
+                        queue-mutex
+                        (+ 6 (time-second (current-time))))
+                       ;; Another thread could have taken the job in the
+                       ;; mean time
+                       (begin
+                         (if (q-empty? queue)
+                             (unlock-mutex queue-mutex)
+                             ;; thread-process-job will unlock queue-mutex
+                             (thread-process-job thread-index))
+                         (loop))
+                       (if (too-many-threads?)
+                           (stop-thread)
+                           (begin
+                             (unlock-mutex queue-mutex)
+                             (loop))))
+                   (begin
+                     (thread-process-job thread-index)
+                     (loop))))))))
 
     (define start-new-threads-if-necessary
       (let ((previous-thread-started-at (make-time time-monotonic 0 0)))
         (lambda (desired-count)
-          (with-mutex queue-mutex
             (let* ((thread-count
                     (hash-count (const #t) running-job-args))
                    (threads-to-start
@@ -716,15 +734,20 @@ References: ~a~%"
                                     thread-index
                                     #f)
                          (start-thread thread-index)))))
-                 (iota desired-count))))))))
+                 (iota desired-count)))))))
 
-    (when (procedure? thread-count-parameter)
-      (call-with-new-thread
-       (lambda ()
-         (while #t
-           (sleep 15)
-           (unless (null? (list-jobs))
-             (start-new-threads-if-necessary (get-thread-count)))))))
+    (if (procedure? thread-count-parameter)
+        (call-with-new-thread
+         (lambda ()
+           (while #t
+             (sleep 15)
+             (with-mutex queue-mutex
+               (let ((idle-threads (hash-count (lambda (index val)
+                                                 (eq? #f val))
+                                               running-job-args)))
+                 (when (= 0 idle-threads)
+                   (start-new-threads-if-necessary (get-thread-count))))))))
+        (start-new-threads-if-necessary (get-thread-count)))
 
     (values process-job count-jobs count-threads list-jobs)))
 
