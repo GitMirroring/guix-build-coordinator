@@ -692,7 +692,7 @@ References: ~a~%"
                    (if (wait-condition-variable
                         job-available
                         queue-mutex
-                        (+ 6 (time-second (current-time))))
+                        (+ 9 (time-second (current-time))))
                        ;; Another thread could have taken the job in the
                        ;; mean time
                        (begin

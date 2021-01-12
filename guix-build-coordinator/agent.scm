@@ -164,7 +164,7 @@
                 (create-work-queue current-max-builds
                                    process-job
                                    #:thread-start-delay
-                                   (make-time time-duration 0 60))))
+                                   (make-time time-duration 0 90))))
     (define (display-info)
       (display
        (simple-format
