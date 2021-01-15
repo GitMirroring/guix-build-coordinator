@@ -265,9 +265,6 @@ port. Also, the port used can be changed by passing the --port option.\n"
                (handle-build-result build-coordinator
                                     agent-id-for-build uuid
                                     (json-string->scm (utf8->string body)))
-               ;; Trigger build allocation, as the result of this build
-               ;; could change the allocation
-               (trigger-build-allocation build-coordinator)
                (render-json
                 "message received"))
              (render-json
@@ -295,9 +292,6 @@ port. Also, the port used can be changed by passing the --port option.\n"
                 build-coordinator
                 agent-id-for-build uuid
                 (json-string->scm (utf8->string body)))
-               ;; Trigger build allocation, so that the allocator can handle
-               ;; this setup failure
-               (trigger-build-allocation build-coordinator)
                (render-json
                 "message received"))
              (render-json

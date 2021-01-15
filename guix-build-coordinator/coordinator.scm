@@ -709,6 +709,10 @@
             'build-success
             'build-failure))
 
+       ;; Trigger build allocation, as the result of this build
+       ;; could change the allocation
+       (trigger-build-allocation build-coordinator)
+
        #t))))
 
 (define (handle-build-start-report build-coordinator
@@ -742,4 +746,8 @@
         (datastore-store-setup-failure datastore
                                        build-id
                                        agent-id
-                                       failure-reason))))
+                                       failure-reason)))
+
+  ;; Trigger build allocation, so that the allocator can handle this setup
+  ;; failure
+  (trigger-build-allocation build-coordinator))
