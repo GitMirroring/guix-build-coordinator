@@ -28,7 +28,8 @@
              (ice-9 textual-ports)
              ((guix config) #:prefix guix-config:)
              (guix-build-coordinator utils)
-             (guix-build-coordinator agent))
+             (guix-build-coordinator agent)
+             (guix-build-coordinator agent-messaging http))
 
 (define %options
   ;; Specifications of the command-line options
@@ -117,8 +118,10 @@
                            %option-defaults
                            (cdr (program-arguments)))))
   (run-agent (assq-ref opts 'uuid)
-             (assq-ref opts 'coordinator)
-             (assq-ref opts 'password)
+             (make-http-agent-interface
+              (assq-ref opts 'coordinator)
+              (assq-ref opts 'uuid)
+              (assq-ref opts 'password))
              (delete-duplicates (assq-ref opts 'systems))
              (assq-ref opts 'max-parallel-builds)
              (or (assq-ref opts 'derivation-substitute-urls)

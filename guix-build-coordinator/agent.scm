@@ -42,7 +42,8 @@
   #:use-module (guix-build-coordinator agent-messaging http)
   #:export (run-agent))
 
-(define (run-agent uuid coordinator-uri password
+(define (run-agent uuid
+                   coordinator-interface
                    systems
                    max-parallel-builds
                    derivation-substitute-urls
@@ -120,21 +121,22 @@
                          build-id
                          ": setup successful, building: "
                          derivation-name)
-                (report-build-start coordinator-uri uuid password
+                (report-build-start coordinator-interface
                                     build-id
                                     #:log (build-log-procedure lgr build-id))
                 (let* ((result (perform-build lgr store build-id derivation-name))
                        ;; TODO Check this handles timezones right
                        (end-time (localtime (time-second (current-time)) "UTC")))
 
-                  (agent-submit-log-file lgr uuid coordinator-uri password
+                  (agent-submit-log-file lgr
+                                         coordinator-interface
                                          build-id derivation-name)
 
                   ((if result
                        post-build-success
                        post-build-failure)
                    lgr
-                   uuid coordinator-uri password
+                   coordinator-interface
                    build-id
                    derivation-name
                    end-time)))
@@ -143,7 +145,7 @@
                          build-id
                          ": setup failure: "
                          (assq-ref pre-build-status 'failure_reason))
-                (report-setup-failure coordinator-uri uuid password
+                (report-setup-failure coordinator-interface
                                       build-id
                                       pre-build-status
                                       #:log (build-log-procedure lgr
@@ -159,7 +161,8 @@
   (open-log! lgr)
 
   (log-msg lgr 'INFO "starting agent " uuid)
-  (log-msg lgr 'INFO "connecting to coordinator " coordinator-uri)
+  (log-msg lgr 'INFO "connecting to coordinator "
+           (slot-ref coordinator-interface 'coordinator-uri))
   (let-values (((process-job-with-queue count-jobs count-threads list-jobs)
                 (create-work-queue current-max-builds
                                    process-job
@@ -184,7 +187,8 @@
          "\n"))
        (current-error-port)))
 
-    (let ((details (submit-status coordinator-uri uuid password 'idle
+    (let ((details (submit-status coordinator-interface
+                                  'idle
                                   #:log (build-log-procedure
                                          lgr
                                          (assoc-ref build "uuid")))))
@@ -218,7 +222,7 @@
                              (assoc-ref (car job-args) "uuid"))
                            (list-jobs)))
                      (fetched-builds
-                      (fetch-builds-for-agent coordinator-uri uuid password
+                      (fetch-builds-for-agent coordinator-interface
                                               systems
                                               (min (max current-threads 1)
                                                    (+ 1 job-count))
@@ -258,7 +262,7 @@
                 components)
                components))))
 
-(define (agent-submit-log-file lgr uuid coordinator-uri password
+(define (agent-submit-log-file lgr coordinator-interface
                                build-id derivation-name)
   (retry-on-error
    (lambda ()
@@ -273,7 +277,7 @@
                 build-id ": uploading log file "
                 log-file)
        (submit-log-file
-        coordinator-uri uuid password
+        coordinator-interface
         build-id
         log-file
         #:log (build-log-procedure lgr build-id))))
@@ -516,7 +520,8 @@ but the guix-daemon claims it's unavailable"
         #t)
       #:unwind? #t)))
 
-(define (post-build-failure lgr uuid coordinator-uri password
+(define (post-build-failure lgr
+                            coordinator-interface
                             build-id derivation end-time)
   (log-msg lgr 'INFO build-id ": build failed")
   (with-exception-handler
@@ -546,14 +551,14 @@ but the guix-daemon claims it's unavailable"
                 (make-exception-with-irritants
                  details))))))
     (lambda ()
-      (submit-build-result coordinator-uri uuid password
+      (submit-build-result coordinator-interface
                            build-id
                            `((result   . failure)
                              (end_time . ,(strftime "%F %T" end-time)))
                            #:log (build-log-procedure lgr build-id)))
     #:unwind? #t))
 
-(define (post-build-success lgr uuid coordinator-uri password
+(define (post-build-success lgr coordinator-interface
                             build-id derivation end-time)
   (define output-details
     (map
@@ -593,7 +598,8 @@ but the guix-daemon claims it's unavailable"
                 #t)
                ((string=? details "missing_build_log_file")
                 ;; Retry submitting the log file
-                (agent-submit-log-file lgr uuid coordinator-uri password
+                (agent-submit-log-file lgr
+                                       coordinator-interface
                                        build-id derivation)
 
                 (attempt-submit-build-result))
@@ -635,7 +641,8 @@ but the guix-daemon claims it's unavailable"
                   details)))))))
       (lambda ()
         (submit-build-result
-         coordinator-uri uuid password build-id
+         coordinator-interface
+         build-id
          `((result   . success)
            (end_time . ,(strftime "%F %T" end-time))
            (outputs  . ,(list->vector output-details)))
@@ -646,7 +653,7 @@ but the guix-daemon claims it's unavailable"
     (log-msg lgr 'INFO
              build-id ": submitting output "
              (derivation-output-path output))
-    (submit-output coordinator-uri uuid password
+    (submit-output coordinator-interface
                    build-id output-name
                    (derivation-output-path output)
                    #:log (build-log-procedure lgr build-id)))
