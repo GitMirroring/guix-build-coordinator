@@ -6,6 +6,8 @@ bin_SCRIPTS =						\
   scripts/guix-build-coordinator-queue-builds-from-guix-data-service
 
 SOURCES =						\
+  guix-build-coordinator/agent-messaging.scm		\
+  guix-build-coordinator/agent-messaging/abstract.scm	\
   guix-build-coordinator/agent-messaging/http.scm	\
   guix-build-coordinator/agent-messaging/http/server.scm	\
   guix-build-coordinator/agent.scm			\

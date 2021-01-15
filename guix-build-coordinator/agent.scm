@@ -39,7 +39,8 @@
   #:use-module (guix derivations)
   #:use-module (guix base32)
   #:use-module (guix-build-coordinator utils)
-  #:use-module (guix-build-coordinator agent-messaging http)
+  #:use-module (guix-build-coordinator agent-messaging)
+  #:use-module (guix-build-coordinator agent-messaging abstract)
   #:export (run-agent))
 
 (define (run-agent uuid

@@ -46,10 +46,8 @@
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator datastore)
   #:use-module (guix-build-coordinator coordinator)
-  #:export (agent-error-from-coordinator?
-            agent-error-from-coordinator-details
-
-            make-http-agent-interface
+  #:use-module (guix-build-coordinator agent-messaging abstract)
+  #:export (make-http-agent-interface
 
             submit-status
             submit-log-file
@@ -58,11 +56,6 @@
             report-setup-failure
             submit-output
             fetch-builds-for-agent))
-
-(define-exception-type &agent-error-from-coordinator &error
-  make-agent-error-from-coordinator
-  agent-error-from-coordinator?
-  (details agent-error-from-coordinator-details))
 
 (define-class <http-agent-interface> ()
   (coordinator-uri #:init-keyword #:coordinator-uri)

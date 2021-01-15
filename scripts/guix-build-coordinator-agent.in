@@ -29,7 +29,7 @@
              ((guix config) #:prefix guix-config:)
              (guix-build-coordinator utils)
              (guix-build-coordinator agent)
-             (guix-build-coordinator agent-messaging http))
+             (guix-build-coordinator agent-messaging))
 
 (define %options
   ;; Specifications of the command-line options
