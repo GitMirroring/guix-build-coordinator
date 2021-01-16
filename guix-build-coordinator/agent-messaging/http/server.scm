@@ -438,15 +438,15 @@ port. Also, the port used can be changed by passing the --port option.\n"
               (render-json
                `((error . ,(simple-format #f "~A" exn)))
                #:code 500))))
-    (with-exception-handler
-        (lambda (exn)
-          (catch #t
-            (lambda ()
-              (backtrace))
-            (lambda (key . args)
-              (simple-format (current-error-port)
-                             "error: guile crashed printing backtrace\n")))
-          (raise-exception exn))
-      controller-thunk)
+    (lambda ()
+      (with-exception-handler
+          (lambda (exn)
+            (catch #t
+              (lambda ()
+                (backtrace))
+              (lambda (key . args)
+                (simple-format (current-error-port)
+                               "error: guile crashed printing backtrace\n")))
+            (raise-exception exn))
+        controller-thunk))
     #:unwind? #t))
-
