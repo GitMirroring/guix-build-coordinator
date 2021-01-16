@@ -617,60 +617,76 @@
                 (loop (cons build-details builds))
                 builds)))))
 
-  (call-with-duration-metric
-   (build-coordinator-metrics-registry build-coordinator)
-   "coordinator_fetch_builds_duration_seconds"
-   (lambda ()
-     (let ((update-made (datastore-update-agent-requested-systems
-                         (build-coordinator-datastore build-coordinator)
-                         agent
-                         systems)))
-       (when update-made
-         (trigger-build-allocation build-coordinator)))
+  (define builds
+    (call-with-duration-metric
+     (build-coordinator-metrics-registry build-coordinator)
+     "coordinator_fetch_builds_duration_seconds"
+     (lambda ()
+       (let ((update-made (datastore-update-agent-requested-systems
+                           (build-coordinator-datastore build-coordinator)
+                           agent
+                           systems)))
+         (when update-made
+           (trigger-build-allocation build-coordinator)))
 
-     (datastore-call-with-transaction
-      datastore
-      (lambda _
-        (let* ((initially-allocated-builds
-                (datastore-select-allocated-builds datastore agent))
-               (start-count
-                (length initially-allocated-builds))
-               (target-count (or max-builds
-                                 (+ start-count
-                                    deprecated-requested-count))))
-          (if (< start-count target-count)
-              (let ((new-builds
-                     (allocate-several-builds agent
-                                              (- target-count start-count))))
-                (unless (null? new-builds)
-                  (let ((allocation-plan-metric
-                         (metrics-registry-fetch-metric
-                          (slot-ref datastore 'metrics-registry)
-                          "build_allocation_plan_total")))
-                    (for-each
-                     (match-lambda
-                       ((agent-id . count)
-                        (metric-set allocation-plan-metric
-                                    count
-                                    #:label-values
-                                    `((agent_id . ,agent-id)))))
-                     (datastore-count-build-allocation-plan-entries datastore))))
+       (datastore-call-with-transaction
+        datastore
+        (lambda _
+          (let* ((initially-allocated-builds
+                  (datastore-select-allocated-builds datastore agent))
+                 (start-count
+                  (length initially-allocated-builds))
+                 (target-count (or max-builds
+                                   (+ start-count
+                                      deprecated-requested-count))))
+            (if (< start-count target-count)
+                (let ((new-builds
+                       (allocate-several-builds agent
+                                                (- target-count start-count))))
+                  (unless (null? new-builds)
+                    (let ((allocation-plan-metric
+                           (metrics-registry-fetch-metric
+                            (slot-ref datastore 'metrics-registry)
+                            "build_allocation_plan_total")))
+                      (for-each
+                       (match-lambda
+                         ((agent-id . count)
+                          (metric-set allocation-plan-metric
+                                      count
+                                      #:label-values
+                                      `((agent_id . ,agent-id)))))
+                       (datastore-count-build-allocation-plan-entries datastore))))
 
-                ;; Previously allocate builds just returned newly allocated
-                ;; builds, but if max-builds is provided, return all the
-                ;; builds. This means the agent can handle this in a idempotent
-                ;; manor.
+                  ;; Previously allocate builds just returned newly allocated
+                  ;; builds, but if max-builds is provided, return all the
+                  ;; builds. This means the agent can handle this in a idempotent
+                  ;; manor.
+                  (if max-builds
+                      (append initially-allocated-builds
+                              new-builds)
+                      new-builds))
+                ;; Previously allocate builds just returned newly allocated builds,
+                ;; but if max-builds is provided, return all the builds. This means
+                ;; the agent can handle this in a idempotent manor.
                 (if max-builds
-                    (append initially-allocated-builds
-                            new-builds)
-                    new-builds))
-              ;; Previously allocate builds just returned newly allocated builds,
-              ;; but if max-builds is provided, return all the builds. This means
-              ;; the agent can handle this in a idempotent manor.
-              (if max-builds
-                  initially-allocated-builds
-                  '()))))
-      #:duration-metric-name "allocate_builds_to_agent"))))
+                    initially-allocated-builds
+                    '()))))
+        #:duration-metric-name "allocate_builds_to_agent"))))
+
+  (map (lambda (build)
+         (define unbuilt-outputs
+           (datastore-list-unbuilt-derivation-outputs
+            datastore
+            (assq-ref build 'derivation-name)))
+
+         (define any-unbuilt-outputs?
+           (not (null? unbuilt-outputs)))
+
+         `(,@build
+           ;; TODO This needs reconsidering when things having been built in
+           ;; the past doesn't necessarily mean they're still available.
+           (submit_outputs . ,any-unbuilt-outputs?)))
+       builds))
 
 (define (agent-details datastore agent-id)
   (let ((agent (datastore-find-agent datastore agent-id))
@@ -731,23 +747,31 @@
        (let ((build-details (datastore-find-build datastore build-id)))
          (when (assq-ref build-details 'processed)
            (raise-exception
-            (make-agent-error 'build_already_processed))))
+            (make-agent-error 'build_already_processed)))
 
-       (when success?
-         (unless (build-log-file-location build-id)
-           (raise-exception
-            (make-agent-error 'missing_build_log_file)))
+         (when success?
+           (unless (build-log-file-location build-id)
+             (raise-exception
+              (make-agent-error 'missing_build_log_file)))
 
-         (for-each
-          (lambda (output)
-            (let ((output-location
-                   (build-output-file-location datastore build-id
-                                               (assq-ref output 'name))))
-              (unless (file-exists? output-location)
-                (raise-exception
-                 (make-agent-error
-                  `((missing_output . ,(assq-ref output 'name))))))))
-          (datastore-list-build-outputs datastore build-id)))
+           (for-each
+            (lambda (output)
+              (let ((output-location
+                     (build-output-file-location datastore build-id
+                                                 (assq-ref output 'name))))
+                (unless (file-exists? output-location)
+                  (raise-exception
+                   (make-agent-error
+                    `((missing_output . ,(assq-ref output 'name))))))))
+            ;; TODO This requires that agents only submit outputs that are
+            ;; considered unbuilt. This matches up with the criteria in
+            ;; fetch-builds for telling agents whether to submit outputs.
+            ;;
+            ;; I'm hoping this will be useful, but I'm not sure how elegant
+            ;; this approach is.
+            (datastore-list-unbuilt-derivation-outputs
+             datastore
+             (assq-ref build-details 'derivation-name)))))
 
        (let ((exception
               (datastore-call-with-transaction
