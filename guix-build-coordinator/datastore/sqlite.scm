@@ -305,25 +305,32 @@
           result))
       (thunk)))
 
+(define %current-transaction-proc
+  (make-parameter #f))
+
 (define* (datastore-call-with-transaction datastore proc
                                           #:key
                                           readonly?
                                           duration-metric-name)
   (define (run-proc-within-transaction db)
-    (sqlite-exec db "BEGIN TRANSACTION;")
-    (with-exception-handler
-        (lambda (exn)
-          (simple-format (current-error-port)
-                         "error: sqlite rolling back transaction\n")
-          (sqlite-exec db "ROLLBACK TRANSACTION;")
-          (raise-exception exn))
-      (lambda ()
-        (call-with-values
+    (if (%current-transaction-proc)
+        (proc db)                       ; already in transaction
+        (begin
+          (sqlite-exec db "BEGIN TRANSACTION;")
+          (with-exception-handler
+              (lambda (exn)
+                (simple-format (current-error-port)
+                               "error: sqlite rolling back transaction\n")
+                (sqlite-exec db "ROLLBACK TRANSACTION;")
+                (raise-exception exn))
             (lambda ()
-              (proc db))
-          (lambda vals
-            (sqlite-exec db "COMMIT TRANSACTION;")
-            (apply values vals))))))
+              (call-with-values
+                  (lambda ()
+                    (parameterize ((%current-transaction-proc proc))
+                      (proc db)))
+                (lambda vals
+                  (sqlite-exec db "COMMIT TRANSACTION;")
+                  (apply values vals))))))))
 
   (call-with-worker-thread
    (slot-ref datastore (if readonly?
