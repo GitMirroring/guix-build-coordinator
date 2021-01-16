@@ -2533,6 +2533,36 @@ WHERE derivation_name = :derivation_name"
 
          result)))))
 
+(define-method (datastore-list-unbuilt-derivation-outputs
+                (datastore <sqlite-datastore>)
+                derivation-name)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT derivation_outputs.output
+FROM derivation_outputs
+INNER JOIN unbuilt_outputs
+  ON derivation_outputs.output = unbuilt_outputs.output
+WHERE derivation_name = :derivation_name"
+             #:cache? #t)))
+
+       (sqlite-bind-arguments
+        statement
+        #:derivation_name derivation-name)
+
+       (let ((result
+              (sqlite-map
+               (match-lambda
+                 (#(output) output))
+               statement)))
+         (sqlite-reset statement)
+
+         result)))))
+
 (define-method (datastore-list-build-outputs
                 (datastore <sqlite-datastore>)
                 build-id)

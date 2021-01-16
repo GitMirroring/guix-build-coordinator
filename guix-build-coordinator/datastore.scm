@@ -30,6 +30,7 @@
 (re-export datastore-count-setup-failures)
 (re-export datastore-list-setup-failures-for-build)
 (re-export datastore-fetch-setup-failures)
+(re-export datastore-list-unbuilt-derivation-outputs)
 (re-export datastore-list-build-outputs)
 (re-export datastore-list-related-derivations-with-no-build-for-outputs)
 (re-export datastore-list-failed-builds-with-blocking-count)
