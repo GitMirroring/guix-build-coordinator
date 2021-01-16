@@ -8,6 +8,7 @@ bin_SCRIPTS =						\
 SOURCES =						\
   guix-build-coordinator/agent-messaging.scm		\
   guix-build-coordinator/agent-messaging/abstract.scm	\
+  guix-build-coordinator/agent-messaging/local.scm	\
   guix-build-coordinator/agent-messaging/http.scm	\
   guix-build-coordinator/agent-messaging/http/server.scm	\
   guix-build-coordinator/agent.scm			\
