@@ -2184,7 +2184,8 @@ WHERE build_derivation_outputs.derivation_name = :derivation_name
                    (match result
                      (#f #t)
                      (_ #f))))
-               builds))))))
+               builds))))
+   #:readonly? #t))
 
 (define-method (datastore-insert-to-allocated-builds
                 (datastore <sqlite-datastore>)
