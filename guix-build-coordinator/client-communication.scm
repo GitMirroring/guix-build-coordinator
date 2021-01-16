@@ -164,9 +164,11 @@
                   (alist-delete
                    'end-time
                    build-details))
-               (created-at        . ,(strftime
-                                      "%F %T"
-                                      (assq-ref build-details 'created-at)))
+               (created-at        . ,(or (and=>
+                                          (assq-ref build-details 'created-at)
+                                          (lambda (time)
+                                            (strftime "%F %T" time)))
+                                         'null))
                (end-time          . ,(or (and=>
                                           (assq-ref build-details 'end-time)
                                           (lambda (time)
