@@ -2191,7 +2191,7 @@ WHERE build_derivation_outputs.derivation_name = :derivation_name
                 agent-id
                 build-ids)
   (call-with-worker-thread
-   (slot-ref datastore 'worker-writer-channel)
+   (slot-ref datastore 'worker-writer-thread-channel)
    (lambda (db)
      (sqlite-exec
       db
@@ -2213,7 +2213,7 @@ INSERT INTO allocated_builds (build_id, agent_id) VALUES "
                 (datastore <sqlite-datastore>)
                 build-ids)
   (call-with-worker-thread
-   (slot-ref datastore 'worker-writer-channel)
+   (slot-ref datastore 'worker-writer-thread-channel)
    (lambda (db)
      (sqlite-exec
       db
@@ -2232,7 +2232,7 @@ WHERE build_id IN ("
                 (datastore <sqlite-datastore>)
                 agent-id)
   (call-with-worker-thread
-   (slot-ref datastore 'worker-reader-channel)
+   (slot-ref datastore 'worker-reader-thread-channel)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
