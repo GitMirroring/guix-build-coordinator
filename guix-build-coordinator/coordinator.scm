@@ -749,19 +749,64 @@
                   `((missing_output . ,(assq-ref output 'name))))))))
           (datastore-list-build-outputs datastore build-id)))
 
-       (datastore-store-build-result datastore
-                                     build-id
-                                     agent-id
-                                     (if success?
-                                         "success"
-                                         "failure")
-                                     #f    ; failure reason, TODO
-                                     (if success?
-                                         (vector->list
-                                          (assoc-ref result-json "outputs"))
-                                         #f)
-                                     ;; TODO Check what the value of this is
-                                     (assoc-ref result-json "end_time"))
+       (let ((exception
+              (datastore-call-with-transaction
+               datastore
+               (lambda _
+                 (let ((build-details (datastore-find-build datastore build-id)))
+                   (if
+                    (assq-ref build-details 'canceled)
+                    (begin
+                      (datastore-remove-build-allocation datastore
+                                                         build-id agent-id)
+
+                      (make-agent-error
+                       'cannot_store_result_for_canceled_build))
+                    (begin
+                      (datastore-insert-build-result datastore
+                                                     build-id
+                                                     agent-id
+                                                     (if success?
+                                                         "success"
+                                                         "failure")
+                                                     #f) ; failure-reason TODO
+                      (datastore-remove-build-allocation datastore
+                                                         build-id agent-id)
+                      (datastore-mark-build-as-processed
+                       datastore
+                       build-id
+                       ;; TODO Check what the value of this is
+                       (assoc-ref result-json "end_time"))
+
+                      (datastore-insert-unprocessed-hook-event
+                       datastore
+                       (if (string=? result "success")
+                           "build-success"
+                           "build-failure")
+                       (list build-id))
+
+                      (when success?
+                        (datastore-delete-relevant-outputs-from-unbuilt-outputs
+                         datastore
+                         build-id)
+                        (datastore-store-output-metadata
+                         datastore
+                         build-id
+                         (vector->list
+                          (assoc-ref result-json "outputs"))))
+
+                      #f))))
+               #:duration-metric-name "store_build_result")))
+         (when exception
+           ;; Raise the exception here to avoid aborting the transaction
+           (raise-exception exception)))
+
+       (metric-increment
+        (metrics-registry-fetch-metric (slot-ref datastore 'metrics-registry)
+                                       "build_results_total")
+        #:label-values `((agent_id . ,agent-id)
+                         (result   . ,result)))
+
        (build-coordinator-prompt-hook-processing-for-event
         build-coordinator
         (if success?
