@@ -97,7 +97,8 @@
 
   (define (process-job build)
     (let ((build-id (assoc-ref build "uuid"))
-          (derivation-name (assoc-ref build "derivation-name")))
+          (derivation-name (or (assoc-ref build "derivation_name")
+                               (assoc-ref build "derivation-name"))))
       (log-msg lgr 'INFO
                build-id
                ": setting up to build: "

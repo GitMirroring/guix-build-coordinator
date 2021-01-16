@@ -41,6 +41,7 @@
             datastore-mark-build-as-processed
             datastore-delete-relevant-outputs-from-unbuilt-outputs
             datastore-store-output-metadata
+            datastore-list-unbuilt-derivation-outputs
             datastore-list-build-outputs
             datastore-new-agent
             datastore-list-agents
@@ -2173,6 +2174,7 @@ WHERE build_derivation_outputs.derivation_name = :derivation_name
                     (#f #f)
                     (#(uuid derivation_name)
                      `((uuid            . ,uuid)
+                       ;; TODO Switch this to derivation_name
                        (derivation-name . ,derivation_name))))
                   result))
                '()
@@ -2264,6 +2266,7 @@ WHERE agent_id = :agent_id"
                   (match row
                     (#(uuid derivation_name)
                      `((uuid            . ,uuid)
+                       ;; TODO Switch this to derivation_name
                        (derivation-name . ,derivation_name))))
                   result))
                '()
@@ -2336,6 +2339,7 @@ WHERE allocated_builds.agent_id = :agent_id"
                       (match-lambda
                         (#(uuid derivation_name priority)
                          `((uuid            . ,uuid)
+                           ;; TODO Switch this to derivation_name
                            (derivation-name . ,derivation_name)
                            (priority        . ,priority))))
                       statement)))
