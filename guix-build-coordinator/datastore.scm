@@ -66,7 +66,10 @@
 (re-export datastore-count-allocated-builds)
 (re-export datastore-agent-requested-systems)
 (re-export datastore-update-agent-requested-systems)
-(re-export datastore-allocate-builds-to-agent)
+(re-export datastore-fetch-build-to-allocate)
+(re-export datastore-insert-to-allocated-builds)
+(re-export datastore-remove-builds-from-plan)
+(re-export datastore-select-allocated-builds)
 (re-export datastore-list-allocation-plan-builds)
 
 (define* (database-uri->datastore database

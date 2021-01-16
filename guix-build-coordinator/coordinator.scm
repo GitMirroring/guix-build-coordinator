@@ -596,6 +596,27 @@
 
 (define (fetch-builds build-coordinator agent systems
                       max-builds deprecated-requested-count)
+  (define datastore
+    (build-coordinator-datastore build-coordinator))
+
+  (define (allocate-one-build agent-id)
+    (let ((build-details (datastore-fetch-build-to-allocate datastore agent-id)))
+      (if build-details
+          (let ((build-id (assq-ref build-details 'uuid)))
+            (datastore-insert-to-allocated-builds datastore agent-id (list build-id))
+            (datastore-remove-builds-from-plan datastore (list build-id))
+            build-details)
+          #f)))
+
+  (define (allocate-several-builds agent-id count)
+    (let loop ((builds '()))
+      (if (= (length builds) count)
+          builds
+          (let ((build-details (allocate-one-build agent-id)))
+            (if build-details
+                (loop (cons build-details builds))
+                builds)))))
+
   (call-with-duration-metric
    (build-coordinator-metrics-registry build-coordinator)
    "coordinator_fetch_builds_duration_seconds"
@@ -607,11 +628,49 @@
        (when update-made
          (trigger-build-allocation build-coordinator)))
 
-     (datastore-allocate-builds-to-agent
-      (build-coordinator-datastore build-coordinator)
-      agent
-      max-builds
-      deprecated-requested-count))))
+     (datastore-call-with-transaction
+      datastore
+      (lambda _
+        (let* ((initially-allocated-builds
+                (datastore-select-allocated-builds datastore agent))
+               (start-count
+                (length initially-allocated-builds))
+               (target-count (or max-builds
+                                 (+ start-count
+                                    deprecated-requested-count))))
+          (if (< start-count target-count)
+              (let ((new-builds
+                     (allocate-several-builds agent
+                                              (- target-count start-count))))
+                (unless (null? new-builds)
+                  (let ((allocation-plan-metric
+                         (metrics-registry-fetch-metric
+                          (slot-ref datastore 'metrics-registry)
+                          "build_allocation_plan_total")))
+                    (for-each
+                     (match-lambda
+                       ((agent-id . count)
+                        (metric-set allocation-plan-metric
+                                    count
+                                    #:label-values
+                                    `((agent_id . ,agent-id)))))
+                     (datastore-count-build-allocation-plan-entries datastore))))
+
+                ;; Previously allocate builds just returned newly allocated
+                ;; builds, but if max-builds is provided, return all the
+                ;; builds. This means the agent can handle this in a idempotent
+                ;; manor.
+                (if max-builds
+                    (append initially-allocated-builds
+                            new-builds)
+                    new-builds))
+              ;; Previously allocate builds just returned newly allocated builds,
+              ;; but if max-builds is provided, return all the builds. This means
+              ;; the agent can handle this in a idempotent manor.
+              (if max-builds
+                  initially-allocated-builds
+                  '()))))
+      #:duration-metric-name "allocate_builds_to_agent"))))
 
 (define (agent-details datastore agent-id)
   (let ((agent (datastore-find-agent datastore agent-id))
