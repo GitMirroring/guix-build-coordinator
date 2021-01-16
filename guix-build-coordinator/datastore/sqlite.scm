@@ -2547,7 +2547,7 @@ WHERE derivation_name = :derivation_name"
             (sqlite-prepare
              db
              "
-SELECT derivation_outputs.output
+SELECT derivation_outputs.name, derivation_outputs.output
 FROM derivation_outputs
 INNER JOIN unbuilt_outputs
   ON derivation_outputs.output = unbuilt_outputs.output
@@ -2561,7 +2561,9 @@ WHERE derivation_name = :derivation_name"
        (let ((result
               (sqlite-map
                (match-lambda
-                 (#(output) output))
+                 (#(name output)
+                  `((name   . ,name)
+                    (output . ,output))))
                statement)))
          (sqlite-reset statement)
 
