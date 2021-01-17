@@ -208,6 +208,10 @@
          (render-json
           `((id . ,agent-id)
             ,@agent-details
+            (allocated_builds      . ,(list->vector
+                                       (datastore-list-agent-builds
+                                        datastore
+                                        agent-id)))
             (build_allocation_plan . ,(list->vector
                                        (datastore-list-allocation-plan-builds
                                         datastore
