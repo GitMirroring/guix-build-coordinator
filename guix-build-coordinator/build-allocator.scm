@@ -158,7 +158,7 @@
                              ((_ . build-value)
                               (string=? agent-value build-value)))
                            (vector-fold
-                            (lambda (tag result)
+                            (lambda (_ result tag)
                               (if (string=? (car tag)
                                             agent-key)
                                   (cons tag result)
@@ -541,7 +541,7 @@
                                ((_ . build-value)
                                 (string=? agent-value build-value)))
                              (vector-fold
-                              (lambda (tag result)
+                              (lambda (_ result tag)
                                 (if (string=? (car tag)
                                               agent-key)
                                     (cons tag result)
