@@ -46,10 +46,12 @@
             request-build-details
             request-builds-list
             request-output-details
+            request-agent-details
             request-agents-list
             request-failed-builds-with-blocking-count-list
             send-create-agent-request
-            send-create-agent-password-request))
+            send-create-agent-password-request
+            send-replace-agent-tags-request))
 
 (define (start-client-request-server secret-key-base
                                      host
@@ -226,6 +228,18 @@
                         #:agent agent-id)))
          (render-json
           `((new-password . ,password)))))
+      (('POST "agent" agent-id "tags")
+       (let ((agent-details (datastore-find-agent datastore agent-id)))
+         (if agent-details
+             (begin
+               (datastore-replace-agent-tags datastore
+                                             agent-id
+                                             (assoc-ref body "tags"))
+               (render-json
+                `((result . success))))
+             (render-json
+              `((error . 404))
+              #:code 404))))
       (('GET "builds")
        (let ((query-parameters (request-query-parameters request)))
          (render-json
@@ -519,10 +533,16 @@
                 'GET
                 (string-append "/output" output)))
 
+(define (request-agent-details coordinator-uri agent-id)
+  (send-request coordinator-uri
+                'GET
+                (string-append "/agent/" agent-id)))
+
 (define (request-agents-list coordinator-uri)
   (send-request coordinator-uri
                 'GET
                 (string-append "/agents")))
+
 
 (define (request-failed-builds-with-blocking-count-list coordinator-uri)
   (send-request coordinator-uri
@@ -548,3 +568,11 @@
   (send-request coordinator-uri
                 'POST
                 (string-append "/agent/" agent-id "/passwords")))
+
+(define (send-replace-agent-tags-request coordinator-uri
+                                         agent-id
+                                         tags)
+  (send-request coordinator-uri
+                'POST
+                (string-append "/agent/" agent-id "/tags")
+                `((tags . ,tags))))
