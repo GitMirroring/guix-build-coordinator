@@ -165,7 +165,7 @@
                                   result))
                             '()
                             build-tags))))
-                       agent-tags)))))
+                       (vector->list agent-tags))))))
 
       (lambda (build)
         (log "build:" (assq-ref build 'uuid))
@@ -548,7 +548,7 @@
                                     result))
                               '()
                               build-tags))))
-                         agent-tags)))))
+                         (vector->list agent-tags))))))
 
         (lambda (build-id)
           (log "build:" build-id)
