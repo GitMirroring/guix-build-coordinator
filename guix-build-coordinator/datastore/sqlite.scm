@@ -399,14 +399,15 @@ WHERE agent_tags.agent_id = :agent_id"
         #:agent_id agent-id)
 
        (let ((result
-              (sqlite-fold
-               (lambda (row result)
-                 (match row
-                   (#(key value)
-                    `((,key . ,value)
-                      ,@result))))
-               '()
-               statement)))
+              (list->vector
+               (sqlite-fold
+                (lambda (row result)
+                  (match row
+                    (#(key value)
+                     `((,key . ,value)
+                       ,@result))))
+                '()
+                statement))))
          (sqlite-reset statement)
 
          result)))))
@@ -760,7 +761,9 @@ INSERT INTO build_tags (build_id, tag_id) VALUES (:build_id, :tag_id)"
                                   #:tag_id (tag->id key value))
            (sqlite-step build-tags-statement)
            (sqlite-reset build-tags-statement)))
-        tags))))
+        (if (vector? tags)
+            (vector->list tags)
+            tags)))))
   #t)
 
 (define-method (datastore-cancel-build
@@ -1457,14 +1460,15 @@ WHERE build_tags.build_id = :build_id"
         #:build_id build-id)
 
        (let ((result
-              (sqlite-fold
-               (lambda (row result)
-                 (match row
-                   (#(key value)
-                    `((,key . ,value)
-                      ,@result))))
-               '()
-               statement)))
+              (list->vector
+               (sqlite-fold
+                (lambda (row result)
+                  (match row
+                    (#(key value)
+                     `((,key . ,value)
+                       ,@result))))
+                '()
+                statement))))
          (sqlite-reset statement)
 
          result)))))

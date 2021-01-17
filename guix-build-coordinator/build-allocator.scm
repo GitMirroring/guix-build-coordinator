@@ -21,6 +21,7 @@
 (define-module (guix-build-coordinator build-allocator)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-11)
+  #:use-module (srfi srfi-43)
   #:use-module (ice-9 match)
   #:use-module (prometheus)
   #:use-module (guix memoization)
@@ -152,10 +153,18 @@
               (let ((build-tags (tags-for-build build-id)))
                 (every (match-lambda
                          ((agent-key . agent-value)
-                          (match (assoc-ref build-tags agent-key)
-                            ((_ . build-value)
-                             (string=? agent-value build-value))
-                            (#f #t))))
+                          (any
+                           (match-lambda
+                             ((_ . build-value)
+                              (string=? agent-value build-value)))
+                           (vector-fold
+                            (lambda (tag result)
+                              (if (string=? (car tag)
+                                            agent-key)
+                                  (cons tag result)
+                                  result))
+                            '()
+                            build-tags))))
                        agent-tags)))))
 
       (lambda (build)
@@ -527,10 +536,18 @@
                 (let ((build-tags (tags-for-build build-id)))
                   (every (match-lambda
                            ((agent-key . agent-value)
-                            (match (assoc-ref build-tags agent-key)
-                              ((_ . build-value)
-                               (string=? agent-value build-value))
-                              (#f #t))))
+                            (any
+                             (match-lambda
+                               ((_ . build-value)
+                                (string=? agent-value build-value)))
+                             (vector-fold
+                              (lambda (tag result)
+                                (if (string=? (car tag)
+                                              agent-key)
+                                    (cons tag result)
+                                    result))
+                              '()
+                              build-tags))))
                          agent-tags)))))
 
         (lambda (build-id)
