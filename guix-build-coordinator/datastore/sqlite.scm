@@ -1693,6 +1693,9 @@ WHERE processed = 0
     OR
     deferred_until < datetime('now')
   )
+  AND uuid NOT IN (
+    SELECT build_id FROM allocated_builds
+  )
 ORDER BY priority DESC"
              #:cache? #t)))
 
