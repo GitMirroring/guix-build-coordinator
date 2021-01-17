@@ -475,12 +475,12 @@
                             (current-error-port)
                             "exception when printing backtrace: ~A\n"
                             exn)
-                           (backtrace)
                            (raise-exception exn))
                        (lambda ()
                          (backtrace)
                          (simple-format #t "\nfinished printing backtrace\n")
-                         (force-output)))
+                         (force-output))
+                       #:unwind? #t)
                      (raise-exception exn))
                  (lambda ()
                    (with-timeout (* 1000 60 10) ; 10 minutes
