@@ -208,6 +208,9 @@
          (render-json
           `((id . ,agent-id)
             ,@agent-details
+            (tags                  . ,(datastore-fetch-agent-tags
+                                       datastore
+                                       agent-id))
             (allocated_builds      . ,(list->vector
                                        (datastore-list-agent-builds
                                         datastore
