@@ -46,6 +46,7 @@
             datastore-new-agent
             datastore-list-agents
             datastore-find-agent
+            datastore-fetch-agent-tags
             datastore-store-build-start
             datastore-find-build-starts
             datastore-count-setup-failures
@@ -63,6 +64,7 @@
             datastore-list-builds-for-output-and-system
             datastore-new-agent-password
             datastore-agent-password-exists?
+            datastore-replace-agent-tags
             datastore-list-processed-builds
             datastore-list-unprocessed-builds
             datastore-fetch-build-ids-and-propagated-priorities-for-unprocessed-builds
@@ -375,6 +377,40 @@ SELECT description FROM agents WHERE id = :id"
 
          result)))))
 
+(define-method (datastore-fetch-agent-tags
+                (datastore <sqlite-datastore>)
+                agent-id)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT key, value
+FROM tags
+INNER JOIN agent_tags
+  ON tags.id = agent_tags.tag_id
+WHERE agent_tags.agent_id = :agent_id"
+             #:cache? #t)))
+
+       (sqlite-bind-arguments
+        statement
+        #:agent_id agent-id)
+
+       (let ((result
+              (sqlite-fold
+               (lambda (row result)
+                 (match row
+                   (#(key value)
+                    `((,key . ,value)
+                      ,@result))))
+               '()
+               statement)))
+         (sqlite-reset statement)
+
+         result)))))
+
 (define-method (datastore-new-agent
                 (datastore <sqlite-datastore>)
                 uuid
@@ -444,6 +480,71 @@ WHERE agent_id = :agent_id AND password = :password"
          (sqlite-reset statement)
 
          result)))))
+
+(define-method (datastore-replace-agent-tags
+                (datastore <sqlite-datastore>)
+                agent-id
+                tags)
+  (datastore-call-with-transaction
+   datastore
+   (lambda (db)
+     (let ((delete-agent-tags-statement
+            (sqlite-prepare
+             db
+             "
+DELETE FROM agent_tags WHERE agent_id = :agent_id"
+             #:cache? #t))
+           (insert-tag-statement
+            (sqlite-prepare
+             db
+             "
+INSERT INTO tags (\"key\", \"value\") VALUES (:tagkey, :tagvalue)"
+             #:cache? #t))
+           (find-tag-statement
+            (sqlite-prepare
+             db
+             "
+SELECT id FROM tags WHERE key = :tag_key AND value = :tag_value"
+             #:cache? #t))
+           (agent-tags-statement
+            (sqlite-prepare
+             db
+             "
+INSERT INTO agent_tags (agent_id, tag_id) VALUES (:agent_id, :tag_id)"
+             #:cache? #t)))
+
+       (define (tag->id key value)
+         (sqlite-bind-arguments find-tag-statement
+                                #:tag_key key
+                                #:tag_value value)
+         (let ((result
+                (match (sqlite-step find-tag-statement)
+                  (#(id) id)
+                  (#f
+                   (sqlite-bind-arguments insert-tag-statement
+                                          #:tagkey key
+                                          #:tagvalue value)
+                   (sqlite-step insert-tag-statement)
+                   (sqlite-reset insert-tag-statement)
+                   (last-insert-rowid db)))))
+           (sqlite-reset find-tag-statement)
+
+           result))
+
+       (sqlite-bind-arguments delete-agent-tags-statement
+                              #:agent_id agent-id)
+       (sqlite-step delete-agent-tags-statement)
+       (sqlite-reset delete-agent-tags-statement)
+       (for-each
+        (match-lambda
+          ((key . value)
+           (sqlite-bind-arguments agent-tags-statement
+                                  #:agent_id agent-id
+                                  #:tag_id (tag->id key value))
+           (sqlite-step agent-tags-statement)
+           (sqlite-reset agent-tags-statement)))
+        tags))))
+  #t)
 
 (define-method (datastore-store-derivation
                 (datastore <sqlite-datastore>)
