@@ -467,27 +467,15 @@
                  (metric-increment failure-counter-metric)
                  (atomic-box-set! allocation-needed #t))
              (lambda ()
-               (with-exception-handler
-                   (lambda (exn)
-                     (with-exception-handler
-                         (lambda (exn)
-                           (simple-format
-                            (current-error-port)
-                            "exception when printing backtrace: ~A\n"
-                            exn)
-                           (raise-exception exn))
-                       (lambda ()
-                         (backtrace)
-                         (simple-format #t "\nfinished printing backtrace\n")
-                         (force-output))
-                       #:unwind? #t)
-                     (raise-exception exn))
+               (with-throw-handler #t
                  (lambda ()
                    (with-timeout (* 1000 60 10) ; 10 minutes
                      (raise-exception
                       (make-exception-with-message "timeout allocating builds"))
                      (allocate-builds build-coordinator))
-                   (metric-increment success-counter-metric))))
+                   (metric-increment success-counter-metric))
+                 (lambda (key . args)
+                   (backtrace))))
              #:unwind? #t))
          #:buckets ((@@ (prometheus) exponential-histogram-buckets) ; TODO
                     #:start 1

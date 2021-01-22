@@ -41,18 +41,17 @@ arguments of the worker thread procedure."
                             (lambda (exn)
                               (cons 'worker-thread-error exn))
                           (lambda ()
-                            (with-exception-handler
-                                (lambda (exn)
-                                  (simple-format
-                                   (current-error-port)
-                                   "worker-thread: exception: ~A\n" exn)
-                                  (backtrace)
-                                  (raise-exception exn))
+                            (with-throw-handler #t
                               (lambda ()
                                 (call-with-values
                                     (lambda ()
                                       (apply proc args))
-                                  (lambda vals vals)))))
+                                  (lambda vals vals)))
+                              (lambda (key . args)
+                                (simple-format
+                                 (current-error-port)
+                                 "worker-thread: exception: ~A ~A\n" key args)
+                                (backtrace))))
                           #:unwind? #t)))))
                   (loop)))))))
        (iota parallelism))

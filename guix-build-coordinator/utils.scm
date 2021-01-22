@@ -646,15 +646,14 @@ References: ~a~%"
                ;; Add the job back to the queue so that it's tried again
                (apply process-job job-args))
            (lambda ()
-             (with-exception-handler
-                 (lambda (exn)
-                   (simple-format (current-error-port)
-                                  "exception when handling job: ~A\n"
-                                  exn)
-                   (backtrace)
-                   (raise-exception exn))
+             (with-throw-handler #t
                (lambda ()
-                 (apply proc job-args))))
+                 (apply proc job-args))
+               (lambda (key . args)
+                 (simple-format (current-error-port)
+                                "exception when handling job: ~A ~A\n"
+                                key args)
+                 (backtrace))))
            #:unwind? #t)
          (with-mutex queue-mutex
            (hash-set! running-job-args
