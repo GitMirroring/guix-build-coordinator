@@ -1740,7 +1740,10 @@ FROM setup_failures
 INNER JOIN builds
   ON builds.uuid = setup_failures.build_id
 WHERE builds.processed = 0
-  AND builds.canceled = 0"
+  AND builds.canceled = 0
+  AND uuid NOT IN (
+    SELECT build_id FROM allocated_builds
+  )"
              #:cache? #t)))
 
        (let ((result (sqlite-fold
