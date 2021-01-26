@@ -278,9 +278,15 @@
                                                  (lambda (time)
                                                    (strftime "%F %T" time)))
                                                 'null))
-                      (tags              . ,(datastore-fetch-build-tags
-                                             datastore
-                                             (assq-ref build-details 'uuid)))))
+                      (tags              . ,(vector-map
+                                             (lambda (_ tag)
+                                               (match tag
+                                                 ((key . value)
+                                                  `((key   . ,key)
+                                                    (value . ,value)))))
+                                             (datastore-fetch-build-tags
+                                              datastore
+                                              (assq-ref build-details 'uuid))))))
                   (datastore-list-builds
                    datastore
                    #:tags
