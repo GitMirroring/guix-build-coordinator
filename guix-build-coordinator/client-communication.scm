@@ -215,7 +215,12 @@
                                        (value . ,value))))
                                   (datastore-fetch-agent-tags
                                    datastore
-                                   (assq-ref agent 'uuid))))))
+                                   (assq-ref agent 'uuid))))
+                        (requested_systems
+                         . ,(list->vector
+                             (datastore-agent-requested-systems
+                              datastore
+                              (assq-ref agent 'uuid))))))
                     (datastore-list-agents datastore)))))))
       (('POST "agents")
        (let ((uuid (new-agent
