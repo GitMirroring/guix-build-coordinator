@@ -1376,7 +1376,7 @@ FROM builds"
                            "
 INNER JOIN derivations ON builds.derivation_name = derivations.name")
                        "
-INNER JOIN (
+LEFT JOIN (
   SELECT build_id, (',' || group_concat(tag_id) || ',') AS tag_string
   FROM build_tags
   GROUP BY build_id
