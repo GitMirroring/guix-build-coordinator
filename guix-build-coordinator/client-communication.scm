@@ -204,7 +204,19 @@
           `((builds . ,(list->vector builds))))))
       (('GET "agents")
        (render-json
-        `((agents . ,(list->vector (datastore-list-agents datastore))))))
+        `((agents
+           . ,(list->vector
+               (map (lambda (agent)
+                      `(,@agent
+                        (tags . ,(vector-map
+                                  (match-lambda*
+                                    ((index (key . value))
+                                     `((key   . ,key)
+                                       (value . ,value))))
+                                  (datastore-fetch-agent-tags
+                                   datastore
+                                   (assq-ref agent 'uuid))))))
+                    (datastore-list-agents datastore)))))))
       (('POST "agents")
        (let ((uuid (new-agent
                     datastore
