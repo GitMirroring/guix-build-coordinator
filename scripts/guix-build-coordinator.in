@@ -691,7 +691,9 @@ tags:
                           (assq-ref opts 'coordinator)
                           agent-id
                           (list->vector new-tags))))
-           (simple-format #t "changed tags to:\n")
+           (if (equal? initial-tags new-tags)
+               (simple-format #t "tags unchanged:\n")
+               (simple-format #t "changed tags to:\n"))
            (for-each (match-lambda
                        ((('key   . key)
                          ('value . value))
