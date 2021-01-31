@@ -208,6 +208,11 @@
            . ,(list->vector
                (map (lambda (agent)
                       `(,@agent
+                        (allocated_builds
+                         . ,(list->vector
+                             (datastore-select-allocated-builds
+                              datastore
+                              (assq-ref agent 'uuid))))
                         (tags . ,(vector-map
                                   (match-lambda*
                                     ((index (key . value))
