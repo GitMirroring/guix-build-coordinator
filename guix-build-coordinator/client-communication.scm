@@ -309,6 +309,20 @@
                                         ((tag_key) tag_key))
                                       #f)))
                                query-parameters)
+                   #:systems
+                   (filter-map (match-lambda
+                                 ((key . value)
+                                  (if (eq? key 'system)
+                                      value
+                                      #f)))
+                               query-parameters)
+                   #:not-systems
+                   (filter-map (match-lambda
+                                 ((key . value)
+                                  (if (eq? key 'not-system)
+                                      value
+                                      #f)))
+                               query-parameters)
                    #:processed
                    (match (assq 'processed query-parameters)
                      ((_ . val)
@@ -503,6 +517,8 @@
                               #:key
                               (tags '())
                               (not-tags '())
+                              (systems '())
+                              (not-systems '())
                               (processed 'unset)
                               (canceled 'unset)
                               (after-id #f)
@@ -526,6 +542,16 @@
                         (key
                          (simple-format #f "not_tag=~A" key)))
                       not-tags))
+           ,@(if (null? systems)
+                 '()
+                 (map (lambda (system)
+                        (simple-format #f "system=~A" system))
+                      systems))
+           ,@(if (null? not-systems)
+                 '()
+                 (map (lambda (system)
+                        (simple-format #f "not-system=~A" system))
+                      not-systems))
            ,@(if (boolean? processed)
                  (if processed
                      '("processed=true")
