@@ -191,10 +191,13 @@
        (render-json
         `((result . "build-canceled"))))
       (('GET "builds" "blocking")
-       (render-json
-        `((builds
-           . ,(list->vector
-               (datastore-list-failed-builds-with-blocking-count datastore))))))
+       (let ((query-parameters (request-query-parameters request)))
+         (render-json
+          `((builds
+             . ,(list->vector
+                 (datastore-list-failed-builds-with-blocking-count
+                  datastore
+                  (assq-ref query-parameters 'system))))))))
       (('GET "output" output-components ...)
        (let* ((output (string-append
                        "/" (string-join output-components "/")))
@@ -620,10 +623,13 @@
                 (string-append "/agents")))
 
 
-(define (request-failed-builds-with-blocking-count-list coordinator-uri)
+(define (request-failed-builds-with-blocking-count-list coordinator-uri system)
   (send-request coordinator-uri
                 'GET
-                (string-append "/builds/blocking")))
+                (string-append "/builds/blocking"
+                               (if system
+                                   (simple-format #f "?system=~A" system)
+                                   ""))))
 
 (define* (send-create-agent-request coordinator-uri
                                     #:key
