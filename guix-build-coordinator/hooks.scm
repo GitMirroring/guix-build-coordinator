@@ -249,7 +249,10 @@
          (lambda (retry)
            (let ((details
                   (submit-build build-coordinator derivation-name
-                                #:priority (assq-ref build-details 'priority))))
+                                #:priority (assq-ref build-details 'priority)
+                                #:tags (datastore-fetch-build-tags
+                                        datastore
+                                        build-id))))
              (display
               (simple-format #f "~A: submitted retry ~A as ~A\n"
                              build-id
