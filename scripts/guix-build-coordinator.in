@@ -309,6 +309,11 @@
                   (alist-cons 'build-submitted-hook
                               (read/eval arg)
                               (alist-delete 'build-submitted-hook result))))
+        (option '("build-canceled-hook") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'build-canceled-hook
+                              (read/eval arg)
+                              (alist-delete 'build-canceled-hook result))))
         (option '("build-started-hook") #t #f
                 (lambda (opt name arg result)
                   (alist-cons 'build-started-hook
@@ -768,6 +773,7 @@ tags:
                         #:metrics-registry metrics-registry))
             (hooks
              `((build-submitted      . ,(assq-ref opts 'build-submitted-hook))
+               (build-canceled       . ,(assq-ref opts 'build-canceled-hook))
                (build-started        . ,(assq-ref opts 'build-started-hook))
                (build-success        . ,(assq-ref opts 'build-success-hook))
                (build-failure        . ,(assq-ref opts 'build-failure-hook))
