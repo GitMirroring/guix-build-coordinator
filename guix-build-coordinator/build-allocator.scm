@@ -448,7 +448,7 @@
           (builds-created-after #f) ;; "datetime('now', '-60 days')")
           metrics-registry)
   (define (log . args)
-    (when #t
+    (when #f
       (simple-format #t "allocator: ~A\n"
                      (string-join (map (lambda (arg)
                                          (simple-format #f "~A" arg))
