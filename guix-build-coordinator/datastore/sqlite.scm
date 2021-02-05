@@ -1410,18 +1410,20 @@ LEFT JOIN (
                                 (if (null? all-tag-expressions)
                                     '()
                                     all-tag-expressions))
-                              (list
-                               (string-append
-                                "("
-                                (string-join
-                                 (map (lambda (system)
-                                        (simple-format
-                                         #f
-                                         "derivations.system = '~A'"
-                                         system))
-                                      systems)
-                                 " OR ")
-                                ")"))
+                              (if (null? systems)
+                                  '()
+                                  (list
+                                   (string-append
+                                    "("
+                                    (string-join
+                                     (map (lambda (system)
+                                            (simple-format
+                                             #f
+                                             "derivations.system = '~A'"
+                                             system))
+                                          systems)
+                                     " OR ")
+                                    ")")))
                               (map (lambda (system)
                                      (simple-format #f "derivations.system != '~A'"
                                                     system))
