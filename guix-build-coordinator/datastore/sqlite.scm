@@ -1364,9 +1364,9 @@ SELECT id FROM tags WHERE key = :key"
                      (tag->expression tag #f))
                    tags))
              (not-tag-expressions
-              (map (lambda (tag)
-                     (tag->expression tag #t))
-                   not-tags)))
+              (filter-map (lambda (tag)
+                            (tag->expression tag #t))
+                          not-tags)))
 
          ;; If one of the requested tags doesn't exist, nothing can be tagged to
          ;; it, so just return nothing
