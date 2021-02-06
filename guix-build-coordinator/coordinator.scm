@@ -21,6 +21,7 @@
 (define-module (guix-build-coordinator coordinator)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
+  #:use-module (srfi srfi-19)
   #:use-module (srfi srfi-26)
   #:use-module (ice-9 ftw)
   #:use-module (ice-9 match)
@@ -576,7 +577,7 @@
                    (unless (process-event event-name handler)
                      (wait-condition-variable condvar
                                               mtx
-                                              (+ (current-time)
+                                              (+ (time-second (current-time))
                                                  wait-timeout-seconds
                                                  (random 30))))))))))
         (cons event-name condvar))))
