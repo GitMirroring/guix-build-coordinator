@@ -1,17 +1,14 @@
 -*- mode: org -*-
 
-This is a prototype of a tool/service with the aim of making it easier to
-perform lots of builds across potentially many machines, and do something with
-the results and outputs of those builds.
+This is a tool/service with the aim of making it easier to perform lots of
+builds across potentially many machines, and do something with the results and
+outputs of those builds.
 
 The aim of the tool is to make it easier to operate a build farm providing
 Guix substitutes, or do testing of the builds for Guix packages, potentially
 across different machines with different hardware and software setups.
 
 * Usage instructions
-
-This is a prototype, many features don't work properly yet, if they're even
-implemented at all.
 
 All the following commands should be run from the root of the Git
 repository. Either use direnv to manage the environment, or run guix
