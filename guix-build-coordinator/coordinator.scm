@@ -838,6 +838,9 @@
          (when exception
            ;; Raise the exception here to avoid aborting the transaction
            (raise-exception exception)))
+       (log-msg (build-coordinator-logger build-coordinator)
+                'INFO
+                build-id ": processed result: " result)
 
        (metric-increment
         (metrics-registry-fetch-metric (slot-ref datastore 'metrics-registry)
