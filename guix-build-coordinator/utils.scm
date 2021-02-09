@@ -56,8 +56,7 @@
 
             get-load-average))
 
-(unless (defined? 'ensure-path
-          (resolve-module '(guix scripts substitute)))
+(when (defined? 'narinfo-references (resolve-module '(guix narinfo)))
   ;; This module contains narinfo-references in newer version of Guix
   (use-modules (guix narinfo)))
 
