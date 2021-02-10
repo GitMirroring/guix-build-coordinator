@@ -56,9 +56,11 @@
 
             get-load-average))
 
-(when (defined? 'narinfo-references (resolve-module '(guix narinfo)))
-  ;; This module contains narinfo-references in newer version of Guix
-  (use-modules (guix narinfo)))
+(eval-when (eval load compile)
+  (begin
+    (when (defined? 'narinfo-references (resolve-module '(guix narinfo)))
+      ;; This module contains narinfo-references in newer version of Guix
+      (use-modules (guix narinfo)))))
 
 (define (random-v4-uuid)
   ;; https://tools.ietf.org/html/rfc4122#page-14
