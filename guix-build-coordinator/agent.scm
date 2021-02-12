@@ -99,7 +99,7 @@
     (let ((build-id (assoc-ref build "uuid"))
           (derivation-name (or (assoc-ref build "derivation_name")
                                (assoc-ref build "derivation-name")))
-          (submit-outputs? (match (assoc build "submit_outputs")
+          (submit-outputs? (match (assoc "submit_outputs" build)
                              ((_ . val) val)
                              (#f #t)))) ; default to submitting outputs
       (log-msg lgr 'INFO
