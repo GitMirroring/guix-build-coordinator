@@ -44,7 +44,6 @@
   #:use-module (guix serialization)
   #:use-module (guix build utils)
   #:use-module (guix-build-coordinator utils)
-  #:use-module (guix-build-coordinator datastore)
   #:use-module (guix-build-coordinator coordinator)
   #:use-module (guix-build-coordinator agent-messaging abstract)
   #:export (make-http-agent-interface
