@@ -20,7 +20,7 @@
 
 (define-module (guix-build-coordinator agent-messaging)
   #:use-module (oop goops)
-  #:use-module (guix-build-coordinator agent-messaging local)
+  ;; #:use-module (guix-build-coordinator agent-messaging local)
   #:use-module (guix-build-coordinator agent-messaging http)
   #:duplicates (merge-generics))
 
