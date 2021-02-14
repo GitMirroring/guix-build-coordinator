@@ -148,7 +148,11 @@
                                           coordinator-interface
                                           build-id
                                           derivation-name
-                                          end-time))))
+                                          end-time)))
+                (log-msg lgr 'INFO
+                         build-id
+                         ": finished processing: "
+                         derivation-name))
               (begin
                 (log-msg lgr 'INFO
                          build-id
