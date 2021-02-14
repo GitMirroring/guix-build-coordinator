@@ -188,7 +188,7 @@
     (spawn-fiber
      (lambda ()
        (while #t
-         (sleep (* 60 2))               ; 2 minutes
+         (sleep (* 60 15))              ; 15 minutes
          (with-exception-handler
              (lambda (exn)
                (simple-format (current-error-port)
