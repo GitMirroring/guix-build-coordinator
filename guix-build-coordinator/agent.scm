@@ -210,20 +210,21 @@
          (process-job-with-queue job-args))
        (vector->list (assoc-ref details "builds")))
 
-      (call-with-new-thread
-       (lambda ()
-         (sigaction SIGUSR1
-           (lambda _
-             (display-info)))
+      (unless (running-on-the-hurd?)
+        (call-with-new-thread
+         (lambda ()
+           (sigaction SIGUSR1
+             (lambda _
+               (display-info)))
 
-         (while #t (sleep 100000))))
+           (while #t (sleep 100000))))
 
-      (call-with-new-thread
-       (lambda ()
-         (let loop ((line (get-line (current-input-port))))
-           (unless (eof-object? line)
-             (display-info)
-             (loop (get-line (current-input-port)))))))
+        (call-with-new-thread
+         (lambda ()
+           (let loop ((line (get-line (current-input-port))))
+             (unless (eof-object? line)
+               (display-info)
+               (loop (get-line (current-input-port))))))))
 
       (while #t
         (let ((current-threads (count-threads))

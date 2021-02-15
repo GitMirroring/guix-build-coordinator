@@ -54,7 +54,9 @@
 
             with-timeout
 
-            get-load-average))
+            get-load-average
+
+            running-on-the-hurd?))
 
 (eval-when (eval load compile)
   (begin
@@ -803,3 +805,9 @@ again."
              ((= period 5) 5min)
              ((= period 15) 15min))))))
       #f))
+
+(define (running-on-the-hurd?)
+  (let ((cached-system #f))
+    (unless cached-system
+      (set! cached-system (utsname:sysname (uname))))
+    (string=? cached-system "GNU")))

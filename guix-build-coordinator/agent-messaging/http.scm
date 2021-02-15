@@ -85,7 +85,9 @@
                     (string-drop agent-path 1))))))
 
 (define (with-request-mutex thunk)
-  (monitor (thunk)))
+  (if (running-on-the-hurd?)
+      (thunk)
+      (monitor (thunk))))
 
 (define (default-log level . components)
   (apply log-msg level components))
