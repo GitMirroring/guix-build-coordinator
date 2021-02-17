@@ -43,6 +43,7 @@
             build-failure-retry-hook
             build-recompress-log-file-hook
             default-build-missing-inputs-hook
+            default-build-submit-outputs-hook
 
             %default-hooks
 
@@ -416,13 +417,24 @@
                                        missing-input)))))
               missing-inputs)))
 
+(define (default-build-submit-outputs-hook build-coordinator build-id)
+  (define datastore
+    (build-coordinator-datastore build-coordinator))
+
+  (let* ((build (datastore-find-build datastore build-id))
+         (unbuilt-outputs (datastore-list-unbuilt-derivation-outputs
+                           datastore
+                           (assq-ref build 'derivation-name))))
+    (not (null? unbuilt-outputs))))
+
 (define %default-hooks
   `((build-submitted      . ,default-build-submitted-hook)
     (build-started        . ,default-build-started-hook)
     (build-success        . ,default-build-success-hook)
     (build-failure        . ,default-build-failure-hook)
     (build-canceled       . ,default-build-canceled-hook)
-    (build-missing-inputs . ,default-build-missing-inputs-hook)))
+    (build-missing-inputs . ,default-build-missing-inputs-hook)
+    (build-submit-outputs . ,default-build-submit-outputs-hook)))
 
 (define (build-submitted-send-event-to-guix-data-service-hook target-url)
   (lambda (build-coordinator build-id)

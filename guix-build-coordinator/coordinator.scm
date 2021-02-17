@@ -58,6 +58,8 @@
             build-coordinator-allocation-strategy
             build-coordinator-logger
 
+            %known-hooks
+
             %default-agent-uri
             %default-client-uri
             perform-coordinator-service-startup
@@ -105,7 +107,8 @@
     build-success
     build-failure
     build-canceled
-    build-missing-inputs))
+    build-missing-inputs
+    build-submit-outputs))
 
 (define* (make-build-coordinator #:key datastore hooks
                                  (metrics-registry (make-metrics-registry
@@ -635,6 +638,10 @@
                 (loop (cons build-details builds))
                 builds)))))
 
+  (define build-submit-outputs-hook
+    (assq-ref (build-coordinator-hooks build-coordinator)
+              'build-submit-outputs))
+
   (define builds
     (call-with-duration-metric
      (build-coordinator-metrics-registry build-coordinator)
@@ -692,18 +699,22 @@
         #:duration-metric-name "allocate_builds_to_agent"))))
 
   (map (lambda (build)
-         (define unbuilt-outputs
-           (datastore-list-unbuilt-derivation-outputs
-            datastore
-            (assq-ref build 'derivation-name)))
-
-         (define any-unbuilt-outputs?
-           (not (null? unbuilt-outputs)))
+         (define submit-outputs?
+           (let ((hook-result (build-submit-outputs-hook build-coordinator
+                                                         (assq-ref build 'uuid))))
+             (if (boolean? hook-result)
+                 hook-result
+                 (begin
+                   (log-msg (build-coordinator-logger build-coordinator)
+                            'CRITICAL
+                            "build-submit-outputs hook returned non boolean: "
+                            hook-result)
+                   #t))))
 
          `(,@build
            ;; TODO This needs reconsidering when things having been built in
            ;; the past doesn't necessarily mean they're still available.
-           (submit_outputs . ,any-unbuilt-outputs?)))
+           (submit_outputs . ,submit-outputs?)))
        builds))
 
 (define (agent-details datastore agent-id)
