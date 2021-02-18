@@ -760,13 +760,12 @@ tags:
             (datastore (database-uri->datastore
                         (assq-ref opts 'database)
                         #:metrics-registry metrics-registry))
-            (hooks
-             `((build-submitted      . ,(assq-ref opts 'build-submitted-hook))
-               (build-canceled       . ,(assq-ref opts 'build-canceled-hook))
-               (build-started        . ,(assq-ref opts 'build-started-hook))
-               (build-success        . ,(assq-ref opts 'build-success-hook))
-               (build-failure        . ,(assq-ref opts 'build-failure-hook))
-               (build-missing-inputs . ,(assq-ref opts 'build-missing-inputs-hook))))
+            (hooks (filter-map
+                    (lambda (name)
+                      (and=> (assq-ref opts name)
+                             (lambda (value)
+                               (cons name value))))
+                    %known-hooks))
             (hooks-with-defaults
              `(,@(filter cdr hooks)
                ,@(remove (match-lambda
