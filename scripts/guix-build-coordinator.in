@@ -762,7 +762,7 @@ tags:
                         #:metrics-registry metrics-registry))
             (hooks (filter-map
                     (lambda (name)
-                      (and=> (assq-ref opts name)
+                      (and=> (assq-ref opts (symbol-append name '-hook))
                              (lambda (value)
                                (cons name value))))
                     %known-hooks))
