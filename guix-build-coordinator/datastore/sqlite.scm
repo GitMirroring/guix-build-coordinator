@@ -604,6 +604,7 @@ WHERE related_derivations.name != :derivation
       ON derivation_outputs.output = other_derivation_derivation_outputs.output
     WHERE derivation_outputs.derivation_name = related_derivations.name
       AND other_derivations.system = derivations.system
+      AND builds.canceled = 0
   )
 "
              #:cache? #t)))
