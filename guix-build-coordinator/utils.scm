@@ -62,7 +62,11 @@
   (begin
     (when (defined? 'narinfo-references (resolve-module '(guix narinfo)))
       ;; This module contains narinfo-references in newer version of Guix
-      (use-modules (guix narinfo)))))
+      (use-modules (guix narinfo)))
+
+    (when (defined? 'lookup-narinfos (resolve-module '(guix substitutes)))
+      ;; This module may contain lookup-narinfos in newer version of Guix
+      (use-modules (guix substitutes)))))
 
 (define (random-v4-uuid)
   ;; https://tools.ietf.org/html/rfc4122#page-14
