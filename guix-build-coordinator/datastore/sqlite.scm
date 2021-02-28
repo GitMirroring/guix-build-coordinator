@@ -46,6 +46,9 @@
             datastore-new-agent
             datastore-list-agents
             datastore-find-agent
+            datastore-find-agent-by-name
+            datastore-insert-dynamic-auth-token
+            datastore-dynamic-auth-token-exists?
             datastore-fetch-agent-tags
             datastore-store-build-start
             datastore-find-build-starts
@@ -64,6 +67,7 @@
             datastore-list-builds-for-output-and-system
             datastore-new-agent-password
             datastore-agent-password-exists?
+            datastore-agent-list-passwords
             datastore-replace-agent-tags
             datastore-list-processed-builds
             datastore-list-unprocessed-builds
@@ -378,6 +382,82 @@ SELECT description FROM agents WHERE id = :id"
 
          result)))))
 
+(define-method (datastore-find-agent-by-name
+                (datastore <sqlite-datastore>)
+                name)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT id FROM agents WHERE name = :name"
+             #:cache? #t)))
+
+       (sqlite-bind-arguments
+        statement
+        #:name name)
+
+       (let ((result
+              (match (sqlite-map
+                      (match-lambda
+                        (#(id) id))
+                      statement)
+                (() #f)
+                ((agent) agent))))
+         (sqlite-reset statement)
+
+         result)))))
+
+(define-method (datastore-insert-dynamic-auth-token
+                (datastore <sqlite-datastore>)
+                token)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-writer-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+INSERT INTO dynamic_auth_tokens (token) VALUES (:token)"
+             #:cache? #t)))
+
+       (sqlite-bind-arguments
+        statement
+        #:token token)
+
+       (sqlite-step statement)
+       (sqlite-reset statement)))))
+
+(define-method (datastore-dynamic-auth-token-exists?
+                (datastore <sqlite-datastore>)
+                token)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT 1 FROM dynamic_auth_tokens WHERE token = :token"
+             #:cache? #t)))
+
+       (sqlite-bind-arguments
+        statement
+        #:token token)
+
+       (let ((result
+              (match (sqlite-map
+                      (match-lambda
+                        (#(1) #t))
+                      statement)
+                ((#t) #t)
+                (() #f))))
+         (sqlite-reset statement)
+
+         result)))))
+
 (define-method (datastore-fetch-agent-tags
                 (datastore <sqlite-datastore>)
                 agent-id)
@@ -416,11 +496,12 @@ WHERE agent_tags.agent_id = :agent_id"
 (define-method (datastore-new-agent
                 (datastore <sqlite-datastore>)
                 uuid
+                name
                 description)
   (call-with-worker-thread
    (slot-ref datastore 'worker-writer-thread-channel)
    (lambda (db)
-     (insert-agent db uuid description)))
+     (insert-agent db uuid name description)))
   #t)
 
 (define-method (datastore-list-agents
@@ -479,6 +560,31 @@ WHERE agent_id = :agent_id AND password = :password"
               (match (sqlite-step statement)
                 (#f #f)
                 (#(1) #t))))
+         (sqlite-reset statement)
+
+         result)))))
+
+(define-method (datastore-agent-list-passwords
+                (datastore <sqlite-datastore>)
+                uuid)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT password FROM agent_passwords WHERE agent_id = :agent_id"
+             #:cache? #t)))
+
+       (sqlite-bind-arguments
+        statement
+        #:agent_id uuid)
+
+       (let ((result (sqlite-map
+                      (match-lambda
+                        (#(password) password))
+                      statement)))
          (sqlite-reset statement)
 
          result)))))
@@ -3097,18 +3203,19 @@ VALUES (:uuid, :derivation_name, :priority, datetime('now'), :deferred_until)"
        (sqlite-reset statement))))
   #t)
 
-(define (insert-agent db uuid description)
+(define (insert-agent db uuid name description)
   (let ((statement
          (sqlite-prepare
           db
           "
-INSERT INTO agents (id, description)
-VALUES (:id, :description)"
+INSERT INTO agents (id, name, description)
+VALUES (:id, :name, :description)"
           #:cache? #t)))
 
     (sqlite-bind-arguments
      statement
      #:id uuid
+     #:name name
      #:description description)
 
     (sqlite-step statement)

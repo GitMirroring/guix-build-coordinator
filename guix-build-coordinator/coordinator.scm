@@ -390,11 +390,13 @@
 (define* (new-agent datastore
                     #:key
                     requested-uuid
+                    name
                     description)
   (let ((uuid (or requested-uuid
                   (random-v4-uuid))))
     (datastore-new-agent datastore
                          uuid
+                         name
                          description)
 
     uuid))

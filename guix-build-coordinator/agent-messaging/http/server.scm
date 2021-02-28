@@ -241,6 +241,34 @@ port. Also, the port used can be changed by passing the --port option.\n"
            (render-json
             '(("error" . "access denied"))
             #:code 403)))
+      (('POST "agent" "fetch-session-credentials")
+       (let* ((query-parameters (request-query-parameters request))
+              (name             (assq-ref query-parameters 'name))
+              (token            (assq-ref query-parameters 'token)))
+         (if (and (string? name)
+                  (string? token))
+             (let ((agent-uuid (or (datastore-find-agent-by-name
+                                    datastore
+                                    name)
+                                   (new-agent datastore
+                                              #:name name))))
+               (if (datastore-dynamic-auth-token-exists? datastore token)
+                   (let ((password
+                          (match (datastore-agent-list-passwords datastore
+                                                                 agent-uuid)
+                            (()
+                             (new-agent-password datastore #:agent agent-uuid))
+                            ((password . rest)
+                             password))))
+                     (render-json
+                      `((id       . ,agent-uuid)
+                        (password . ,password))))
+                   (render-json
+                    '(("error" . "token not recognised"))
+                    #:code 403)))
+             (render-json
+              '(("error" . "access denied"))
+              #:code 403))))
       (('POST "agent" uuid "fetch-builds")
        (if (authenticated? uuid request)
            (let* ((json-body (json-string->scm (utf8->string body)))

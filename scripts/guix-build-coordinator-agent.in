@@ -23,13 +23,15 @@
 ;;; <http://www.gnu.org/licenses/>.
 
 (use-modules (srfi srfi-1)
+             (srfi srfi-11)
              (srfi srfi-37)
              (ice-9 threads)
              (ice-9 textual-ports)
              ((guix config) #:prefix guix-config:)
              (guix-build-coordinator utils)
              (guix-build-coordinator agent)
-             (guix-build-coordinator agent-messaging))
+             (guix-build-coordinator agent-messaging)
+             (guix-build-coordinator agent-messaging http))
 
 (define %options
   ;; Specifications of the command-line options
@@ -43,6 +45,11 @@
                   (alist-cons 'uuid
                               arg
                               result)))
+        (option '("name") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'name
+                              arg
+                              result)))
         (option '("password") #t #f
                 (lambda (opt name arg result)
                   (alist-cons 'password
@@ -51,6 +58,17 @@
         (option '("password-file") #t #f
                   (lambda (opt name arg result)
                     (alist-cons 'password
+                                (string-trim-right
+                                 (call-with-input-file arg get-string-all))
+                                result)))
+        (option '("dynamic-auth-token") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'dynamic-auth-token
+                              arg
+                              result)))
+        (option '("dynamic-auth-token-file") #t #f
+                  (lambda (opt name arg result)
+                    (alist-cons 'dynamic-auth-token
                                 (string-trim-right
                                  (call-with-input-file arg get-string-all))
                                 result)))
@@ -117,16 +135,39 @@
 (let ((opts (parse-options %options
                            %option-defaults
                            (cdr (program-arguments)))))
-  (run-agent (assq-ref opts 'uuid)
+  (let-values
+      (((uuid coordinator-interface)
+        (cond
+         ((and (string? (assq-ref opts 'uuid))
+               (string? (assq-ref opts 'password)))
+          (values
+           (assq-ref opts 'uuid)
+           (make-http-agent-interface
+            (assq-ref opts 'coordinator)
+            (assq-ref opts 'uuid)
+            (assq-ref opts 'password))))
+         ((and (string? (assq-ref opts 'name))
+               (string? (assq-ref opts 'dynamic-auth-token)))
+          (let ((session-credentials
+                 (fetch-session-credentials (assq-ref opts 'coordinator)
+                                            (assq-ref opts 'name)
+                                            (assq-ref opts 'dynamic-auth-token))))
+            (values
+             (assoc-ref session-credentials "id")
              (make-http-agent-interface
               (assq-ref opts 'coordinator)
-              (assq-ref opts 'uuid)
-              (assq-ref opts 'password))
-             (delete-duplicates (assq-ref opts 'systems))
-             (assq-ref opts 'max-parallel-builds)
-             (or (assq-ref opts 'derivation-substitute-urls)
-                 (assq-ref opts 'substitute-urls))
-             (or (assq-ref opts 'non-derivation-substitute-urls)
-                 (assq-ref opts 'substitute-urls))
-             (assq-ref opts 'metrics-file)
-             (assq-ref opts 'max-1min-load-average)))
+              (assoc-ref session-credentials "id")
+              (assoc-ref session-credentials "password")))))
+         (else
+          (error "unknown coordinator interface")))))
+
+    (run-agent uuid
+               coordinator-interface
+               (delete-duplicates (assq-ref opts 'systems))
+               (assq-ref opts 'max-parallel-builds)
+               (or (assq-ref opts 'derivation-substitute-urls)
+                   (assq-ref opts 'substitute-urls))
+               (or (assq-ref opts 'non-derivation-substitute-urls)
+                   (assq-ref opts 'substitute-urls))
+               (assq-ref opts 'metrics-file)
+               (assq-ref opts 'max-1min-load-average))))

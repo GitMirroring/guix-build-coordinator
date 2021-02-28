@@ -737,6 +737,17 @@ tags:
                 (assoc-ref
                  (request-agents-list (assq-ref opts 'coordinator))
                  "agents")))))
+  (("dynamic-auth" "create-token")
+   (let ((opts (parse-options (append %client-options
+                                      %base-options)
+                              (append %client-option-defaults
+                                      %base-option-defaults)
+                              '())))
+     (let ((token
+            (assoc-ref (send-create-dynamic-auth-token-request
+                        (assq-ref opts 'coordinator))
+                       "token")))
+       (simple-format #t "~A\n" token))))
   ((arguments ...)
    (let* ((opts (parse-options (append %service-options
                                        %base-options)

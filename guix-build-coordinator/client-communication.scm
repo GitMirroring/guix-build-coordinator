@@ -29,6 +29,7 @@
   #:use-module (rnrs bytevectors)
   #:use-module (json)
   #:use-module (logging logger)
+  #:use-module (gcrypt random)
   #:use-module (web uri)
   #:use-module (web client)
   #:use-module (web request)
@@ -52,6 +53,7 @@
             request-failed-builds-with-blocking-count-list
             send-create-agent-request
             send-create-agent-password-request
+            send-create-dynamic-auth-token-request
             send-replace-agent-tags-request))
 
 (define (start-client-request-server secret-key-base
@@ -217,6 +219,11 @@
                     #:description (assoc-ref body "description"))))
          (render-json
           `((agent-id . ,uuid)))))
+      (('POST "dynamic-auth-tokens")
+       (let ((token (random-token)))
+         (datastore-insert-dynamic-auth-token datastore token)
+         (render-json
+          `((token . ,token)))))
       (('GET "agent" agent-id)
        (let ((agent-details (datastore-find-agent datastore agent-id)))
          (render-json
@@ -630,6 +637,11 @@
   (send-request coordinator-uri
                 'POST
                 (string-append "/agent/" agent-id "/passwords")))
+
+(define (send-create-dynamic-auth-token-request coordinator-uri)
+  (send-request coordinator-uri
+                'POST
+                "/dynamic-auth-tokens"))
 
 (define (send-replace-agent-tags-request coordinator-uri
                                          agent-id
