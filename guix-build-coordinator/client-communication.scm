@@ -81,26 +81,6 @@
       #:port port))
    #:on-error 'backtrace))
 
-(define (request-query-parameters request)
-  (define (parse-query-string query)
-    "Parse and decode the URI query string QUERY and return an alist."
-    (let lp ((lst (map uri-decode (string-split query (char-set #\& #\=)))))
-      (match lst
-        ((key value . rest)
-         (cons (cons key value) (lp rest)))
-        (("") '())
-        (() '()))))
-
-  (let ((query (uri-query (request-uri request))))
-    (if (and query
-             (not (string-null? query)))
-        (map (match-lambda
-               ((name . value)
-                (cons (string->symbol name)
-                      value)))
-             (parse-query-string query))
-        '())))
-
 (define (controller request
                     method-and-path-components
                     raw-body

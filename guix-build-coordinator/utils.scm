@@ -33,6 +33,9 @@
   #:export (random-v4-uuid
 
             make-base64-output-port
+
+            request-query-parameters
+
             call-with-streaming-http-request
             make-chunked-input-port*
 
@@ -225,6 +228,26 @@ upcoming chunk."
     (loop to-read 0))
 
   (make-custom-binary-input-port "chunked input port" read! #f #f close))
+
+(define (request-query-parameters request)
+  (define (parse-query-string query)
+    "Parse and decode the URI query string QUERY and return an alist."
+    (let lp ((lst (map uri-decode (string-split query (char-set #\& #\=)))))
+      (match lst
+        ((key value . rest)
+         (cons (cons key value) (lp rest)))
+        (("") '())
+        (() '()))))
+
+  (let ((query (uri-query (request-uri request))))
+    (if (and query
+             (not (string-null? query)))
+        (map (match-lambda
+               ((name . value)
+                (cons (string->symbol name)
+                      value)))
+             (parse-query-string query))
+        '())))
 
 (define* (call-with-streaming-http-request uri callback
                                            #:key (headers '()))
