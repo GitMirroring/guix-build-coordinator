@@ -2493,7 +2493,7 @@ WHERE build_derivation_outputs.derivation_name = :derivation_name
                  (sqlite-bind-arguments
                   output-conflicts-statement
                   #:derivation_name (assq-ref build-details
-                                              'derivation-name))
+                                              'derivation_name))
 
                  (let ((result (sqlite-step output-conflicts-statement)))
                    (sqlite-reset output-conflicts-statement)
