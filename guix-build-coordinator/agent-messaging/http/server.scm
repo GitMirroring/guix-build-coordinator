@@ -71,8 +71,16 @@ if there was no request body."
 (define (http-agent-messaging-start-server port host secret-key-base
                                            build-coordinator
                                            chunked-request-channel)
-  (define update-base-datastore-metrics!
-    (base-datastore-metrics-updater build-coordinator))
+  (define update-managed-metrics!
+    (let ((datastore-metrics-updater
+           (base-datastore-metrics-updater build-coordinator))
+          (gc-metrics-updater
+           (get-gc-metrics-updater
+            (build-coordinator-metrics-registry build-coordinator))))
+    (lambda ()
+      (datastore-metrics-updater)
+      (gc-metrics-updater))))
+
 
   (call-with-error-handling
    (lambda ()
@@ -92,7 +100,7 @@ if there was no request body."
                            secret-key-base
                            build-coordinator
                            chunked-request-channel
-                           update-base-datastore-metrics!)))
+                           update-managed-metrics!)))
       #:host host
       #:port port))
    #:on-error 'backtrace
@@ -198,7 +206,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                     secret-key-base
                     build-coordinator
                     chunked-request-channel
-                    update-base-datastore-metrics!)
+                    update-managed-metrics!)
   (define (authenticated? uuid request)
     (let* ((authorization-base64
             (match (assq-ref (request-headers request)
@@ -435,7 +443,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
               '(("error" . "access denied"))
               #:code 403))))
       (('GET "metrics")
-       (update-base-datastore-metrics!)
+       (update-managed-metrics!)
        (list (build-response
               #:code 200
               #:headers '((content-type . (text/plain))
