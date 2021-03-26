@@ -260,8 +260,8 @@
                          #:builds-for-derivation-count
                          all-builds-for-derivation-count)
                 (if (= 1 all-builds-for-derivation-count)
-                    '()
-                    (make-list retries '())))))
+                    (make-list retries '())
+                    '()))))
       (unless (null? retries-list)
         (display
          (simple-format #f "~A: submitting ~A retries for\n  ~A\n"
