@@ -357,6 +357,12 @@
                        1000)))))))))
       (('POST "builds")
        (let ((derivation-file (assoc-ref body "derivation")))
+         (unless (string? derivation-file)
+           (raise-exception
+            (make-exception-with-message
+             (simple-format #f "derivation must be a string: ~A\n"
+                            derivation))))
+
          (let ((derivation-database-entry
                 (datastore-find-derivation datastore derivation-file)))
            (unless derivation-database-entry
