@@ -161,14 +161,6 @@
     (add-handler! lgr port-log)
     (open-log! lgr)
 
-    (set-build-coordinator-allocator-thread!
-     build-coordinator
-     (make-build-allocator-thread build-coordinator))
-
-    (set-build-coordinator-hook-condvars!
-     build-coordinator
-     (start-hook-processing-threads build-coordinator))
-
     build-coordinator))
 
 (define* (perform-coordinator-service-startup build-coordinator
@@ -191,6 +183,14 @@
    "datastore initialise metrics"
    (datastore-initialise-metrics! (build-coordinator-datastore
                                    build-coordinator)))
+
+  (set-build-coordinator-allocator-thread!
+   build-coordinator
+   (make-build-allocator-thread build-coordinator))
+
+  (set-build-coordinator-hook-condvars!
+   build-coordinator
+   (start-hook-processing-threads build-coordinator))
 
   (when trigger-build-allocation?
     (trigger-build-allocation build-coordinator)))
