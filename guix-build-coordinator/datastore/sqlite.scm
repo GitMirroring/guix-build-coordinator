@@ -2165,7 +2165,8 @@ SELECT builds.uuid, MAX(derived_priority)
 FROM builds_with_derived_priority
 INNER JOIN builds
   ON builds.id = builds_with_derived_priority.id
-WHERE builds.processed = 0"
+WHERE builds.processed = 0
+GROUP BY builds_with_derived_priority.uuid"
             #:cache? #t)))
 
       (let ((result (sqlite-fold
