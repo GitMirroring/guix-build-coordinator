@@ -717,7 +717,7 @@ WHERE related_derivations.id != :derivation_id
 
        (sqlite-bind-arguments
         statement
-        #:derivation (db-find-derivation-id db derivation))
+        #:derivation_id (db-find-derivation-id db derivation))
 
        (let ((result (sqlite-map
                       (match-lambda
@@ -843,7 +843,7 @@ INNER JOIN related_derivations
 
        (sqlite-bind-arguments
         statement
-        #:derivation (db-find-derivation-id db derivation))
+        #:derivation_id (db-find-derivation-id db derivation))
 
        (let ((result (sqlite-map
                       (match-lambda
@@ -3100,7 +3100,7 @@ WHERE output = :output
 
        (sqlite-bind-arguments
         statement
-        #:derivation start-derivation-name
+        #:derivation_id (db-find-derivation-id db start-derivation-name)
         #:output output)
 
        (let ((result
