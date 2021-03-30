@@ -1197,7 +1197,7 @@ ORDER BY start_time DESC"
    (string-append
     "
 DELETE FROM allocated_builds WHERE build_id = '"
-    build-id
+    (number->string build-id)
     "' AND agent_id = '"
     agent-id
     "'"))
@@ -1209,7 +1209,7 @@ DELETE FROM allocated_builds WHERE build_id = '"
 INSERT INTO setup_failures (
   build_id, agent_id, failure_reason
 ) VALUES ('"
-    build-id "', '"
+    (number->string build-id) "', '"
     agent-id "', '"
     failure-reason
     "')"))
@@ -2601,7 +2601,7 @@ WHERE build_id IN ("
        (string-join
         (map (lambda (build-uuid)
                (string-append "'"
-                              (db-find-build-id db build-uuid)
+                              (number->string (db-find-build-id db build-uuid))
                               "'"))
              build-uuids)
         ", ")
