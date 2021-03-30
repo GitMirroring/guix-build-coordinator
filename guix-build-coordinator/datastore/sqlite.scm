@@ -2549,7 +2549,7 @@ WHERE build_derivation_outputs.derivation_id = :derivation_id
          (find (lambda (build-details)
                  (sqlite-bind-arguments
                   output-conflicts-statement
-                  #:derivation_name
+                  #:derivation_id
                   (db-find-derivation-id db
                                          (assq-ref build-details
                                                    'derivation_name)))
