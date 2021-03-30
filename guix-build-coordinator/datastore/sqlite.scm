@@ -2119,7 +2119,11 @@ EXCEPT
     (let ((statement
            (sqlite-prepare
             db
-            "SELECT * FROM unprocessed_builds"
+            "
+SELECT builds.uuid
+FROM unprocessed_builds
+INNER JOIN builds
+  ON builds.id = unprocessed_builds.id"
             #:cache? #t)))
 
       (let ((result (sqlite-map
