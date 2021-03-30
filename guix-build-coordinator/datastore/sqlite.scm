@@ -768,7 +768,7 @@ FROM (
                     "")
                 "
   LEFT JOIN build_results
-    ON builds.uuid = build_results.build_id
+    ON builds.id = build_results.build_id
   WHERE
     (
       (
@@ -791,7 +791,7 @@ FROM (
       INNER JOIN builds AS other_builds
         ON other_build_derivation_outputs.derivation_id = other_builds.derivation_id
       INNER JOIN build_results AS other_build_results
-        ON other_builds.uuid = other_build_results.build_id
+        ON other_builds.id = other_build_results.build_id
       WHERE derivation_outputs.derivation_id = builds.derivation_id
         AND other_build_results.result = 'success'
     )
@@ -2978,7 +2978,7 @@ INNER JOIN derivation_outputs
   ON builds.derivation_id = derivation_outputs.derivation_id
 LEFT JOIN output_metadata
   ON output_metadata.derivation_output_id = derivation_outputs.id
- AND output_metadata.build_id = builds.uuid
+ AND output_metadata.build_id = builds.id
 WHERE builds.id = :build_id"
              #:cache? #t)))
 
@@ -3204,7 +3204,7 @@ FROM derivation_outputs
 INNER JOIN builds
   ON builds.derivation_id = derivation_outputs.derivation_id
 INNER JOIN build_results
-  ON builds.uuid = build_results.build_id
+  ON builds.id = build_results.build_id
 WHERE derivation_outputs.output = :output"
             #:cache? #t)))
 
