@@ -2579,7 +2579,7 @@ INSERT INTO allocated_builds (build_id, agent_id) VALUES "
         (map (lambda (build-uuid)
                (simple-format
                 #f
-                "('~A', '~A')"
+                "(~A, '~A')"
                 (db-find-build-id db build-uuid)
                 agent-id))
              build-uuids)
