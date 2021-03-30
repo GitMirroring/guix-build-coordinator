@@ -1001,7 +1001,7 @@ SELECT agent_id, result, COUNT(*) FROM build_results GROUP BY agent_id, result"
 INSERT INTO build_results (
   build_id, agent_id, result, failure_reason
 ) VALUES ('"
-       (db-find-build-id db build-uuid) "', '"
+       (number->string (db-find-build-id db build-uuid)) "', '"
        agent-id "', '"
        result "', "
        (if failure-reason
@@ -1021,7 +1021,7 @@ INSERT INTO build_results (
       (string-append
        "
 DELETE FROM allocated_builds WHERE build_id = '"
-       (db-find-build-id db build-uuid)
+       (number->string (db-find-build-id db build-uuid))
        "' AND agent_id = '"
        agent-id
        "'"))))
@@ -1042,7 +1042,7 @@ SET processed = 1 "
        (if end-time
            (string-append ", end_time = '" end-time "'")
            "") "
-WHERE uuid = '" (db-find-build-id db build-uuid) "'"))))
+WHERE uuid = '" (number->string (db-find-build-id db build-uuid)) "'"))))
   #t)
 
 (define-method (datastore-delete-relevant-outputs-from-unbuilt-outputs
@@ -1146,7 +1146,7 @@ VALUES "
 INSERT INTO build_starts (
   build_id, agent_id, start_time
 ) VALUES ('"
-       (db-find-build-id db build-uuid) "', '"
+       (number->string (db-find-build-id db build-uuid)) "', '"
        agent-id "', "
        "datetime('now')"
        ")"))
