@@ -1533,13 +1533,9 @@ SELECT id FROM tags WHERE key = :key"
                       (string-append
                        "
 SELECT uuid, derivations.name, priority, processed, canceled, created_at, end_time
-FROM builds"
-                       (if (and (null? systems)
-                                (null? not-systems))
-                           ""
-                           "
-INNER JOIN derivations ON builds.derivation_id = derivations.id")
-                       "
+FROM builds
+INNER JOIN derivations
+  ON builds.derivation_id = derivations.id
 LEFT JOIN (
   SELECT build_id, (',' || group_concat(tag_id) || ',') AS tag_string
   FROM build_tags
