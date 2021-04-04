@@ -775,12 +775,9 @@ FROM (
       AND blocked_builds.processed = 0
       AND blocked_builds.canceled = 0
     ) AS blocking_count
-  FROM builds"
-                (if system
-                    "
-  INNER JOIN derivations ON derivations.id = builds.derivation_id"
-                    "")
-                "
+  FROM builds
+  INNER JOIN derivations
+    ON derivations.id = builds.derivation_id
   LEFT JOIN build_results
     ON builds.id = build_results.build_id
   WHERE
