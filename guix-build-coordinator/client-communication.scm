@@ -179,7 +179,9 @@
              . ,(list->vector
                  (datastore-list-failed-builds-with-blocking-count
                   datastore
-                  (assq-ref query-parameters 'system))))))))
+                  (assq-ref query-parameters 'system)
+                  #:include-cancelled?
+                  (assq-ref query-parameters 'include_cancelled?))))))))
       (('GET "output" output-components ...)
        (let* ((output (string-append
                        "/" (string-join output-components "/")))
@@ -616,13 +618,25 @@
                 (string-append "/agents")))
 
 
-(define (request-failed-builds-with-blocking-count-list coordinator-uri system)
+(define* (request-failed-builds-with-blocking-count-list
+          coordinator-uri
+          system
+          #:key include-cancelled?)
   (send-request coordinator-uri
                 'GET
-                (string-append "/builds/blocking"
-                               (if system
-                                   (simple-format #f "?system=~A" system)
-                                   ""))))
+                (string-append
+                 "/builds/blocking"
+                 (if system
+                     (simple-format #f "?system=~A" system)
+                     "")
+                 (if include-cancelled?
+                     (string-append
+                      (if system "&" "?")
+                      "include_cancelled="
+                      (if include-cancelled?
+                          "true"
+                          "false"))
+                     ""))))
 
 (define* (send-create-agent-request coordinator-uri
                                     #:key
