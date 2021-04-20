@@ -10,7 +10,6 @@
             datastore-new-agent-password
             datastore-list-agent-builds
             datastore-agent-password-exists?
-            datastore-allocate-builds-to-agent
             datastore-list-allocation-plan-builds))
 
 (define-class <abstract-datastore> ())
@@ -26,5 +25,4 @@
 (define-generic datastore-agent-list-unprocessed-builds)
 (define-generic datastore-list-agent-builds)
 (define-generic datastore-agent-replace-build-allocation-plan)
-(define-generic datastore-allocate-builds-to-agent)
 (define-generic datastore-list-allocation-plan-builds)
