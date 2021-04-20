@@ -8,6 +8,7 @@
   #:export (database-uri->datastore
             datastore-find-build-output))
 
+(re-export datastore-optimize)
 (re-export datastore-spawn-fibers)
 (re-export datastore-initialise-metrics!)
 (re-export datastore-update-metrics!)

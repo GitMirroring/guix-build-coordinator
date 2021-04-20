@@ -483,7 +483,9 @@
                      (allocate-builds build-coordinator))
                    (metric-increment success-counter-metric))
                  (lambda (key . args)
-                   (backtrace))))
+                   (backtrace)))
+               (datastore-optimize
+                (build-coordinator-datastore build-coordinator)))
              #:unwind? #t))
          #:buckets ((@@ (prometheus) exponential-histogram-buckets) ; TODO
                     #:start 1

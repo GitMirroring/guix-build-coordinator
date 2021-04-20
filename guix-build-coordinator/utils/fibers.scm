@@ -62,7 +62,7 @@ arguments of the worker thread procedure."
                                   #f)))
                       (loop #f))))
               (when destructor
-                (apply destructor args)
+                (apply destructor args))
               (init (initializer))))))
        (iota parallelism))
       channel)))
