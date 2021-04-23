@@ -441,8 +441,16 @@ port. Also, the port used can be changed by passing the --port option.\n"
                (mkdir-p (dirname output-file-name))
                (when (file-exists? tmp-output-file-name)
                  (delete-file tmp-output-file-name))
-               (if (receive-file output-file-name
-                                 tmp-output-file-name)
+               (if (if (bytevector? body)
+                       (begin
+                         (call-with-output-file tmp-output-file-name
+                           (lambda (output-port)
+                             (put-bytevector output-port body)))
+                         (rename-file tmp-output-file-name
+                                      output-file-name)
+                         #t)
+                       (receive-file output-file-name
+                                     tmp-output-file-name))
                    (no-content)
                    (render-json
                     "error"
