@@ -710,7 +710,7 @@ References: ~a~%"
                            running-job-args))
               (desired-thread-count (get-thread-count)))
           (or (>= running-jobs-count desired-thread-count)
-              (> idle-thread-count 1))))
+              (> idle-thread-count 2))))
 
       (define (stop-thread)
         (hash-remove! running-job-args
