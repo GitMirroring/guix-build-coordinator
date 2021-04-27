@@ -58,7 +58,7 @@
 
 (define* (basic-build-allocation-strategy datastore
                                           #:key
-                                          (planned-builds-for-agent-limit 512)
+                                          (planned-builds-for-agent-limit 4096)
                                           metrics-registry)
   (define (log . args)
     (when #f
