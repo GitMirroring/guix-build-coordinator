@@ -366,7 +366,8 @@
                           (lambda (request-port)
                             (call-with-input-file file
                               (lambda (file-port)
-                                (dump-port file-port request-port))
+                                (dump-port file-port request-port
+                                           #:buffer-size (expt 2 20)))
                               #:binary #t))
                           #:headers `((Authorization . ,auth-value)))))
              (if (>= (response-code response) 400)
