@@ -378,10 +378,7 @@
                     (substitute-derivation derivation-file
                                            #:substitute-urls
                                            (and=> raw-substitute-urls
-                                                  vector->list))))))
-             (datastore-store-derivation
-              datastore
-              (read-derivation-from-file derivation-file))))
+                                                  vector->list))))))))
 
          (let ((submit-build-result
                 (apply
