@@ -755,7 +755,7 @@ WHERE related_derivations.id != :derivation_id
       ON derivation_outputs.output_id =
          other_derivation_derivation_outputs.output_id
     WHERE derivation_outputs.derivation_id = related_derivations.id
-      AND other_derivations.system = derivations.system
+      AND other_derivations.system_id = derivations.system_id
       AND builds.canceled = 0
   )
 "
@@ -830,7 +830,7 @@ FROM (
     )"
                  (if system
                      "
-    AND derivations.system = :system"
+    AND derivations.system_id = :system_id"
                      "")
                  "
     AND NOT EXISTS (
@@ -851,7 +851,7 @@ FROM (
                 #:cache? #t)))
           (when system
             (sqlite-bind-arguments statement
-                                   #:system system))
+                                   #:system (db-system->system-id db system)))
 
           (let ((result (sqlite-map
                          (match-lambda
@@ -1372,18 +1372,18 @@ WHERE setup_failure_id = :id"
             (sqlite-prepare
              db
              "
-SELECT derivations.system, COUNT(*)
+SELECT derivations.system_id, COUNT(*)
 FROM builds
 INNER JOIN derivations
   ON builds.derivation_id = derivations.id
-GROUP BY derivations.system"
+GROUP BY derivations.system_id"
              #:cache? #t)))
 
        (let ((result
               (sqlite-map
                (match-lambda
-                 (#(system count)
-                  (cons system count)))
+                 (#(system-id count)
+                  (cons (db-system-id->system db system-id) count)))
                statement)))
          (sqlite-reset statement)
 
@@ -1613,14 +1613,15 @@ LEFT JOIN (
                                      (map (lambda (system)
                                             (simple-format
                                              #f
-                                             "derivations.system = '~A'"
-                                             system))
+                                             "derivations.system_id = ~A"
+                                             (db-system->system-id db system)))
                                           systems)
                                      " OR ")
                                     ")")))
                               (map (lambda (system)
-                                     (simple-format #f "derivations.system != '~A'"
-                                                    system))
+                                     (simple-format
+                                      #f "derivations.system_id != ~A"
+                                      (db-system->system-id db system)))
                                    not-systems)
                               (cond
                                ((eq? processed #t) '("processed = 1"))
@@ -1758,9 +1759,10 @@ WHERE build_id = :build_id"
             (sqlite-prepare
              db
              "
-SELECT derivations.system
+SELECT systems.system
 FROM builds
 INNER JOIN derivations ON builds.derivation_id = derivations.id
+INNER JOIN systems ON derivations.system_id = systems.id
 WHERE builds.id = :build_id"
              #:cache? #t)))
 
@@ -1846,7 +1848,7 @@ INNER JOIN derivation_outputs
 INNER JOIN derivations
   ON builds.derivation_id = derivations.id
 WHERE derivation_outputs.output_id = :output_id
-  AND derivations.system = :system"
+  AND derivations.system_id = :system_id"
                  (if include-canceled?
                      ""
                      "
@@ -1856,7 +1858,7 @@ WHERE derivation_outputs.output_id = :output_id
           (sqlite-bind-arguments
            statement
            #:output_id (db-output->output-id db output)
-           #:system system)
+           #:system_id (db-system->system-id db system))
 
           (let ((result
                  (sqlite-map
@@ -2468,10 +2470,10 @@ SELECT agent_id, COUNT(*) FROM allocated_builds GROUP BY agent_id"
             (sqlite-prepare
              db
              "
-SELECT system
+SELECT system_id
 FROM build_allocation_agent_requested_systems
 WHERE agent_id = :agent_id
-ORDER BY system ASC"
+ORDER BY system_id ASC"
              #:cache? #t)))
 
        (sqlite-bind-arguments
@@ -2480,7 +2482,9 @@ ORDER BY system ASC"
 
        (let ((result
               (sqlite-map
-               (match-lambda (#(system) system))
+               (match-lambda
+                 (#(system-id)
+                  (db-system-id->system db system-id)))
                statement)))
          (sqlite-reset statement)
 
@@ -2515,14 +2519,16 @@ WHERE agent_id = '~A'"
           db
           (string-append
            "
-INSERT INTO build_allocation_agent_requested_systems (agent_id, system) VALUES "
+INSERT INTO build_allocation_agent_requested_systems (agent_id, system_id) VALUES "
            (string-join
             (map (lambda (system)
                    (simple-format
                     #f
-                    "('~A', '~A')"
+                    "('~A', ~A)"
                     agent-id
-                    system))
+                    (or
+                     (db-system->system-id db system)
+                     (db-insert-system db system))))
                  systems)
             ", ")
            ";"))
@@ -2548,7 +2554,7 @@ INNER JOIN derivations
   ON builds.derivation_id = derivations.id
 INNER JOIN build_allocation_agent_requested_systems
   ON build_allocation_agent_requested_systems.agent_id = :agent_id
- AND build_allocation_agent_requested_systems.system = derivations.system
+ AND build_allocation_agent_requested_systems.system_id = derivations.system_id
 WHERE build_allocation_plan.agent_id = :agent_id
   AND builds.processed = 0
   AND builds.canceled = 0
@@ -2916,8 +2922,10 @@ SELECT id FROM derivations WHERE name = :name"
          (sqlite-prepare
           db
           "
-SELECT system, fixed_output
+SELECT systems.system, fixed_output
 FROM derivations
+INNER JOIN systems
+  ON systems.id = derivations.system_id
 WHERE name = :name"
           #:cache? #t)))
 
@@ -3060,8 +3068,9 @@ WHERE builds.id = :build_id"
             (sqlite-prepare
              db
              "
-SELECT system
+SELECT systems.system
 FROM derivations
+INNER JOIN systems ON systems.id = derivations.system_id
 WHERE name = :name"
              #:cache? #t)))
 
@@ -3161,6 +3170,59 @@ WHERE output = :output
 
          result)))))
 
+(define (db-insert-system db system)
+  (let ((statement
+         (sqlite-prepare
+          db
+          "
+INSERT INTO systems (system) VALUES (:system)"
+          #:cache? #t)))
+    (sqlite-bind-arguments
+     statement
+     #:system system)
+
+    (sqlite-step statement)
+    (let ((id (last-insert-rowid db)))
+      (sqlite-reset statement)
+
+      id)))
+
+(define (db-system->system-id db system)
+  (let ((statement
+         (sqlite-prepare
+          db
+          "
+SELECT id FROM systems WHERE system = :system"
+          #:cache? #t)))
+    (sqlite-bind-arguments
+     statement
+     #:system system)
+
+    (match (sqlite-step statement)
+      (#f #f)
+      (#(id)
+       (sqlite-reset statement)
+
+       id))))
+
+(define (db-system-id->system db system-id)
+  (let ((statement
+         (sqlite-prepare
+          db
+          "
+SELECT system FROM systems WHERE id = :id"
+          #:cache? #t)))
+    (sqlite-bind-arguments
+     statement
+     #:id system-id)
+
+    (match (sqlite-step statement)
+      (#f #f)
+      (#(id)
+       (sqlite-reset statement)
+
+       id))))
+
 (define (insert-derivation-and-return-outputs db derivation)
   (define derivation-name
     (derivation-file-name derivation))
@@ -3184,14 +3246,18 @@ UPDATE derivations SET fixed_output = ~A WHERE name = '~A'"
                  (sqlite-prepare
                   db
                   "
-INSERT OR IGNORE INTO derivations (name, system, fixed_output)
-  VALUES (:name, :system, :fixed_output)"
+INSERT OR IGNORE INTO derivations (name, system_id, fixed_output)
+  VALUES (:name, :system_id, :fixed_output)"
                   #:cache? #t)))
 
             (sqlite-bind-arguments
              statement
              #:name derivation-name
-             #:system (derivation-system derivation)
+             #:system_id
+             (let ((system (derivation-system derivation)))
+               (or
+                (db-system->system-id db system)
+                (db-insert-system db system)))
              #:fixed_output (if fixed-output? 1 0))
 
             (sqlite-step statement)
@@ -3274,7 +3340,7 @@ SELECT id FROM outputs WHERE output = :output"
       (#(id)
        (sqlite-reset statement)
 
-      id)))
+       id))))
 
 (define (insert-derivation-outputs db derivation-name derivation-outputs)
   (define output-has-successful-build?
