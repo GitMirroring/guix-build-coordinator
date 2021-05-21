@@ -3081,6 +3081,7 @@ WHERE name = :name"
 
        (let ((system
               (match (sqlite-step statement)
+                (#f #f)
                 (#(system) system))))
          (sqlite-reset statement)
 
