@@ -136,15 +136,13 @@
 
   (define (make-request)
     (let-values (((response body)
-                  (with-request-mutex
-                   (lambda ()
-                     (http-request uri
-                                   #:method method
-                                   #:body (scm->json-string body)
-                                   #:decode-body? #f
-                                   #:headers
-                                   `((Authorization . ,auth-value)
-                                     ,@headers))))))
+                  (http-request uri
+                                #:method method
+                                #:body (scm->json-string body)
+                                #:decode-body? #f
+                                #:headers
+                                `((Authorization . ,auth-value)
+                                  ,@headers))))
       (let ((code (response-code response)))
         (cond
          ((eq? code 400)
