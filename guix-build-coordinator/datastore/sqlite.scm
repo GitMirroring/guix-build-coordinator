@@ -2984,7 +2984,9 @@ WHERE derivation_id = :derivation_id"
                statement)))
          (sqlite-reset statement)
 
-         result)))))
+         (if (null? result)
+             #f
+             result))))))
 
 (define-method (datastore-list-unbuilt-derivation-outputs
                 (datastore <sqlite-datastore>)
