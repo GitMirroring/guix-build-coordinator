@@ -271,7 +271,7 @@
      ;; store items, do all the compression up front to hopefully reduce the
      ;; time to send them.
      (if (< (path-info-nar-size path-info)
-            5000000)                    ; 5MB
+            1000000)                    ; 1MB
          (retry-on-error
           (lambda ()
             (with-request-mutex
