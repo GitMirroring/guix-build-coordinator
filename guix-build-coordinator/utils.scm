@@ -218,8 +218,7 @@ upcoming chunk."
                                                 ask-for)))
                (cond
                 ((eof-object? read)     ;premature termination
-                 (set! finished? #t)
-                 num-read)
+                 (error "chunked input ended prematurely"))
                 (else
                  (let ((left (- remaining read)))
                    (set! remaining left)
