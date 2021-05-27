@@ -3030,10 +3030,12 @@ WHERE derivation_id = :derivation_id"
             (sqlite-prepare
              db
              "
-SELECT name, output, hash, size, store_references
+SELECT name, outputs.output, hash, size, store_references
 FROM builds
 INNER JOIN derivation_outputs
   ON builds.derivation_id = derivation_outputs.derivation_id
+INNER JOIN outputs
+  ON derivation_outputs.output_id = outputs.id
 LEFT JOIN output_metadata
   ON output_metadata.derivation_output_id = derivation_outputs.id
  AND output_metadata.build_id = builds.id
