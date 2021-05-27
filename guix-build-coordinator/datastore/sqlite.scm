@@ -2998,8 +2998,10 @@ WHERE derivation_id = :derivation_id"
             (sqlite-prepare
              db
              "
-SELECT derivation_outputs.name, derivation_outputs.output_id
+SELECT derivation_outputs.name, outputs.output
 FROM derivation_outputs
+INNER JOIN outputs
+  ON derivation_outputs.output_id = outputs.id
 INNER JOIN unbuilt_outputs
   ON derivation_outputs.output_id = unbuilt_outputs.output_id
 WHERE derivation_id = :derivation_id"
