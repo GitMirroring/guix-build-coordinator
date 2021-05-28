@@ -293,7 +293,7 @@ upcoming chunk."
            #:port port)))
 
     (set-port-encoding! port "ISO-8859-1")
-    (setvbuf port 'block 32768)
+    (setvbuf port 'block 65536)
     (with-exception-handler
         (lambda (exp)
           (simple-format #t "error: PUT ~A: ~A\n" (uri-path uri) exp)
@@ -305,10 +305,10 @@ upcoming chunk."
                  (make-gc-guard-port
                   (make-chunked-output-port
                    port
-                   #:buffering 32768
+                   #:buffering 65536
                    #:keep-alive? #t))))
 
-            (setvbuf chunked-output-port 'block 32768)
+            (setvbuf chunked-output-port 'block 65536)
 
             ;; A SIGPIPE will kill Guile, so ignore it
             (sigaction SIGPIPE
