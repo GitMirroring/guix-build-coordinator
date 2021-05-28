@@ -255,11 +255,10 @@ upcoming chunk."
 
 (define (with-gc-protection thunk)
   (monitor
-   (gc-disable)
-   (call-with-values thunk
-     (lambda vals
-       (gc-enable)
-       (apply values vals)))))
+   (dynamic-wind
+     gc-disable
+     thunk
+     gc-enable)))
 
 (define (make-gc-guard-port port)
   (define (%put-char c)
