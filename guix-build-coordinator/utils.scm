@@ -321,14 +321,16 @@ upcoming chunk."
             (set-port-encoding! chunked-output-port "ISO-8859-1")
             (callback chunked-output-port)
             (close-port chunked-output-port)
-            (display "\r\n" port)
-            (force-output port))
+            (with-gc-protection
+             (lambda ()
+               (display "\r\n" port)
+               (force-output port)
 
-          (let ((response (read-response port)))
-            (let ((body (read-response-body response)))
-              (close-port port)
-              (values response
-                      body))))))))
+               (let ((response (read-response port)))
+                 (let ((body (read-response-body response)))
+                   (close-port port)
+                   (values response
+                           body)))))))))))
 
 (define (find-missing-substitutes-for-output store substitute-urls output)
   (if (valid-path? store output)
