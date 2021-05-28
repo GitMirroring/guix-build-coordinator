@@ -95,7 +95,7 @@
                                             #:key first-request-failed?)
   (log 'ERROR
        "coordinator-http-request: "
-       method path " "
+       method " " path " "
        (response-code response))
 
   (catch #t
