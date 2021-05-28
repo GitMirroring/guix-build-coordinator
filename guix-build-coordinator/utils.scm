@@ -713,10 +713,8 @@ References: ~a~%"
          (with-exception-handler
              (lambda (exn)
                (simple-format (current-error-port)
-                              "requeuing job due to exception: ~A\n"
-                              exn)
-               ;; Add the job back to the queue so that it's tried again
-               (apply process-job job-args))
+                              "job raised exception: ~A\n"
+                              job-args))
            (lambda ()
              (with-throw-handler #t
                (lambda ()
