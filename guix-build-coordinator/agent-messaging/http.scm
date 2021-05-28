@@ -311,7 +311,7 @@
                                       (with-time-logging
                                           (simple-format #f "sending ~A" file)
                                         (dump-port file-port port
-                                                   #:buffer-size (expt 2 20))))
+                                                   #:buffer-size 32768)))
                                     #:headers `((Authorization . ,auth-value)))))
                        (when (>= (response-code response) 400)
                          (raise-exception
@@ -365,7 +365,7 @@
                             (call-with-input-file file
                               (lambda (file-port)
                                 (dump-port file-port request-port
-                                           #:buffer-size (expt 2 20)))
+                                           #:buffer-size 32768))
                               #:binary #t))
                           #:headers `((Authorization . ,auth-value)))))
              (if (>= (response-code response) 400)
