@@ -311,7 +311,7 @@ upcoming chunk."
                    #:buffering 65536
                    #:keep-alive? #t))))
 
-            (setvbuf chunked-output-port 'block 65536)
+            (setvbuf chunked-output-port 'block 1048576)
 
             ;; A SIGPIPE will kill Guile, so ignore it
             (sigaction SIGPIPE
