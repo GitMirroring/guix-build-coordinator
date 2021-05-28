@@ -176,7 +176,8 @@
            (json-string->scm (utf8->string body))
            response))))))
 
-  (retry-on-error make-request
+  (retry-on-error (lambda ()
+                    (with-gc-protection make-request))
                   #:times 9
                   #:delay 10
                   #:ignore agent-error-from-coordinator?))

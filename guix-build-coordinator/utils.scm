@@ -35,6 +35,8 @@
 
             make-base64-output-port
 
+            with-gc-protection
+
             request-query-parameters
 
             call-with-streaming-http-request
