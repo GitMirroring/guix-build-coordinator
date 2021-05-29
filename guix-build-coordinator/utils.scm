@@ -294,9 +294,9 @@ upcoming chunk."
   (define (close)
     (with-gc-protection
      (lambda ()
-       (put-string port "0\r\n")
+       (put-string port "0\r\n\r\n")
+       (force-output port)
        (unless keep-alive?
-         (force-output port)
          (close-port port)))))
   (let ((ret (make-soft-port
               (vector %put-char %put-string flush #f close) "w")))
