@@ -180,7 +180,7 @@ upcoming chunk."
   (match (read-line port)
     ((? eof-object?)
      ;; Connection closed prematurely: there's nothing left to read.
-     0)
+     (error "chunked input ended prematurely"))
     (str
      (let ((extension-start (string-index str
                                           (lambda (c)
