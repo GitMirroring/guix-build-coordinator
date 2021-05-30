@@ -273,7 +273,7 @@
                (write-file file port))
              #:level 9))
          #:headers `((Authorization . ,auth-value))))
-      #:times 12
+      #:times 48
       #:delay (random 15)))
    args))
 
