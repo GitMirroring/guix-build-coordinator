@@ -409,15 +409,16 @@ port. Also, the port used can be changed by passing the --port option.\n"
                             (display
                              (simple-format
                               #f
-                              "receiving ~A
+                              "received ~A
   took ~A seconds
-  data transfered: ~AMB
+  data transfered: ~AMB (~A bytes)
   speed (MB/s): ~A
 "
                               (basename output-file-name)
                               seconds-elapsed
                               (rationalize (exact->inexact (/ bytes-read 1000000))
                                            0.1)
+                              bytes-read
                               (rationalize (/ (/ bytes-read 1000000)
                                               seconds-elapsed)
                                            0.1))))
