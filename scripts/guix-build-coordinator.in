@@ -25,6 +25,13 @@
 (setvbuf (current-output-port) 'line)
 (setvbuf (current-error-port) 'line)
 
+(let ((columns (string->number (or (getenv "COLUMNS") ""))))
+  (setenv "COLUMNS"
+          (number->string
+           (if columns
+               (max 256 columns)
+               256))))
+
 (use-modules (srfi srfi-1)
              (srfi srfi-19)
              (srfi srfi-37)

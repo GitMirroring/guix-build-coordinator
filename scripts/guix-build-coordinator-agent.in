@@ -133,6 +133,13 @@
 (setvbuf (current-output-port) 'line)
 (setvbuf (current-error-port) 'line)
 
+(let ((columns (string->number (or (getenv "COLUMNS") ""))))
+  (setenv "COLUMNS"
+          (number->string
+           (if columns
+               (max 256 columns)
+               256))))
+
 (let ((opts (parse-options %options
                            %option-defaults
                            (cdr (program-arguments)))))
