@@ -244,7 +244,10 @@
                 .
                 args)
   (apply
-   (lambda* (build-id output-name file #:key (log default-log))
+   (lambda* (build-id output-name file
+                      #:key
+                      (log default-log)
+                      report-bytes-sent)
      (define auth-value
        (string-append
         "Basic "
@@ -272,7 +275,8 @@
              (lambda (port)
                (write-file file port))
              #:level 9))
-         #:headers `((Authorization . ,auth-value))))
+         #:headers `((Authorization . ,auth-value))
+         #:report-bytes-sent report-bytes-sent))
       #:times 48
       #:delay (random 15)))
    args))
