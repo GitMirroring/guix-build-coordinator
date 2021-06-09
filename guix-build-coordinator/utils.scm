@@ -684,9 +684,18 @@ References: ~a~%"
         (running-job-args (make-hash-table)))
 
     (define get-thread-count
-      (if (number? thread-count-parameter)
-          (const thread-count-parameter)
-          thread-count-parameter))
+      (cond
+       ((number? thread-count-parameter)
+        (const thread-count-parameter))
+       ((eq? thread-count-parameter #f)
+        ;; Run one thread per job
+        (lambda ()
+          (+ (q-length queue)
+             (hash-count (lambda (index val)
+                           (list? val))
+                         running-job-args))))
+       (else
+        thread-count-parameter)))
 
     (define (process-job . args)
       (with-mutex queue-mutex
