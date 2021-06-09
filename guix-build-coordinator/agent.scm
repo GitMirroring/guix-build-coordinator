@@ -482,7 +482,7 @@
                                (list #:substitute-urls
                                      non-derivation-substitute-urls)
                                '())
-                         #:max-silent-time 60
+                         #:max-silent-time 120
                          #:timeout ,(* 10 60)))
 
                 (unless non-derivation-substitute-urls
@@ -548,7 +548,7 @@ but the guix-daemon claims it's unavailable"
                                         (list #:substitute-urls
                                               non-derivation-substitute-urls)
                                         '())
-                                  #:max-silent-time 60
+                                  #:max-silent-time 120
                                   #:timeout ,(* 60 60)))
 
                          (let ((log-port (open-output-string)))
