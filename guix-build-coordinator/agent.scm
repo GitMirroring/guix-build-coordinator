@@ -318,7 +318,7 @@
                                     (make-time time-duration
                                                0
                                                (max 5
-                                                    (- 105 (* 100
+                                                    (- 135 (* 120
                                                               (/ max-parallel-builds 64))))))))
     (define (display-info)
       (display
