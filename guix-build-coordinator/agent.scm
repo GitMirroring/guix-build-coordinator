@@ -315,11 +315,13 @@
                                       (process-job build
                                                    perform-post-build-actions))
                                     #:thread-start-delay
-                                    (make-time time-duration
-                                               0
-                                               (max 5
-                                                    (- 135 (* 120
-                                                              (/ max-parallel-builds 64))))))))
+                                    (make-time
+                                     time-duration
+                                     0
+                                     (max 5
+                                          (- 135
+                                             (* 120
+                                                (/ max-parallel-builds 64))))))))
     (define (display-info)
       (display
        (simple-format
