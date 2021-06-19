@@ -393,8 +393,8 @@
                      (fetched-builds
                       (fetch-builds-for-agent coordinator-interface
                                               systems
-                                              (min (max current-threads 1)
-                                                   (+ 1 job-count))
+                                              (+ (max current-threads 1)
+                                                 (count-post-build-jobs))
                                               #:log (build-log-procedure lgr)))
                      (new-builds
                       (remove (lambda (build)
