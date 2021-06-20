@@ -321,7 +321,12 @@
                                      (max 5
                                           (- 135
                                              (* 120
-                                                (/ max-parallel-builds 64))))))))
+                                                (/ max-parallel-builds 64)))))
+                                    #:thread-stop-delay
+                                    (make-time
+                                     time-duration
+                                     0
+                                     20))))
     (define (display-info)
       (display
        (simple-format
