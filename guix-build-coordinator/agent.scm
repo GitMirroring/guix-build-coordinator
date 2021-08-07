@@ -121,6 +121,7 @@
       (make-upload-progress file 0))
 
     (define last-progress-update-bytes-sent 0)
+    (define last-progress-update-time 0)
 
     (define (report-bytes-sent bytes)
       (let ((bytes-now-sent
@@ -130,18 +131,22 @@
         (set-upload-progress-bytes-sent!
          upload-progress-record
          bytes-now-sent)
+        (let ((uploads-count
+               (vector-count (lambda (_ slot)
+                               (not (eq? #f slot)))
+                             upload-slots))
+              (queued-uploads-count
+               (length queued-uploads)))
 
-        (when (> bytes-now-sent
-                 (+ last-progress-update-bytes-sent 20000000))
-          (set! last-progress-update-bytes-sent
-                bytes-now-sent)
-
-          (let ((uploads-count
-                 (vector-count (lambda (_ slot)
-                                 (not (eq? #f slot)))
-                               upload-slots))
-                (queued-uploads-count
-                 (length queued-uploads)))
+          (when (or (> bytes-now-sent
+                       (+ last-progress-update-bytes-sent 20000000))
+                    (and (> queued-uploads-count 0)
+                         (> (- (time-second (current-time)))
+                            (+ last-progress-update-time 30))))
+            (set! last-progress-update-bytes-sent
+                  bytes-now-sent)
+            (set! last-progress-update-time
+                  (time-second (current-time)))
 
             (log-msg lgr 'INFO
                      uploads-count " uploads in progress, "
