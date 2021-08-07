@@ -266,19 +266,15 @@
        (with-store store
          (query-path-info store file)))
 
-     (retry-on-error
-      (lambda ()
-        (call-with-streaming-http-request
-         uri
-         (lambda (port)
-           (call-with-lzip-output-port port
-             (lambda (port)
-               (write-file file port))
-             #:level 9))
-         #:headers `((Authorization . ,auth-value))
-         #:report-bytes-sent report-bytes-sent))
-      #:times 48
-      #:delay (random 15)))
+     (call-with-streaming-http-request
+      uri
+      (lambda (port)
+        (call-with-lzip-output-port port
+          (lambda (port)
+            (write-file file port))
+          #:level 9))
+      #:headers `((Authorization . ,auth-value))
+      #:report-bytes-sent report-bytes-sent))
    args))
 
 (define-method (submit-log-file

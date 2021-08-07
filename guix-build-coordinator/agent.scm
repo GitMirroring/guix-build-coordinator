@@ -838,18 +838,22 @@ but the guix-daemon claims it's unavailable"
       #:unwind? #t))
 
   (define (submit-one-output output-name output)
-    (with-upload-slot
-     lgr
-     (derivation-output-path output)
-     (lambda (report-bytes-sent)
-       (log-msg lgr 'INFO
-                build-id ": submitting output "
-                (derivation-output-path output))
-       (submit-output coordinator-interface
-                      build-id output-name
-                      (derivation-output-path output)
-                      #:log (build-log-procedure lgr build-id)
-                      #:report-bytes-sent report-bytes-sent))))
+    (retry-on-error
+     (lambda ()
+       (with-upload-slot
+        lgr
+        (derivation-output-path output)
+        (lambda (report-bytes-sent)
+          (log-msg lgr 'INFO
+                   build-id ": submitting output "
+                   (derivation-output-path output))
+          (submit-output coordinator-interface
+                         build-id output-name
+                         (derivation-output-path output)
+                         #:log (build-log-procedure lgr build-id)
+                         #:report-bytes-sent report-bytes-sent))))
+     #:times 48
+     #:delay (random 15)))
 
   (if submit-outputs?
       (begin
