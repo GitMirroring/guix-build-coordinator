@@ -140,6 +140,8 @@
                (max 256 columns)
                256))))
 
+(simple-format (current-error-port) "locale is ~A\n" (check-locale!))
+
 (let ((opts (parse-options %options
                            %option-defaults
                            (cdr (program-arguments)))))
