@@ -1167,7 +1167,8 @@ WHERE build_id = :build_id"
                (sqlite-reset update-statement))))
           #f)
         #f
-        builds-statement)))))
+        builds-statement)
+       (sqlite-reset builds-statement)))))
 
 (define-method (datastore-remove-build-allocation
                 (datastore <sqlite-datastore>)
