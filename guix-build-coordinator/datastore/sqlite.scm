@@ -1158,7 +1158,8 @@ SET all_inputs_built = 1
 WHERE build_id = :build_id"
              #:cache? #t)))
 
-       (sqlite-bind-arguments builds-statement #:build_id build-id)
+       (sqlite-bind-arguments builds-statement
+                              #:build_id (db-find-build-id db build-uuid))
 
        (sqlite-fold
         (lambda (row result)
