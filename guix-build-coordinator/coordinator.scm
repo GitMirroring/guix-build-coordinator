@@ -880,6 +880,9 @@
                         (datastore-delete-relevant-outputs-from-unbuilt-outputs
                          datastore
                          build-id)
+                        (datastore-update-unprocessed-builds-for-build-success
+                         datastore
+                         build-id)
                         (datastore-store-output-metadata
                          datastore
                          build-id

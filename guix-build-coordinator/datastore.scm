@@ -26,6 +26,7 @@
 (re-export datastore-fetch-agent-tags)
 (re-export datastore-count-build-results)
 (re-export datastore-insert-build-result)
+(re-export datastore-update-unprocessed-builds-for-build-success)
 (re-export datastore-remove-build-allocation)
 (re-export datastore-mark-build-as-processed)
 (re-export datastore-delete-relevant-outputs-from-unbuilt-outputs)
