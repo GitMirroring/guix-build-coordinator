@@ -919,11 +919,15 @@
 (define (handle-build-start-report build-coordinator
                                    agent-id
                                    build-id)
-  (datastore-store-build-start (build-coordinator-datastore build-coordinator)
-                               build-id
-                               agent-id)
-  (build-coordinator-prompt-hook-processing-for-event build-coordinator
-                                                      'build-started))
+  (call-with-duration-metric
+   (build-coordinator-metrics-registry build-coordinator)
+   "coordinator_handle_build_start_report_duration_seconds"
+   (lambda ()
+     (datastore-store-build-start (build-coordinator-datastore build-coordinator)
+                                  build-id
+                                  agent-id)
+     (build-coordinator-prompt-hook-processing-for-event build-coordinator
+                                                         'build-started))))
 
 (define (handle-setup-failure-report build-coordinator
                                      agent-id build-id report-json)
