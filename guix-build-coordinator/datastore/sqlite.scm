@@ -1145,7 +1145,8 @@ INNER JOIN builds AS unprocessed_builds
  AND unprocessed_builds.derivation_id = derivation_inputs.derivation_id
 INNER JOIN unprocessed_builds_with_derived_priorities
   ON unprocessed_builds_with_derived_priorities.build_id = unprocessed_builds.id
- AND unprocessed_builds_with_derived_priorities.all_inputs_built = 0"
+ AND unprocessed_builds_with_derived_priorities.all_inputs_built = 0
+WHERE builds.id = :build_id"
              #:cache? #t))
 
            (update-statement
@@ -1156,6 +1157,8 @@ UPDATE unprocessed_builds_with_derived_priorities
 SET all_inputs_built = 1
 WHERE build_id = :build_id"
              #:cache? #t)))
+
+       (sqlite-bind-arguments builds-statement #:build_id build-id)
 
        (sqlite-fold
         (lambda (row result)
