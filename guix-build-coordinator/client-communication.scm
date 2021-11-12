@@ -52,6 +52,7 @@
             request-agents-list
             request-failed-builds-with-blocking-count-list
             send-create-agent-request
+            send-agent-set-active-request
             send-create-agent-password-request
             send-create-dynamic-auth-token-request
             send-replace-agent-tags-request))
@@ -269,6 +270,24 @@
                  (assoc-ref body "tags")))
                (render-json
                 `((result . success))))
+             (render-json
+              `((error . 404))
+              #:code 404))))
+      (('POST "agent" agent-id "active")
+       (let ((agent-details (datastore-find-agent datastore agent-id)))
+         (if agent-details
+             (let ((active? (match (assoc "active" body)
+                              (("active" . active?) active?))))
+               (if (boolean? active?)
+                   (begin
+                     (set-agent-active build-coordinator
+                                       agent-id
+                                       active?)
+                     (render-json
+                      `((result . success))))
+                   (render-json
+                    `((error . "active must be a boolean"))
+                    #:code 400)))
              (render-json
               `((error . 404))
               #:code 404))))
@@ -648,6 +667,12 @@
                   ,@(if description
                         `((description . ,description))
                         '()))))
+
+(define* (send-agent-set-active-request coordinator-uri agent-uuid active?)
+  (send-request coordinator-uri
+                'POST
+                (simple-format #f "/agent/~A/active" agent-uuid)
+                `((active . ,active?))))
 
 (define (send-create-agent-password-request coordinator-uri
                                             agent-id)

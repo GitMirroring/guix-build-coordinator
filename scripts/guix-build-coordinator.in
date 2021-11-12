@@ -656,6 +656,32 @@ tags:
                       #:description (assq-ref opts 'description))))
        (simple-format #t "agent created as as ~A\n"
                       (assoc-ref response "agent-id")))))
+  (("agent" agent-id "activate" rest ...)
+   (let ((opts (parse-options %base-options
+                              (append %client-option-defaults
+                                      %base-option-defaults)
+                              rest)))
+     (let ((response (send-agent-set-active-request
+                      (assq-ref opts 'coordinator)
+                      agent-id
+                      #true)))
+       (if (string=? (assoc-ref response "result")
+                     "success")
+           (display "successfully activated agent\n")
+           (display "error activating agent\n")))))
+  (("agent" agent-id "deactivate" rest ...)
+   (let ((opts (parse-options %base-options
+                              (append %client-option-defaults
+                                      %base-option-defaults)
+                              rest)))
+     (let ((response (send-agent-set-active-request
+                      (assq-ref opts 'coordinator)
+                      agent-id
+                      #false)))
+       (if (string=? (assoc-ref response "result")
+                     "success")
+           (display "successfully deactivated agent\n")
+           (display "error activating agent\n")))))
   (("agent" agent-id "password" "new" rest ...)
    (let ((opts (parse-options %base-options
                               (append %client-option-defaults

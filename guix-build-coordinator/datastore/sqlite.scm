@@ -47,6 +47,7 @@
             datastore-list-build-outputs
             datastore-new-agent
             datastore-list-agents
+            datastore-set-agent-active
             datastore-find-agent
             datastore-find-agent-by-name
             datastore-insert-dynamic-auth-token
@@ -592,6 +593,31 @@ SELECT id, name, description, active FROM agents ORDER BY id"
          (sqlite-reset statement)
 
          agents)))))
+
+(define-method (datastore-set-agent-active
+                (datastore <sqlite-datastore>)
+                agent-uuid
+                active?)
+  (unless (boolean? active?)
+    (error "datastore-set-agent-active called with non-boolean"))
+
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-writer-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+UPDATE agents SET active = :active WHERE id = :uuid"
+             #:cache? #f)))
+
+       (sqlite-bind-arguments statement
+                              #:uuid agent-uuid
+                              #:active (if active? 1 0))
+
+       (sqlite-step statement)
+       (sqlite-finalize statement))))
+  active?)
 
 (define-method (datastore-new-agent-password
                 (datastore <sqlite-datastore>)

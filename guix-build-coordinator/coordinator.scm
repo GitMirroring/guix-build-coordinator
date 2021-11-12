@@ -69,6 +69,7 @@
             cancel-build
             new-agent
             new-agent-password
+            set-agent-active
             fetch-builds
             agent-details
             trigger-build-allocation
@@ -431,6 +432,12 @@
                                   agent
                                   password)
     password))
+
+(define (set-agent-active coordinator agent-uuid active?)
+  (datastore-set-agent-active (build-coordinator-datastore coordinator)
+                              agent-uuid
+                              active?)
+  (trigger-build-allocation coordinator))
 
 (define (trigger-build-allocation build-coordinator)
   ((build-coordinator-allocator-thread build-coordinator)))
