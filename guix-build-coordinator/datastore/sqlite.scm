@@ -578,13 +578,14 @@ WHERE agent_tags.agent_id = :agent_id"
             (sqlite-prepare
              db
              "
-SELECT id, description FROM agents ORDER BY id"
+SELECT id, name, description FROM agents ORDER BY id"
              #:cache? #t)))
 
        (let ((agents (sqlite-map
                        (match-lambda
-                         (#(id description)
+                         (#(id name description)
                           `((uuid        . ,id)
+                            (name        . ,name)
                             (description . ,description))))
                        statement)))
          (sqlite-reset statement)
