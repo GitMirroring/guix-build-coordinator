@@ -719,8 +719,12 @@ tags:
                  (simple-format
                   #t "~A: ~A\n"
                   (assoc-ref agent "uuid")
-                  (or (assoc-ref agent "description")
-                      "(no description)"))
+                  (or (assoc-ref agent "name")
+                      "(no name)"))
+                 (and=> (assoc-ref agent "description")
+                        (lambda (description)
+                          (simple-format #t "  description:\n  ~A"
+                                         description)))
                  (let ((allocated-builds
                         (vector->list
                          (assoc-ref agent "allocated_builds"))))
