@@ -725,6 +725,11 @@ tags:
                         (lambda (description)
                           (simple-format #t "  description:\n  ~A"
                                          description)))
+                 (and=> (assoc "active" agent)
+                        (match-lambda
+                          (("active" . active?)
+                           (simple-format #t "  active?: ~A\n"
+                                          (if active? "true" "false")))))
                  (let ((allocated-builds
                         (vector->list
                          (assoc-ref agent "allocated_builds"))))
