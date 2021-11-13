@@ -325,11 +325,6 @@
 
   (define (build-perform-datastore-changes derivations-lacking-builds)
     (lambda (_)
-      (unless (datastore-find-derivation datastore derivation-file)
-        (datastore-store-derivation
-         datastore
-         (read-derivation-from-file derivation-file)))
-
       (for-each
        (lambda (related-derivation)
          (let ((related-uuid (random-v4-uuid)))
@@ -363,6 +358,13 @@
                   (build-for-output-already-exists?))
              '((no-build-submitted . build-already-exists-for-a-output))
              (begin
+               ;; Store the derivation first, so that listing related
+               ;; derivations with no builds works
+               (unless (datastore-find-derivation datastore derivation-file)
+                 (datastore-store-derivation
+                  datastore
+                  (read-derivation-from-file derivation-file)))
+
                (datastore-call-with-transaction
                 datastore
                 (build-perform-datastore-changes
