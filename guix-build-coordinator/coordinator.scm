@@ -862,6 +862,10 @@
                     (delete-file output-location)
                     (delete-file hash-file)
 
+                    (log-msg (build-coordinator-logger build-coordinator)
+                             'WARN
+                             build-id ": hash mismatch for output: " output-name)
+
                     (raise-exception
                      (make-agent-error
                       `((missing_output . ,output-name))))))))
