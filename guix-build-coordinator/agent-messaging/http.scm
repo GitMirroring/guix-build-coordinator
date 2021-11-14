@@ -316,8 +316,7 @@
                                    (dump-port file-port port
                                               #:buffer-size 65536)))
                                #:headers `((Authorization . ,auth-value))
-                               #:method (if bytes 'POST 'PUT)
-                               #:report-bytes-sent (lambda (bytes) (when (eq? bytes 65536) (error "FOO"))))))
+                               #:method (if bytes 'POST 'PUT))))
                   (when (>= (response-code response) 400)
                     (raise-exception
                      (make-exception-with-message
