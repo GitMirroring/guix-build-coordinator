@@ -310,12 +310,13 @@ upcoming chunk."
 
 (define* (call-with-streaming-http-request uri callback
                                            #:key (headers '())
+                                           (method 'PUT)
                                            report-bytes-sent)
   (let* ((port (open-socket-for-uri uri))
          (request
           (build-request
            uri
-           #:method 'PUT
+           #:method method
            #:version '(1 . 1)
            #:headers `((connection close)
                        (Transfer-Encoding . "chunked")
