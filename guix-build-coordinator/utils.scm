@@ -568,9 +568,11 @@ References: ~a~%"
 
                  (cons #f exn))
              (lambda ()
-               (cons #t (f)))
+               (call-with-values f
+                 (lambda vals
+                   (cons #t vals))))
              #:unwind? #t)
-      ((#t . return-value)
+      ((#t . return-values)
        (when (> attempt 1)
          (simple-format
           (current-error-port)
@@ -578,7 +580,7 @@ References: ~a~%"
           f
           attempt
           times))
-       return-value)
+       (apply values return-values))
       ((#f . exn)
        (if (>= attempt times)
            (begin
