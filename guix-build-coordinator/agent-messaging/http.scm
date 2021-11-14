@@ -173,7 +173,7 @@
                     body))))))
          (else
           (values
-           (json-string->scm (utf8->string body))
+           (and body (json-string->scm (utf8->string body)))
            response))))))
 
   (retry-on-error (lambda ()
