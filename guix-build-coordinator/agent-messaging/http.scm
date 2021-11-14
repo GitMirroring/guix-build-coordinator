@@ -151,6 +151,11 @@
                     (make-agent-error-from-coordinator
                      (assoc-ref error "error"))))))
 
+         ((eq? code 404)
+          (values
+           (and body (json-string->scm (utf8->string body)))
+           response))
+
          ((>= (response-code response) 400)
           (let ((body
                  (coordinator-handle-failed-request log
