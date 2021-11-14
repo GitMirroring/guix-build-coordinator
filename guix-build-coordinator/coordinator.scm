@@ -820,8 +820,6 @@
    "coordinator_handle_build_result_duration_seconds"
    (lambda ()
      (let* ((result (assoc-ref result-json "result"))
-            (outputs (vector->list
-                      (assoc-ref result-json "outputs")))
             (success? (string=? result "success")))
        (let ((build-details (datastore-find-build datastore build-id)))
          (when (assq-ref build-details 'processed)
@@ -833,51 +831,53 @@
              (raise-exception
               (make-agent-error 'missing_build_log_file)))
 
-           (for-each
-            (lambda (output)
-              (let* ((output-name
-                      (assq-ref output 'name))
-                     (output-location
-                      (build-output-file-location datastore build-id
-                                                  output-name))
-                     (hash-file
-                      (string-append output-location ".hash")))
+           (let ((outputs (vector->list
+                           (assoc-ref result-json "outputs"))))
+             (for-each
+              (lambda (output)
+                (let* ((output-name
+                        (assq-ref output 'name))
+                       (output-location
+                        (build-output-file-location datastore build-id
+                                                    output-name))
+                       (hash-file
+                        (string-append output-location ".hash")))
 
-                (unless (and (file-exists? hash-file)
-                             (file-exists? output-location))
-                  (raise-exception
-                   (make-agent-error
-                    `((missing_output . ,output-name)))))
-
-                (let ((hash (call-with-input-file hash-file read-line))
-                      (expected-hash
-                       (assoc-ref
-                        (find (lambda (output-details)
-                                (string=? (assoc-ref output-details "name")
-                                          output-name))
-                              outputs)
-                        "hash")))
-
-                  (unless (string=? hash expected-hash)
-                    (delete-file output-location)
-                    (delete-file hash-file)
-
-                    (log-msg (build-coordinator-logger build-coordinator)
-                             'WARN
-                             build-id ": hash mismatch for output: " output-name)
-
+                  (unless (and (file-exists? hash-file)
+                               (file-exists? output-location))
                     (raise-exception
                      (make-agent-error
-                      `((missing_output . ,output-name))))))))
-            ;; TODO This requires that agents only submit outputs that are
-            ;; considered unbuilt. This matches up with the criteria in
-            ;; fetch-builds for telling agents whether to submit outputs.
-            ;;
-            ;; I'm hoping this will be useful, but I'm not sure how elegant
-            ;; this approach is.
-            (datastore-list-unbuilt-derivation-outputs
-             datastore
-             (assq-ref build-details 'derivation-name)))))
+                      `((missing_output . ,output-name)))))
+
+                  (let ((hash (call-with-input-file hash-file read-line))
+                        (expected-hash
+                         (assoc-ref
+                          (find (lambda (output-details)
+                                  (string=? (assoc-ref output-details "name")
+                                            output-name))
+                                outputs)
+                          "hash")))
+
+                    (unless (string=? hash expected-hash)
+                      (delete-file output-location)
+                      (delete-file hash-file)
+
+                      (log-msg (build-coordinator-logger build-coordinator)
+                               'WARN
+                               build-id ": hash mismatch for output: " output-name)
+
+                      (raise-exception
+                       (make-agent-error
+                        `((missing_output . ,output-name))))))))
+              ;; TODO This requires that agents only submit outputs that are
+              ;; considered unbuilt. This matches up with the criteria in
+              ;; fetch-builds for telling agents whether to submit outputs.
+              ;;
+              ;; I'm hoping this will be useful, but I'm not sure how elegant
+              ;; this approach is.
+              (datastore-list-unbuilt-derivation-outputs
+               datastore
+               (assq-ref build-details 'derivation-name))))))
 
        (let ((exception
               (datastore-call-with-transaction
