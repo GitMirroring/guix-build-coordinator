@@ -232,6 +232,9 @@ port. Also, the port used can be changed by passing the --port option.\n"
   (define datastore
     (build-coordinator-datastore build-coordinator))
 
+  (define logger
+    (build-coordinator-logger build-coordinator))
+
   (define (controller-thunk)
     (match method-and-path-components
       (('GET "agent" uuid)
@@ -392,6 +395,29 @@ port. Also, the port used can be changed by passing the --port option.\n"
        (let ((agent-id-for-build
               (datastore-agent-for-build datastore uuid)))
 
+         (define (compute-hash file-name)
+           (bytevector->nix-base32-string
+            (with-exception-handler
+                (lambda (exn)
+                  (log-msg logger
+                           'WARN
+                           (simple-format #f "error computing hash: ~A" exn))
+
+                  ;; I've seen exceptions happen here from lzip, so try
+                  ;; deleting the tmp file so that it's re-uploaded.
+                  (log-msg logger
+                           'WARN
+                           (simple-format #f "deleting ~A" file-name))
+                  (delete-file file-name)
+
+                  (raise-exception exn))
+              (lambda ()
+                (call-with-input-file file-name
+                  (lambda (compressed-port)
+                    (call-with-lzip-input-port compressed-port
+                      port-sha256))))
+              #:unwind? #f)))
+
          (define (receive-file output-file-name tmp-output-file-name)
            (call-with-worker-thread
             chunked-request-channel
@@ -449,11 +475,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                                       last-progress-update-bytes-read))))))))
 
               ;; Compute the hash of the file
-              (let ((hash (bytevector->nix-base32-string
-                           (call-with-input-file tmp-output-file-name
-                             (lambda (compressed-port)
-                               (call-with-lzip-input-port compressed-port
-                                 port-sha256))))))
+              (let ((hash (compute-hash tmp-output-file-name)))
                 (rename-file tmp-output-file-name
                              output-file-name)
                 hash))))
@@ -473,11 +495,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                               (lambda (output-port)
                                 (put-bytevector output-port body)))
 
-                            (let ((hash (bytevector->nix-base32-string
-                                         (call-with-input-file tmp-output-file-name
-                                           (lambda (compressed-port)
-                                             (call-with-lzip-input-port compressed-port
-                                               port-sha256))))))
+                            (let ((hash (compute-hash tmp-output-file-name)))
                               (rename-file tmp-output-file-name
                                            output-file-name)
                               hash))
@@ -515,6 +533,29 @@ port. Also, the port used can be changed by passing the --port option.\n"
       (('POST "build" uuid "output" output-name "partial")
        (let ((agent-id-for-build
               (datastore-agent-for-build datastore uuid)))
+
+         (define (compute-hash file-name)
+           (bytevector->nix-base32-string
+            (with-exception-handler
+                (lambda (exn)
+                  (log-msg logger
+                           'WARN
+                           (simple-format #f "error computing hash: ~A" exn))
+
+                  ;; I've seen exceptions happen here from lzip, so try
+                  ;; deleting the tmp file so that it's re-uploaded.
+                  (log-msg logger
+                           'WARN
+                           (simple-format #f "deleting ~A" file-name))
+                  (delete-file file-name)
+
+                  (raise-exception exn))
+              (lambda ()
+                (call-with-input-file file-name
+                  (lambda (compressed-port)
+                    (call-with-lzip-input-port compressed-port
+                      port-sha256))))
+              #:unwind? #f)))
 
          (define (receive-file output-file-name tmp-output-file-name)
            (call-with-worker-thread
@@ -573,11 +614,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                 (close-port output-port))
 
               ;; Compute the hash of the file
-              (let ((hash (bytevector->nix-base32-string
-                           (call-with-input-file tmp-output-file-name
-                             (lambda (compressed-port)
-                               (call-with-lzip-input-port compressed-port
-                                 port-sha256))))))
+              (let ((hash (compute-hash tmp-output-file-name)))
                 (rename-file tmp-output-file-name
                              output-file-name)
                 hash))))
@@ -593,12 +630,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                             (put-bytevector output-port body)
                             (close-port output-port)
 
-                            (let ((hash
-                                   (bytevector->nix-base32-string
-                                    (call-with-input-file tmp-output-file-name
-                                      (lambda (compressed-port)
-                                        (call-with-lzip-input-port compressed-port
-                                          port-sha256))))))
+                            (let ((hash (compute-hash tmp-output-file-name)))
                               (rename-file tmp-output-file-name
                                            output-file-name)
                               hash))
