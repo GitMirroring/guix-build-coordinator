@@ -326,11 +326,13 @@
                     (when (>= (response-code response) 400)
                       (raise-exception
                        (make-exception-with-message
-                        (coordinator-handle-failed-request log
-                                                           'PUT
-                                                           (uri-path uri)
-                                                           response
-                                                           body))))))))))
+                        (coordinator-handle-failed-request
+                         log
+                         'PUT
+                         (uri-path
+                          (uri #:resume? (integer? bytes)))
+                         response
+                         body))))))))))
         #:times 100
         #:delay (random 15))
 
