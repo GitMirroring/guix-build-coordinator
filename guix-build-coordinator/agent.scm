@@ -139,10 +139,10 @@
                (length queued-uploads)))
 
           (when (or (> bytes-now-sent
-                       (+ last-progress-update-bytes-sent 20000000))
+                       (+ last-progress-update-bytes-sent 10000000))
                     (and (> queued-uploads-count 0)
                          (> (- (time-second (current-time)))
-                            (+ last-progress-update-time 30))))
+                            (+ last-progress-update-time 15))))
             (set! last-progress-update-bytes-sent
                   bytes-now-sent)
             (set! last-progress-update-time
