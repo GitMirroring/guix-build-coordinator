@@ -104,7 +104,7 @@
                       metrics-file)))
 
   (define parallel-uploads
-    1)
+    2)
   (define upload-slots
     (make-vector parallel-uploads #f))
 
