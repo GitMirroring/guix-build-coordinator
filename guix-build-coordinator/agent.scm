@@ -403,11 +403,19 @@
                              (list-jobs)
                              (list-post-build-jobs)))))
                      (fetched-builds
-                      (fetch-builds-for-agent coordinator-interface
-                                              systems
-                                              (+ (max current-threads 1)
-                                                 (count-post-build-jobs))
-                                              #:log (build-log-procedure lgr)))
+                      (with-exception-handler
+                          (lambda (exn)
+                            (log-msg lgr 'WARN "error fetching builds: " exn)
+
+                            '())
+                        (lambda ()
+                          (fetch-builds-for-agent
+                           coordinator-interface
+                           systems
+                           (+ (max current-threads 1)
+                              (count-post-build-jobs))
+                           #:log (build-log-procedure lgr)))
+                        #:unwind? #t))
                      (new-builds
                       (remove (lambda (build)
                                 (member (assoc-ref build "uuid")
