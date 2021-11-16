@@ -391,6 +391,24 @@ port. Also, the port used can be changed by passing the --port option.\n"
              (render-json
               '(("error" . "access denied"))
               #:code 403))))
+      (('HEAD "build" uuid "output" output-name "partial")
+       (let ((agent-id-for-build
+              (datastore-agent-for-build datastore uuid)))
+         (if (authenticated? agent-id-for-build request)
+             (let* ((output-file-name
+                     (build-output-file-location datastore uuid output-name)))
+               (if (file-exists? output-file-name)
+                   (let ((bytes (stat:size (stat output-file-name))))
+                     (list (build-response
+                            #:code 200
+                            #:headers `((content-length . ,bytes)))
+                           #f))
+                   (render-json
+                    '((error . "no content"))
+                    #:code 404)))
+             (render-json
+              '(("error" . "access denied"))
+              #:code 403))))
       (('PUT "build" uuid "output" output-name)
        (let ((agent-id-for-build
               (datastore-agent-for-build datastore uuid)))
