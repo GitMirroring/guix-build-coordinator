@@ -361,6 +361,13 @@ PRAGMA optimize;")))))
           result))
       (thunk)))
 
+(define (call-with-worker-thread/delay-logging channel proc)
+  (call-with-worker-thread channel
+                           proc
+                           #:duration-logger
+                           (lambda (duration)
+                             (log-delay proc duration))))
+
 (define %current-transaction-proc
   (make-parameter #f))
 
@@ -2352,7 +2359,7 @@ VALUES (:event, :arguments)"
 
 (define-method (datastore-count-unprocessed-hook-events
                 (datastore <sqlite-datastore>))
-  (call-with-worker-thread
+  (call-with-worker-thread/delay-logging
    (slot-ref datastore 'worker-reader-thread-channel)
    (lambda (db)
      (let ((statement
@@ -2513,7 +2520,7 @@ INSERT INTO build_allocation_plan (build_id, agent_id, ordering) VALUES "
 
 (define-method (datastore-count-allocated-builds
                 (datastore <sqlite-datastore>))
-  (call-with-worker-thread
+  (call-with-worker-thread/delay-logging
    (slot-ref datastore 'worker-reader-thread-channel)
    (lambda (db)
      (let ((statement
