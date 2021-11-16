@@ -135,11 +135,6 @@ I think having a web interface that allows for submitting builds would be
 useful.
 
 ** TODO Extract and polish scripts for submitting builds
-** TODO Adjust the database schema to not use as many string foreign keys
-
-I think this is taking up more space and slowing things down for larger
-tables.
-
 ** TODO Implement support for PostgreSQL
 
 This was the intention from the start, and once the database schema has
