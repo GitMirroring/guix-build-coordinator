@@ -395,7 +395,7 @@ PRAGMA optimize;")))))
                   (sqlite-exec db "COMMIT TRANSACTION;")
                   (apply values vals))))))))
 
-  (call-with-worker-thread
+  (call-with-worker-thread/delay-logging
    (slot-ref datastore (if readonly?
                            'worker-reader-thread-channel
                            'worker-writer-thread-channel))
