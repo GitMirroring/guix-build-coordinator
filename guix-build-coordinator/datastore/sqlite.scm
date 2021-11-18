@@ -390,12 +390,14 @@ PRAGMA optimize;")))))
               (call-with-values
                   (lambda ()
                     (parameterize ((%current-transaction-proc proc))
-                      (proc db)))
+                      (call-with-delay-logging
+                       proc
+                       #:args (list db))))
                 (lambda vals
                   (sqlite-exec db "COMMIT TRANSACTION;")
                   (apply values vals))))))))
 
-  (call-with-worker-thread/delay-logging
+  (call-with-worker-thread
    (slot-ref datastore (if readonly?
                            'worker-reader-thread-channel
                            'worker-writer-thread-channel))
