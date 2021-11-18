@@ -2545,7 +2545,7 @@ SELECT agent_id, COUNT(*) FROM allocated_builds GROUP BY agent_id"
 (define-method (datastore-agent-requested-systems
                 (datastore <sqlite-datastore>)
                 agent-id)
-  (call-with-worker-thread
+  (call-with-worker-thread/delay-logging
    (slot-ref datastore 'worker-reader-thread-channel)
    (lambda (db)
      (let ((statement
@@ -3106,7 +3106,7 @@ WHERE derivation_id = :derivation_id"
 (define-method (datastore-list-build-outputs
                 (datastore <sqlite-datastore>)
                 build-uuid)
-  (call-with-worker-thread
+  (call-with-worker-thread/delay-logging
    (slot-ref datastore 'worker-reader-thread-channel)
    (lambda (db)
      (let ((statement
