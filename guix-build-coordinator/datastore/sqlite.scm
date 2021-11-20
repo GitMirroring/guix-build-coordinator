@@ -3690,7 +3690,7 @@ WHERE build_id = :build_id"
        find-builds-statement)
       (sqlite-reset find-builds-statement)))
 
-  (call-with-worker-thread
+  (call-with-worker-thread/delay-logging
    (slot-ref datastore 'worker-writer-thread-channel)
    (lambda (db)
      (let* ((build-id          (insert-build db))
