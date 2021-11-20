@@ -3355,19 +3355,21 @@ INSERT OR IGNORE INTO derivations (name, system_id, fixed_output)
 
             (changes-count db)))))
 
-  (let ((changes (insert-derivation)))
-    (unless (eq? changes 0)
-      (insert-derivation-inputs
-       db
-       derivation-name
-       (derivation-inputs derivation))
+  (call-with-delay-logging
+   (lambda ()
+     (let ((changes (insert-derivation)))
+       (unless (eq? changes 0)
+         (insert-derivation-inputs
+          db
+          derivation-name
+          (derivation-inputs derivation))
 
-      (insert-derivation-outputs
-       db
-       derivation-name
-       (derivation-outputs derivation)))
+         (insert-derivation-outputs
+          db
+          derivation-name
+          (derivation-outputs derivation)))
 
-    (select-derivation-outputs db derivation-name)))
+       (select-derivation-outputs db derivation-name)))))
 
 (define (insert-derivation-inputs db derivation-name derivation-inputs)
   (unless (null? derivation-inputs)
