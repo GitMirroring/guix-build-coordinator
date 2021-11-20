@@ -3424,12 +3424,12 @@ SELECT id FROM outputs WHERE output = :output"
 
     (sqlite-bind-arguments statement #:output output)
 
-    (match (sqlite-step statement)
-      (#f #f)
-      (#(id)
-       (sqlite-reset statement)
+    (let ((result (match (sqlite-step statement)
+                    (#f #f)
+                    (#(id) id))))
+      (sqlite-reset statement)
 
-       id))))
+      result)))
 
 (define (insert-derivation-outputs db derivation-name derivation-outputs)
   (define output-has-successful-build?
