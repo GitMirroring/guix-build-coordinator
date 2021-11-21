@@ -302,7 +302,7 @@
                            (get-completed-upload-bytes))))
             ;; Check if the server has all the bytes
             (unless (and bytes
-                         (eq? bytes (stat:size (stat template))))
+                         (eq? bytes (stat:size (stat file))))
 
               ;; Still more to send
               (call-with-input-file file
