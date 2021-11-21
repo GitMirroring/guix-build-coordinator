@@ -253,6 +253,9 @@
                       #:key
                       (log default-log)
                       report-bytes-sent)
+     (define file-size
+       (stat:size (stat file)))
+
      (define (get-partial-upload-bytes)
        (let-values (((body response)
                      (coordinator-http-request
@@ -302,7 +305,7 @@
                            (get-completed-upload-bytes))))
             ;; Check if the server has all the bytes
             (unless (and bytes
-                         (eq? bytes (stat:size (stat file))))
+                         (eq? bytes file-size))
 
               ;; Still more to send
               (call-with-input-file file
