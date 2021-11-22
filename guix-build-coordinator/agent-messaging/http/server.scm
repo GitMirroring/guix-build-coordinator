@@ -434,7 +434,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                   (lambda (compressed-port)
                     (call-with-lzip-input-port compressed-port
                       port-sha256))))
-              #:unwind? #f)))
+              #:unwind? #t)))
 
          (define (receive-file output-file-name tmp-output-file-name)
            (call-with-worker-thread
@@ -569,8 +569,8 @@ port. Also, the port used can be changed by passing the --port option.\n"
                 (call-with-input-file file-name
                   (lambda (compressed-port)
                     (call-with-lzip-input-port compressed-port
-                      port-sha256))))
-              #:unwind? #f)))
+                                               port-sha256))))
+              #:unwind? #t)))
 
          (define (receive-file output-file-name tmp-output-file-name)
            (call-with-worker-thread
