@@ -160,11 +160,12 @@
                  (log-msg lgr 'INFO
                           (upload-progress-file upload-progress)
                           ": "
-                          (rationalize (exact->inexact
-                                        (/ (upload-progress-bytes-sent
-                                            upload-progress)
-                                           1000000))
-                                       0.1)
+                          (format
+                           #f
+                           "~2,2f"
+                           (/ (upload-progress-bytes-sent
+                               upload-progress)
+                              1000000))
                           "MB sent")))
              upload-slots)))))
 

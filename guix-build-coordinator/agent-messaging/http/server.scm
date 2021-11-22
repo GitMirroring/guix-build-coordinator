@@ -463,12 +463,10 @@ port. Also, the port used can be changed by passing the --port option.\n"
 "
                               (basename output-file-name)
                               seconds-elapsed
-                              (rationalize (exact->inexact (/ bytes-read 1000000))
-                                           0.1)
+                              (format #f "~2,2f" (/ bytes-read 1000000))
                               bytes-read
-                              (rationalize (/ (/ bytes-read 1000000)
-                                              seconds-elapsed)
-                                           0.1))))
+                              (format #f "~2,2f" (/ (/ bytes-read 1000000)
+                                                    seconds-elapsed)))))
                           (begin
                             (put-bytevector output-port bv)
                             (loop (get-bytevector-some body)
@@ -485,10 +483,9 @@ port. Also, the port used can be changed by passing the --port option.\n"
   ~AMB read so far...
 "
                                           (basename output-file-name)
-                                          (rationalize (exact->inexact
-                                                        (/ bytes-read
-                                                           1000000))
-                                                       0.1)))
+                                          (format #f "~2,2f"
+                                                  (/ bytes-read
+                                                     1000000))))
                                         bytes-read)
                                       last-progress-update-bytes-read))))))))
 
@@ -601,12 +598,11 @@ port. Also, the port used can be changed by passing the --port option.\n"
 "
                             (basename output-file-name)
                             seconds-elapsed
-                            (rationalize (exact->inexact (/ bytes-read 1000000))
-                                         0.1)
+                            (format #f "~2,2f"
+                                    (/ bytes-read 1000000))
                             bytes-read
-                            (rationalize (/ (/ bytes-read 1000000)
-                                            seconds-elapsed)
-                                         0.1))))
+                            (format #f "~2,2f" (/ (/ bytes-read 1000000)
+                                                  seconds-elapsed)))))
                         (begin
                           (put-bytevector output-port bv)
                           (loop (get-bytevector-some body)
@@ -623,10 +619,9 @@ port. Also, the port used can be changed by passing the --port option.\n"
   ~AMB read so far...
 "
                                         (basename output-file-name)
-                                        (rationalize (exact->inexact
-                                                      (/ bytes-read
-                                                         1000000))
-                                                     0.1)))
+                                        (format #f "~2,2f"
+                                                (/ bytes-read
+                                                   1000000))))
                                       bytes-read)
                                     last-progress-update-bytes-read))))))
                 (close-port output-port))
