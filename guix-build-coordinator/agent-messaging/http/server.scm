@@ -501,8 +501,12 @@ port. Also, the port used can be changed by passing the --port option.\n"
                     (tmp-output-file-name
                      (string-append output-file-name ".tmp")))
                (mkdir-p (dirname output-file-name))
+
+               (when (file-exists? output-file-name)
+                 (delete-file output-file-name))
                (when (file-exists? tmp-output-file-name)
                  (delete-file tmp-output-file-name))
+
                (let ((hash
                       (if (bytevector? body)
                           (begin
@@ -637,6 +641,12 @@ port. Also, the port used can be changed by passing the --port option.\n"
                      (build-output-file-location datastore uuid output-name))
                     (tmp-output-file-name
                      (string-append output-file-name ".tmp")))
+
+               ;; If the output file exists, delete it, as it's being uploaded
+               ;; again
+               (when (file-exists? output-file-name)
+                 (delete-file output-file-name))
+
                (let ((hash
                       (if (bytevector? body)
                           (let ((output-port (open-file tmp-output-file-name "a")))
