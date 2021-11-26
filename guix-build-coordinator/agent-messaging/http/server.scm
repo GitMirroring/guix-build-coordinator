@@ -413,12 +413,13 @@ port. Also, the port used can be changed by passing the --port option.\n"
                            'WARN
                            (simple-format #f "error computing hash: ~A" exn))
 
-                  ;; I've seen exceptions happen here from lzip, so try
-                  ;; deleting the tmp file so that it's re-uploaded.
-                  (log-msg logger
-                           'WARN
-                           (simple-format #f "deleting ~A" file-name))
-                  (delete-file file-name)
+                  (when (file-exists? file-name)
+                    ;; I've seen exceptions happen here from lzip, so try
+                    ;; deleting the tmp file so that it's re-uploaded.
+                    (log-msg logger
+                             'WARN
+                             (simple-format #f "deleting ~A" file-name))
+                    (delete-file file-name))
 
                   (raise-exception exn))
               (lambda ()
@@ -553,12 +554,13 @@ port. Also, the port used can be changed by passing the --port option.\n"
                            'WARN
                            (simple-format #f "error computing hash: ~A" exn))
 
-                  ;; I've seen exceptions happen here from lzip, so try
-                  ;; deleting the tmp file so that it's re-uploaded.
-                  (log-msg logger
-                           'WARN
-                           (simple-format #f "deleting ~A" file-name))
-                  (delete-file file-name)
+                  (when (file-exists? file-name)
+                    ;; I've seen exceptions happen here from lzip, so try
+                    ;; deleting the tmp file so that it's re-uploaded.
+                    (log-msg logger
+                             'WARN
+                             (simple-format #f "deleting ~A" file-name))
+                    (delete-file file-name))
 
                   (raise-exception exn))
               (lambda ()
