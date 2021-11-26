@@ -41,6 +41,8 @@
             request-query-parameters
 
             call-with-streaming-http-request
+            &chunked-input-ended-prematurely
+            chunked-input-ended-prematurely-error?
             make-chunked-input-port*
 
             find-missing-substitutes-for-output
@@ -196,6 +198,17 @@ upcoming chunk."
                            str)
                        16)))))
 
+(define &chunked-input-ended-prematurely
+  (make-exception-type '&chunked-input-error-prematurely
+                       &external-error
+                       '()))
+
+(define make-chunked-input-ended-prematurely-error
+  (record-constructor &chunked-input-ended-prematurely))
+
+(define chunked-input-ended-prematurely-error?
+  (record-predicate &chunked-input-ended-prematurely))
+
 (define* (make-chunked-input-port* port #:key (keep-alive? #f))
   (define (close)
     (unless keep-alive?
@@ -226,7 +239,8 @@ upcoming chunk."
                                                 ask-for)))
                (cond
                 ((eof-object? read)     ;premature termination
-                 (error "chunked input ended prematurely"))
+                 (raise-exception
+                  (make-chunked-input-ended-prematurely-error)))
                 (else
                  (let ((left (- remaining read)))
                    (set! remaining left)
