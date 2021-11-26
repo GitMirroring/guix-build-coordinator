@@ -687,19 +687,26 @@ port. Also, the port used can be changed by passing the --port option.\n"
 
   (with-exception-handler
       (lambda (exn)
-        (if (agent-error? exn)
-            (render-json
-             `((error . ,(agent-error-details exn)))
-             #:code 400)
-            (render-json
-             `((error . ,(simple-format #f "~A" exn)))
-             #:code 500)))
+        (cond
+         ((agent-error? exn)
+          (render-json
+           `((error . ,(agent-error-details exn)))
+           #:code 400))
+         ((chunked-input-ended-prematurely-error? exn)
+          (render-json
+           `((error . ,(agent-error-details exn)))
+           #:code 400))
+         (else
+          (render-json
+           `((error . ,(simple-format #f "~A" exn)))
+           #:code 500))))
     (lambda ()
       (with-throw-handler #t
         controller-thunk
         (lambda (key . args)
           (unless (and (eq? '%exception key)
-                       (agent-error? (car args)))
+                       (or (agent-error? (car args))
+                           (chunked-input-ended-prematurely-error? (car args))))
             (match method-and-path-components
               ((method path-components ...)
                (simple-format
