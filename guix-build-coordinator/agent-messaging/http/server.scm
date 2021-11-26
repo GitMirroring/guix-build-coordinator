@@ -364,30 +364,22 @@ port. Also, the port used can be changed by passing the --port option.\n"
                          (lambda (file)
                            (not (member file '("." ".."))))))
 
-               (if (if (bytevector? body)
-                       (begin
-                         (call-with-output-file tmp-output-file-name
-                           (lambda (output-port)
-                             (put-bytevector output-port body)))
-                         (rename-file tmp-output-file-name
-                                      output-file-name)
-                         #t)
-                       (call-with-worker-thread
-                        chunked-request-channel
-                        (lambda ()
-                          (call-with-output-file tmp-output-file-name
-                            (lambda (output-port)
-                              (let loop ((bv (get-bytevector-some body)))
-                                (unless (eof-object? bv)
-                                  (put-bytevector output-port bv)
-                                  (loop (get-bytevector-some body))))))
-                          (rename-file tmp-output-file-name
-                                       output-file-name)
-                          #t)))
-                   (no-content)
-                   (render-json
-                    "error"
-                    #:code 500)))
+               (if (bytevector? body)
+                   (call-with-output-file tmp-output-file-name
+                     (lambda (output-port)
+                       (put-bytevector output-port body)))
+                   (call-with-worker-thread
+                    chunked-request-channel
+                    (lambda ()
+                      (call-with-output-file tmp-output-file-name
+                        (lambda (output-port)
+                          (let loop ((bv (get-bytevector-some body)))
+                            (unless (eof-object? bv)
+                              (put-bytevector output-port bv)
+                              (loop (get-bytevector-some body)))))))))
+               (rename-file tmp-output-file-name
+                            output-file-name)
+               (no-content))
              (render-json
               '(("error" . "access denied"))
               #:code 403))))
