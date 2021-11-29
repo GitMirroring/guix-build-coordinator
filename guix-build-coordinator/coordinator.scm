@@ -638,21 +638,23 @@
           (call-with-new-thread
            (lambda ()
              (lock-mutex mtx)
-             (with-exception-handler
-                 (lambda (exn)
-                   (log-msg (build-coordinator-logger build-coordinator)
-                            'CRITICAL
-                            "hook processing thread " event-name
-                            " exception: " exn)
-                   (primitive-exit 1))
-               (lambda ()
-                 (while #t
-                   (unless (process-event event-name handler)
-                     (wait-condition-variable condvar
-                                              mtx
-                                              (+ (time-second (current-time))
-                                                 wait-timeout-seconds
-                                                 (random 30))))))))))
+             (while #t
+               (with-exception-handler
+                   (lambda (exn)
+                     (log-msg (build-coordinator-logger build-coordinator)
+                              'CRITICAL
+                              "hook processing thread " event-name
+                              " exception: " exn))
+                 (lambda ()
+                   (while #t
+                     (unless (process-event event-name handler)
+                       (wait-condition-variable condvar
+                                                mtx
+                                                (+ (time-second (current-time))
+                                                   wait-timeout-seconds
+                                                   (random 30))))))
+                 #:unwind? #t)
+               (sleep 10)))))
         (cons event-name condvar))))
    (build-coordinator-hooks build-coordinator)))
 
