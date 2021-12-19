@@ -218,7 +218,7 @@
          ;; There are fibers issues when trying to read the chunked
          ;; requests, so do this in dedicated threads.
          (make-worker-thread-channel (const '())
-                                     #:parallelism 8
+                                     #:parallelism 16
                                      #:log-exception?
                                      (lambda (exn)
                                        (not
