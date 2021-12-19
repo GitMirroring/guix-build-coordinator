@@ -313,7 +313,7 @@
   (let*-values (((perform-post-build-actions count-post-build-jobs
                                              count-post-build-threads
                                              list-post-build-jobs)
-                 (create-work-queue #f ;; One thread per job
+                 (create-work-queue (+ 1 parallel-uploads)
                                     (lambda (build thunk)
                                       (thunk))))
 
