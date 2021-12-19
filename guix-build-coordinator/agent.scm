@@ -219,6 +219,30 @@
           (submit-outputs? (match (assoc "submit_outputs" build)
                              ((_ . val) val)
                              (#f #t)))) ; default to submitting outputs
+
+      (define (get-compressed-outputs)
+        (map
+         (match-lambda
+           ((output-name . output)
+            (let* ((file (derivation-output-path output))
+                   (directory (or (getenv "TMPDIR") "/tmp"))
+                   (template  (string-append
+                               directory
+                               "/guix-build-coordinator-file.XXXXXX"))
+                   (out       (mkstemp! template)))
+              (log-msg lgr 'INFO "compressing " file " -> " template
+                       " prior to sending")
+              (call-with-lzip-output-port out
+                (lambda (port)
+                  (write-file file port))
+                #:level 9)
+              (close-port out)
+
+              (log-msg lgr 'INFO "finished compressing " file)
+
+              (cons output-name template))))
+         (derivation-outputs (read-derivation-from-file derivation-name))))
+
       (log-msg lgr 'INFO
                build-id
                ": setting up to build: "
@@ -248,7 +272,10 @@
                                     #:log (build-log-procedure lgr build-id))
                 (let* ((result (perform-build lgr store build-id derivation-name))
                        ;; TODO Check this handles timezones right
-                       (end-time (localtime (time-second (current-time)) "UTC")))
+                       (end-time (localtime (time-second (current-time)) "UTC"))
+                       (compressed-outputs
+                        (and result submit-outputs?
+                             (get-compressed-outputs))))
 
                   (perform-post-build-actions
                    build
@@ -264,6 +291,7 @@
                                              derivation-name
                                              end-time
                                              submit-outputs?
+                                             compressed-outputs
                                              with-upload-monitoring)
                          (post-build-failure lgr
                                              coordinator-interface
@@ -745,6 +773,7 @@ but the guix-daemon claims it's unavailable"
 (define (post-build-success lgr coordinator-interface
                             build-id derivation end-time
                             submit-outputs?
+                            compressed-outputs
                             with-upload-monitoring)
   (define outputs
     (derivation-outputs (read-derivation-from-file derivation)))
@@ -765,26 +794,6 @@ but the guix-daemon claims it's unavailable"
                             (map basename
                                  (path-info-references path-info))))))))
      outputs))
-
-  (define compressed-outputs
-    (map (match-lambda
-           ((output-name . output)
-            (let* ((file (derivation-output-path output))
-                   (directory (or (getenv "TMPDIR") "/tmp"))
-                   (template  (string-append directory
-                                             "/guix-build-coordinator-file.XXXXXX"))
-                   (out       (mkstemp! template)))
-              (log-msg lgr 'INFO "compressing " file " -> " template " prior to sending")
-              (call-with-lzip-output-port out
-                (lambda (port)
-                  (write-file file port))
-                #:level 9)
-              (close-port out)
-
-              (log-msg lgr 'INFO "finished compressing " file)
-
-              (cons output-name template))))
-         outputs))
 
   (define (attempt-submit-build-result)
     (with-exception-handler
