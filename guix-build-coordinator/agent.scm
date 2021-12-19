@@ -338,7 +338,7 @@
       (for-each (lambda (name)
                   (let ((full-filename
                          (string-append temporary-directory "/" name)))
-                    (log-msg 'INFO "deleting " full-filename)
+                    (log-msg lgr 'INFO "deleting " full-filename)
                     (delete-file full-filename)))
                 left-over-temporary-files)))
 
