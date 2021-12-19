@@ -24,6 +24,7 @@
   #:use-module (srfi srfi-11)
   #:use-module (srfi srfi-19)
   #:use-module (srfi srfi-43)
+  #:use-module (ice-9 ftw)
   #:use-module (ice-9 match)
   #:use-module (ice-9 format)
   #:use-module (ice-9 futures)
@@ -52,6 +53,9 @@
   upload-progress?
   (file          upload-progress-file)
   (bytes-sent    upload-progress-bytes-sent  set-upload-progress-bytes-sent!))
+
+(define temporary-directory
+  (or (getenv "TMPDIR") "/tmp"))
 
 (define (run-agent uuid
                    coordinator-interface
@@ -323,6 +327,21 @@
   (open-log! lgr)
 
   (log-msg lgr 'INFO "starting agent " uuid)
+
+  (let ((left-over-temporary-files
+         (scandir temporary-directory
+                  (lambda (name)
+                    (string-prefix? "guix-build-coordinator-file" name)))))
+    (unless (null? left-over-temporary-files)
+      (log-msg lgr 'INFO "deleting " (length left-over-temporary-files)
+               " left over temporary files")
+      (for-each (lambda (name)
+                  (let ((full-filename
+                         (string-append temporary-directory "/" name)))
+                    (log-msg 'INFO "deleting " full-filename)
+                    (delete-file full-filename)))
+                left-over-temporary-files)))
+
   (log-msg lgr 'INFO "connecting to coordinator "
            (slot-ref coordinator-interface 'coordinator-uri))
   (let*-values (((perform-post-build-actions count-post-build-jobs
