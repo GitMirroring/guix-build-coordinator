@@ -2748,7 +2748,7 @@ WHERE build_id IN ("
 (define-method (datastore-select-allocated-builds
                 (datastore <sqlite-datastore>)
                 agent-id)
-  (call-with-worker-thread
+  (call-with-worker-thread/delay-logging
    (slot-ref datastore 'worker-reader-thread-channel)
    (lambda (db)
      (let ((statement
