@@ -156,6 +156,7 @@
                                          ;; the metric sum will output in the
                                          ;; exact form including the /q
                                          (exact->inexact seconds-delayed))
+                         (log-delay "datastore read" seconds-delayed)
                          (when (> seconds-delayed 1)
                            (format
                             (current-error-port)
@@ -194,6 +195,7 @@
                                          ;; the metric sum will output in the
                                          ;; exact form including the /q
                                          (exact->inexact seconds-delayed))
+                         (log-delay "datastore write" seconds-delayed)
                          (when (> seconds-delayed 1)
                            (format
                             (current-error-port)
