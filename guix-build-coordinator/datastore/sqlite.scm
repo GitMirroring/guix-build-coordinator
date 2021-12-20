@@ -2467,24 +2467,30 @@ GROUP BY agent_id"
      db
      "DELETE FROM build_allocation_plan"))
 
+  (define insert-sql
+    (call-with-worker-thread
+     (slot-ref datastore 'worker-reader-thread-channel)
+     (lambda (db)
+       (string-append
+        "
+INSERT INTO build_allocation_plan (build_id, agent_id, ordering) VALUES "
+        (string-join
+         (map (match-lambda
+                ((build-uuid agent-id ordering)
+                 (simple-format
+                  #f
+                  "('~A', '~A', ~A)"
+                  (db-find-build-id db build-uuid)
+                  agent-id
+                  ordering)))
+              planned-builds)
+         ", ")
+        ";"))))
+
   (define (insert-new-plan db planned-builds)
     (sqlite-exec
      db
-     (string-append
-      "
-INSERT INTO build_allocation_plan (build_id, agent_id, ordering) VALUES "
-      (string-join
-       (map (match-lambda
-              ((build-uuid agent-id ordering)
-               (simple-format
-                #f
-                "('~A', '~A', ~A)"
-                (db-find-build-id db build-uuid)
-                agent-id
-                ordering)))
-            planned-builds)
-       ", ")
-      ";")))
+     insert-sql))
 
   (datastore-call-with-transaction
    datastore
