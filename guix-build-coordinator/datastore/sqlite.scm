@@ -1168,7 +1168,7 @@ WHERE builds.id = :build_id"
 
         result)))
 
-  (call-with-worker-thread
+  (call-with-worker-thread/delay-logging
    (slot-ref datastore 'worker-writer-thread-channel)
    (lambda (db)
      (let ((builds-statement
@@ -1220,7 +1220,7 @@ WHERE build_id = :build_id"
 (define-method (datastore-remove-build-allocation
                 (datastore <sqlite-datastore>)
                 build-uuid agent-id)
-  (call-with-worker-thread
+  (call-with-worker-thread/delay-logging
    (slot-ref datastore 'worker-writer-thread-channel)
    (lambda (db)
      (sqlite-exec
@@ -1237,7 +1237,7 @@ DELETE FROM allocated_builds WHERE build_id = "
 (define-method (datastore-mark-build-as-processed
                 (datastore <sqlite-datastore>)
                 build-uuid end-time)
-  (call-with-worker-thread
+  (call-with-worker-thread/delay-logging
    (slot-ref datastore 'worker-writer-thread-channel)
    (lambda (db)
      (sqlite-exec
@@ -1270,7 +1270,7 @@ DELETE FROM unprocessed_builds_with_derived_priorities
 (define-method (datastore-delete-relevant-outputs-from-unbuilt-outputs
                 (datastore <sqlite-datastore>)
                 build-uuid)
-  (call-with-worker-thread
+  (call-with-worker-thread/delay-logging
    (slot-ref datastore 'worker-writer-thread-channel)
    (lambda (db)
      (let ((statement
@@ -1299,7 +1299,7 @@ WHERE output_id IN (
                 (datastore <sqlite-datastore>)
                 build-uuid
                 output-metadata)
-  (call-with-worker-thread
+  (call-with-worker-thread/delay-logging
    (slot-ref datastore 'worker-writer-thread-channel)
    (lambda (db)
      (define (name->output-id name)
