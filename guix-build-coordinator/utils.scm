@@ -695,7 +695,7 @@ References: ~a~%"
         (root-logger? (eq? #f (fluid-ref delay-logging-fluid))))
 
     (define (format-seconds seconds)
-      (format #f "~4f" seconds))
+      (format #f "~5f" seconds))
 
     (call-with-values
         (lambda ()
