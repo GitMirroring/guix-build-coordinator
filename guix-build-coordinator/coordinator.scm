@@ -239,7 +239,7 @@
         (substitutes-channel
          (make-worker-thread-channel
           (const '())
-          #:parallelism 2
+          #:parallelism 8
           #:delay-logger
           (lambda (seconds-delayed)
             (log-delay "substitute channel"
