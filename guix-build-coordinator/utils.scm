@@ -726,14 +726,17 @@ References: ~a~%"
                       (simple-format #f "warning: delay of ~A seconds: ~A"
                                      (format-seconds elapsed-seconds)
                                      proc)
-                      (map (match-lambda
-                             ((proc duration depth)
+                      (filter-map
+                       (match-lambda
+                         ((proc duration depth)
+                          (if (>= duration 0.001)
                               (string-append
                                (make-string (* 2 depth) #\space)
                                (simple-format #f "~A: ~A"
                                               (format-seconds duration)
-                                              proc))))
-                           trace))))
+                                              proc))
+                              #f)))
+                       trace))))
                 (display (string-append
                           (string-join lines "\n")
                           "\n")))
