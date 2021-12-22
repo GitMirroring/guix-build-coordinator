@@ -353,6 +353,13 @@
 
   (define (build-perform-datastore-changes derivations-lacking-builds)
     (lambda (_)
+      ;; Actually create a build, do this first so the derived priorities for
+      ;; the builds inserted below are informed by this build.
+      (store-build derivation-file
+                   build-id
+                   priority
+                   tags)
+
       (for-each
        (lambda (related-derivation)
          (let ((related-uuid (random-v4-uuid)))
@@ -366,13 +373,6 @@
                         0
                         tags)))
        derivations-lacking-builds)
-
-      ;; Actually create a build
-      (store-build derivation-file
-                   build-id
-                   priority
-                   tags)
-
       #t))
 
   (call-with-duration-metric
