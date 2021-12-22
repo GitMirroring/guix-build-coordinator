@@ -301,11 +301,16 @@
      (define (perform-upload)
        (retry-on-error
         (lambda ()
-          (let ((bytes (or (get-partial-upload-bytes)
-                           (get-completed-upload-bytes))))
+          (let* ((partial-upload-bytes (get-partial-upload-bytes))
+                 (completed-upload-bytes (get-completed-upload-bytes))
+                 (bytes (or partial-upload-bytes
+                            completed-upload-bytes)))
             ;; Check if the server has all the bytes
             (unless (and bytes
                          (eq? bytes file-size))
+              (log 'DEBUG "still more to send (bytes: " file-size
+                   ", partial upload bytes: " partial-upload-bytes
+                   ", completed upload bytes: " completed-upload-bytes)
 
               ;; Still more to send
               (call-with-input-file file
