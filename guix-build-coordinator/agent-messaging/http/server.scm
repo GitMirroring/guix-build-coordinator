@@ -383,7 +383,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
              (render-json
               '(("error" . "access denied"))
               #:code 403))))
-      (('HEAD "build" uuid "output" output-name "partial")
+      (('HEAD "build" uuid "output" output-name)
        (let ((agent-id-for-build
               (datastore-agent-for-build datastore uuid)))
          (if (authenticated? agent-id-for-build request)
