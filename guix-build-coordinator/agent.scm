@@ -226,28 +226,37 @@
                              ((_ . val) val)
                              (#f #t)))) ; default to submitting outputs
 
-      (define (get-compressed-outputs)
-        (map
-         (match-lambda
-           ((output-name . output)
-            (let* ((file (derivation-output-path output))
-                   (directory (or (getenv "TMPDIR") "/tmp"))
-                   (template  (string-append
-                               directory
-                               "/guix-build-coordinator-file.XXXXXX"))
-                   (out       (mkstemp! template)))
-              (log-msg lgr 'INFO "compressing " file " -> " template
-                       " prior to sending")
-              (call-with-lzip-output-port out
-                (lambda (port)
-                  (write-file file port))
-                #:level 9)
-              (close-port out)
+      (define (get-compressed-outputs store)
+        (let ((outputs
+               (derivation-outputs
+                (read-derivation-from-file derivation-name))))
+          (for-each
+           (match-lambda
+             ((_ . output)
+              (add-temp-root store (derivation-output-path output))))
+           outputs)
 
-              (log-msg lgr 'INFO "finished compressing " file)
+          (map
+           (match-lambda
+             ((output-name . output)
+              (let* ((file (derivation-output-path output))
+                     (directory (or (getenv "TMPDIR") "/tmp"))
+                     (template  (string-append
+                                 directory
+                                 "/guix-build-coordinator-file.XXXXXX"))
+                     (out       (mkstemp! template)))
+                (log-msg lgr 'INFO "compressing " file " -> " template
+                         " prior to sending")
+                (call-with-lzip-output-port out
+                  (lambda (port)
+                    (write-file file port))
+                  #:level 9)
+                (close-port out)
 
-              (cons output-name template))))
-         (derivation-outputs (read-derivation-from-file derivation-name))))
+                (log-msg lgr 'INFO "finished compressing " file)
+
+                (cons output-name template))))
+           outputs)))
 
       (log-msg lgr 'INFO
                build-id
@@ -281,7 +290,7 @@
                        (end-time (localtime (time-second (current-time)) "UTC"))
                        (compressed-outputs
                         (and result submit-outputs?
-                             (get-compressed-outputs))))
+                             (get-compressed-outputs store))))
 
                   (perform-post-build-actions
                    build
@@ -530,7 +539,11 @@
             (append-map derivation-input-output-paths inputs))
            (missing-paths
             (remove (lambda (path)
-                      (valid-path? store path))
+                      (if (valid-path? store path)
+                          (begin
+                            (add-temp-root store path)
+                            #t)
+                          #f))
                     output-paths))
            (path-substitutes
             (begin
@@ -599,10 +612,10 @@ but the guix-daemon claims it's unavailable"
                      (raise-exception
                       (make-exception-with-message "timeout fetching inputs"))
                      (begin
-                       (with-store store
+                       (with-store fetch-substitute-store
                          ;; Download the substitutes
                          (apply set-build-options
-                                store
+                                fetch-substitute-store
                                 `(,@(if non-derivation-substitute-urls
                                         (list #:substitute-urls
                                               non-derivation-substitute-urls)
@@ -614,14 +627,18 @@ but the guix-daemon claims it's unavailable"
                            (with-throw-handler #t
                              (lambda ()
                                (parameterize ((current-build-output-port log-port))
-                                 (build-things store missing-paths)))
+                                 (build-things fetch-substitute-store
+                                               missing-paths)))
                              (lambda (key . args)
                                (log-msg lgr 'ERROR
                                         "exception when fetching missing paths "
                                         key ": " args)
                                (display (get-output-string log-port))
                                (display (newline))
-                               (close-output-port log-port))))))))
+                               (close-output-port log-port)))))
+                       (for-each (lambda (missing-path)
+                                   (add-temp-root store missing-path))
+                                 missing-paths))))
                  #:times 12
                  #:delay (random 15))
 
@@ -690,7 +707,9 @@ but the guix-daemon claims it's unavailable"
 
   (let ((derivation
          (if (valid-path? store derivation-name)
-             (read-derivation-from-file derivation-name)
+             (begin
+               (add-temp-root store derivation-name)
+               (read-derivation-from-file derivation-name))
              (and
               (with-exception-handler
                   (lambda (exn)
@@ -705,7 +724,8 @@ but the guix-daemon claims it's unavailable"
                    (lambda ()
                      (substitute-derivation derivation-name
                                             #:substitute-urls
-                                            derivation-substitute-urls))
+                                            derivation-substitute-urls)
+                     (add-temp-root store derivation-name))
                    #:times 20
                    #:delay (random 15))
                   #t)
