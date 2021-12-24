@@ -744,8 +744,9 @@ but the guix-daemon claims it's unavailable"
                ((eq? (store-protocol-error-status exn) 101)
                 (log-msg lgr 'INFO build-id ": build failed due to a timeout"))
                (else
-                (log-msg lgr 'ERROR build-id ": unknown error status "
-                         (store-protocol-error-status exn))))
+                (log-msg lgr 'ERROR build-id ": unknown store protocol error: "
+                         (store-protocol-error-message exn) "(status: "
+                         (store-protocol-error-status exn) ")")))
               (log-msg lgr 'ERROR build-id ": unknown exception " exn))
           #f)
       (lambda ()
