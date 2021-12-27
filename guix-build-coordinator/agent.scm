@@ -909,7 +909,9 @@ but the guix-daemon claims it's unavailable"
          `((result   . success)
            (end_time . ,(strftime "%F %T" end-time))
            (outputs  . ,(list->vector output-details)))
-         #:log (build-log-procedure lgr build-id)))
+         #:log (build-log-procedure lgr build-id))
+
+        (for-each delete-file (map cdr compressed-outputs)))
       #:unwind? #t))
 
   (define (submit-one-output output-name output bytes compressed-file)
