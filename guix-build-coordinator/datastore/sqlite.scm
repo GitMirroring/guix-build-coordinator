@@ -129,7 +129,9 @@
       (lambda ()
         (let ((db
                (db-open database-file #:write? #f)))
+          (sqlite-exec db "PRAGMA temp_store = MEMORY;")
           (sqlite-exec db "PRAGMA busy_timeout = 5000;")
+          (sqlite-exec db "PRAGMA cache_size = -16000;")
           (list db)))
       #:destructor
       (let ((reader-thread-destructor-counter
@@ -171,6 +173,8 @@
         (let ((db
                (db-open database-file)))
           (sqlite-exec db "PRAGMA busy_timeout = 5000;")
+          (sqlite-exec db "PRAGMA synchronous = NORMAL;")
+          (sqlite-exec db "PRAGMA temp_store = MEMORY;")
           (sqlite-exec db "PRAGMA foreign_keys = ON;")
           (list db)))
       #:destructor
@@ -2910,10 +2914,12 @@ WHERE build_results.build_id = :build_id"
 (define* (db-open database
                   #:key (write? #t))
   (define flags
-    (list (if write?
-              SQLITE_OPEN_READWRITE
-              SQLITE_OPEN_READONLY)
-          SQLITE_OPEN_NOMUTEX))
+    (append
+     (if write?
+         (list SQLITE_OPEN_READWRITE)
+         (list SQLITE_OPEN_READONLY
+               SQLITE_OPEN_SHAREDCACHE))
+     (list SQLITE_OPEN_NOMUTEX)))
 
   (unless (file-exists? database)
     (run-sqitch database))
