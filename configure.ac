@@ -38,6 +38,15 @@ if test "x$have_guile_lib" != "xyes"; then
   AC_MSG_ERROR([Guile-lib is missing; please install it.])
 fi
 
+dnl Check for guile-fibers.
+GUILE_MODULE_AVAILABLE([have_guile_fibers], [(fibers)])
+if test "x$have_guile_fibers" != "xyes"; then
+  CONFSOURCES="MINIMALSOURCES"
+else
+  CONFSOURCES="ALLSOURCES"
+fi
+AC_SUBST([CONFSOURCES])
+
 AC_CONFIG_FILES([Makefile])
 AC_CONFIG_FILES([pre-inst-env], [chmod +x pre-inst-env])
 AC_CONFIG_FILES([guix-build-coordinator/config.scm])
