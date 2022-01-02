@@ -44,23 +44,25 @@ if test "x$have_guile_fibers" != "xyes"; then
   CONFSOURCES="MINIMALSOURCES"
 else
   CONFSOURCES="ALLSOURCES"
+
+  AC_CONFIG_FILES(
+    [scripts/guix-build-coordinator],
+    [chmod +x scripts/guix-build-coordinator]
+  )
+  AC_CONFIG_FILES(
+    [scripts/guix-build-coordinator-queue-builds-from-guix-data-service],
+    [chmod +x scripts/guix-build-coordinator-queue-builds-from-guix-data-service]
+  )
 fi
 AC_SUBST([CONFSOURCES])
 
 AC_CONFIG_FILES([Makefile])
 AC_CONFIG_FILES([pre-inst-env], [chmod +x pre-inst-env])
 AC_CONFIG_FILES([guix-build-coordinator/config.scm])
-AC_CONFIG_FILES(
-  [scripts/guix-build-coordinator],
-  [chmod +x scripts/guix-build-coordinator]
-)
+
 AC_CONFIG_FILES(
   [scripts/guix-build-coordinator-agent],
   [chmod +x scripts/guix-build-coordinator-agent]
-)
-AC_CONFIG_FILES(
-  [scripts/guix-build-coordinator-queue-builds-from-guix-data-service],
-  [chmod +x scripts/guix-build-coordinator-queue-builds-from-guix-data-service]
 )
 
 AC_OUTPUT
