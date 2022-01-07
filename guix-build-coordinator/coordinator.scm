@@ -364,12 +364,14 @@
                    tags)
 
       (for-each
-       (lambda (related-derivation)
-         (let ((related-uuid (random-v4-uuid)))
-           (simple-format #t "submtiting ~A for related ~A\n"
-                          related-uuid
-                          related-derivation)
-           (store-build related-derivation
+       (match-lambda
+         ((related-derivation . related-uuid)
+          (simple-format #t "submtiting ~A for related ~A\n"
+                         related-uuid
+                         related-derivation)
+          (call-with-delay-logging
+           store-build
+           #:args (list related-derivation
                         related-uuid
                         ;; Let the scheduler take care of
                         ;; the prioritisation
@@ -377,7 +379,7 @@
                         tags
                         ;; Since this build's priority isn't important, this
                         ;; expensive part of inserting builds can be skipped
-                        #:skip-updating-other-build-derived-priorities #t)))
+                        #:skip-updating-other-build-derived-priorities #t))))
        derivations-lacking-builds)
       #t))
 
@@ -405,9 +407,14 @@
                  (if ensure-all-related-derivation-outputs-have-builds?
                      ;; Do this here so it doesn't take time in the writer
                      ;; thread
-                     (datastore-list-related-derivations-with-no-build-for-outputs
-                      datastore
-                      derivation-file)
+                     (map
+                      (lambda (drv)
+                        ;; Generate the UUID's outside the transaction to save
+                        ;; time too.
+                        (cons drv (random-v4-uuid)))
+                      (datastore-list-related-derivations-with-no-build-for-outputs
+                       datastore
+                       derivation-file))
                      '()))
                 #:duration-metric-name
                 "store_build")
