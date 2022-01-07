@@ -1162,7 +1162,8 @@ INNER JOIN unbuilt_outputs
   ON unbuilt_outputs.output_id = derivation_outputs.output_id
 INNER JOIN builds
   ON builds.derivation_id = derivation_inputs.derivation_id
-WHERE builds.id = :build_id"
+WHERE builds.id = :build_id
+LIMIT 1"
             #:cache? #t)))
 
       (sqlite-bind-arguments
@@ -3639,7 +3640,8 @@ INNER JOIN unbuilt_outputs
   ON unbuilt_outputs.output_id = derivation_outputs.output_id
 INNER JOIN builds
   ON builds.derivation_id = derivation_inputs.derivation_id
-WHERE builds.id = :build_id"
+WHERE builds.id = :build_id
+LIMIT 1"
             #:cache? #t)))
 
       (sqlite-bind-arguments
