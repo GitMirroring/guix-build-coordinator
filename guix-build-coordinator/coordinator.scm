@@ -329,15 +329,18 @@
            (not (null? builds-for-output))))
        outputs)))
 
-  (define (store-build derivation-name
-                       uuid
-                       priority
-                       tags)
+  (define* (store-build derivation-name
+                        uuid
+                        priority
+                        tags
+                        #:key skip-updating-other-build-derived-priorities)
     (datastore-insert-build datastore
                             uuid
                             derivation-name
                             priority
-                            defer-until)
+                            defer-until
+                            #:skip-updating-other-build-derived-priorities
+                            skip-updating-other-build-derived-priorities)
     (datastore-insert-unprocessed-hook-event datastore
                                              "build-submitted"
                                              (list uuid))
@@ -371,7 +374,10 @@
                         ;; Let the scheduler take care of
                         ;; the prioritisation
                         0
-                        tags)))
+                        tags
+                        ;; Since this build's priority isn't important, this
+                        ;; expensive part of inserting builds can be skipped
+                        #:skip-updating-other-build-derived-priorities #t)))
        derivations-lacking-builds)
       #t))
 
