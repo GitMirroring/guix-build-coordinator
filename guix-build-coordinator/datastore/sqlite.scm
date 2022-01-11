@@ -3401,16 +3401,20 @@ INSERT INTO derivations (name, system_id, fixed_output)
 
                 derivation-outputs))
             (let ((derivation-id (insert-derivation)))
-              (insert-derivation-inputs
-               db
-               derivation-id
-               (derivation-inputs derivation))
+              (call-with-delay-logging
+               insert-derivation-inputs
+               #:args (list
+                       db
+                       derivation-id
+                       (derivation-inputs derivation)))
 
               (let ((derivation-outputs
-                     (insert-derivation-outputs
-                      db
-                      derivation-id
-                      (derivation-outputs derivation))))
+                     (call-with-delay-logging
+                      insert-derivation-outputs
+                      #:args (list
+                              db
+                              derivation-id
+                              (derivation-outputs derivation)))))
                 (hash-set! %derivation-outputs-cache
                            derivation-name
                            derivation-outputs)
@@ -3423,9 +3427,11 @@ INSERT INTO derivations (name, system_id, fixed_output)
            (append-map
             (lambda (derivation-input)
               (let ((output-ids-by-name
-                     (insert-derivation-and-return-outputs
-                      db
-                      (derivation-input-derivation derivation-input))))
+                     (call-with-delay-logging
+                      insert-derivation-and-return-outputs
+                      #:args (list
+                              db
+                              (derivation-input-derivation derivation-input)))))
                 (map
                  (lambda (output-name)
                    (assoc-ref output-ids-by-name output-name))
