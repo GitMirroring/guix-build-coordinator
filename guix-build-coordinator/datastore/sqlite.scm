@@ -1082,7 +1082,7 @@ DELETE FROM unprocessed_builds_with_derived_priorities
                       `((agent_id . ,agent-id)))))
        (datastore-count-build-allocation-plan-entries datastore))))
 
-  (call-with-worker-thread
+  (call-with-worker-thread/delay-logging
    (slot-ref datastore 'worker-writer-thread-channel)
    (lambda (db)
      (let ((statement (sqlite-prepare
@@ -1127,7 +1127,7 @@ SELECT agent_id, result, COUNT(*) FROM build_results GROUP BY agent_id, result"
 (define-method (datastore-insert-build-result
                 (datastore <sqlite-datastore>)
                 build-uuid agent-id result failure-reason)
-  (call-with-worker-thread
+  (call-with-worker-thread/delay-logging
    (slot-ref datastore 'worker-writer-thread-channel)
    (lambda (db)
      (sqlite-exec
@@ -1617,7 +1617,7 @@ SELECT id FROM builds WHERE uuid = :uuid"
 (define-method (datastore-find-build
                 (datastore <sqlite-datastore>)
                 uuid)
-  (call-with-worker-thread
+  (call-with-worker-thread/delay-logging
    (slot-ref datastore 'worker-reader-thread-channel)
    (lambda (db)
      (let ((statement
@@ -2344,7 +2344,7 @@ WHERE all_inputs_built = 1
                 (datastore <sqlite-datastore>)
                 event
                 arguments)
-  (call-with-worker-thread
+  (call-with-worker-thread/delay-logging
    (slot-ref datastore 'worker-writer-thread-channel)
    (lambda (db)
      (insert-unprocessed-hook-event db
