@@ -2922,8 +2922,7 @@ WHERE build_results.build_id = :build_id"
      (if write?
          SQLITE_OPEN_READWRITE
          SQLITE_OPEN_READONLY)
-     (list SQLITE_OPEN_NOMUTEX
-           SQLITE_OPEN_SHAREDCACHE)))
+     (list SQLITE_OPEN_NOMUTEX)))
 
   (unless (file-exists? database)
     (run-sqitch database))
