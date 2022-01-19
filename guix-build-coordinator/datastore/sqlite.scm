@@ -124,6 +124,47 @@
 
     (slot-set!
      datastore
+     'worker-writer-thread-channel
+     (make-worker-thread-channel
+      (lambda ()
+        (let ((db
+               (db-open database-file)))
+          (sqlite-exec db "PRAGMA busy_timeout = 5000;")
+          (sqlite-exec db "PRAGMA synchronous = NORMAL;")
+          (sqlite-exec db "PRAGMA temp_store = MEMORY;")
+          (sqlite-exec db "PRAGMA foreign_keys = ON;")
+          (list db)))
+      #:destructor
+      (lambda (db)
+        (db-optimize db
+                     database-file
+                     metrics-registry)
+
+        (sqlite-close db))
+      #:lifetime 500
+
+      ;; SQLite doesn't support parallel writes
+      #:parallelism 1
+      #:delay-logger (let ((delay-metric
+                            (make-histogram-metric
+                             metrics-registry
+                             "datastore_write_delay_seconds")))
+                       (lambda (seconds-delayed)
+                         (metric-observe delay-metric
+                                         ;; TODO exact->inexact to work around
+                                         ;; a bug in guile-prometheus where
+                                         ;; the metric sum will output in the
+                                         ;; exact form including the /q
+                                         (exact->inexact seconds-delayed))
+                         (log-delay "datastore write" seconds-delayed)
+                         (when (> seconds-delayed 1)
+                           (format
+                            (current-error-port)
+                            "warning: database write delayed by ~1,2f seconds~%"
+                            seconds-delayed))))))
+
+    (slot-set!
+     datastore
      'worker-reader-thread-channel
      (make-worker-thread-channel
       (lambda ()
@@ -163,47 +204,6 @@
                            (format
                             (current-error-port)
                             "warning: database read delayed by ~1,2f seconds~%"
-                            seconds-delayed))))))
-
-    (slot-set!
-     datastore
-     'worker-writer-thread-channel
-     (make-worker-thread-channel
-      (lambda ()
-        (let ((db
-               (db-open database-file)))
-          (sqlite-exec db "PRAGMA busy_timeout = 5000;")
-          (sqlite-exec db "PRAGMA synchronous = NORMAL;")
-          (sqlite-exec db "PRAGMA temp_store = MEMORY;")
-          (sqlite-exec db "PRAGMA foreign_keys = ON;")
-          (list db)))
-      #:destructor
-      (lambda (db)
-        (db-optimize db
-                     database-file
-                     metrics-registry)
-
-        (sqlite-close db))
-      #:lifetime 500
-
-      ;; SQLite doesn't support parallel writes
-      #:parallelism 1
-      #:delay-logger (let ((delay-metric
-                            (make-histogram-metric
-                             metrics-registry
-                             "datastore_write_delay_seconds")))
-                       (lambda (seconds-delayed)
-                         (metric-observe delay-metric
-                                         ;; TODO exact->inexact to work around
-                                         ;; a bug in guile-prometheus where
-                                         ;; the metric sum will output in the
-                                         ;; exact form including the /q
-                                         (exact->inexact seconds-delayed))
-                         (log-delay "datastore write" seconds-delayed)
-                         (when (> seconds-delayed 1)
-                           (format
-                            (current-error-port)
-                            "warning: database write delayed by ~1,2f seconds~%"
                             seconds-delayed))))))
 
     datastore))
@@ -2918,12 +2918,12 @@ WHERE build_results.build_id = :build_id"
 (define* (db-open database
                   #:key (write? #t))
   (define flags
-    (append
+    (cons
      (if write?
-         (list SQLITE_OPEN_READWRITE)
-         (list SQLITE_OPEN_READONLY
-               SQLITE_OPEN_SHAREDCACHE))
-     (list SQLITE_OPEN_NOMUTEX)))
+         SQLITE_OPEN_READWRITE
+         SQLITE_OPEN_READONLY)
+     (list SQLITE_OPEN_NOMUTEX
+           SQLITE_OPEN_SHAREDCACHE)))
 
   (unless (file-exists? database)
     (run-sqitch database))
