@@ -178,14 +178,6 @@
       (lambda (port)
         (simple-format port "~A\n" (getpid)))))
 
-  (log-msg (build-coordinator-logger build-coordinator)
-           'INFO
-           "initialising metrics")
-  (with-time-logging
-   "datastore initialise metrics"
-   (datastore-initialise-metrics! (build-coordinator-datastore
-                                   build-coordinator)))
-
   (set-build-coordinator-allocator-thread!
    build-coordinator
    (make-build-allocator-thread build-coordinator))
@@ -255,6 +247,14 @@
        (lambda ()
          (run-fibers
           (lambda ()
+            (log-msg (build-coordinator-logger build-coordinator)
+                     'INFO
+                     "initialising metrics")
+            (with-time-logging
+                "datastore initialise metrics"
+              (datastore-initialise-metrics! (build-coordinator-datastore
+                                              build-coordinator)))
+
             (datastore-spawn-fibers
              (build-coordinator-datastore build-coordinator))
 
@@ -573,6 +573,22 @@
                             exn)
              (exit 1))
          (lambda ()
+           (let ((build-allocation-plan-total
+                  (make-gauge-metric
+                   (build-coordinator-metrics-registry build-coordinator)
+                   "build_allocation_plan_total"
+                   #:labels '(agent_id))))
+             (with-time-logging
+                 "allocator initialise metrics"
+               (for-each (match-lambda
+                           ((agent-id . count)
+                            (metric-set build-allocation-plan-total
+                                        count
+                                        #:label-values
+                                        `((agent_id . ,agent-id)))))
+                         (datastore-count-build-allocation-plan-entries
+                          (build-coordinator-datastore build-coordinator)))))
+
            (allocate-builds-loop))))))
 
   trigger-build-allocation)

@@ -284,43 +284,38 @@ PRAGMA optimize;")))))
         (setup-failures-total
          (make-gauge-metric registry
                             "setup_failures_total"
-                            #:labels '(agent_id reason)))
-        (build-allocation-plan-total
-         (make-gauge-metric registry
-                            "build_allocation_plan_total"
-                            #:labels '(agent_id))))
+                            #:labels '(agent_id reason))))
 
-    (for-each (match-lambda
-                ((system . count)
-                 (metric-set builds-total
-                             count
-                             #:label-values
-                             `((system . ,system)))))
-              (datastore-count-builds datastore))
-    (for-each (match-lambda
-                (((agent-id result) . count)
-                 (metric-set build-results-total
-                             count
-                             #:label-values
-                             `((agent_id . ,agent-id)
-                               (result   . ,result)))))
-              (datastore-count-build-results datastore))
+    (letpar& ((build-counts
+               (datastore-count-builds datastore))
+              (build-result-counts
+               (datastore-count-build-results datastore))
+              (setup-failure-counts
+               (datastore-count-setup-failures datastore)))
 
-    (for-each (match-lambda
-                (((agent-id reason) . count)
-                 (metric-set setup-failures-total
-                             count
-                             #:label-values
-                             `((agent_id . ,agent-id)
-                               (reason   . ,reason)))))
-              (datastore-count-setup-failures datastore))
-    (for-each (match-lambda
-                ((agent-id . count)
-                 (metric-set build-allocation-plan-total
-                             count
-                             #:label-values
-                             `((agent_id . ,agent-id)))))
-              (datastore-count-build-allocation-plan-entries  datastore)))
+      (for-each (match-lambda
+                  ((system . count)
+                   (metric-set builds-total
+                               count
+                               #:label-values
+                               `((system . ,system)))))
+                build-counts)
+      (for-each (match-lambda
+                  (((agent-id result) . count)
+                   (metric-set build-results-total
+                               count
+                               #:label-values
+                               `((agent_id . ,agent-id)
+                                 (result   . ,result)))))
+                build-result-counts)
+      (for-each (match-lambda
+                  (((agent-id reason) . count)
+                   (metric-set setup-failures-total
+                               count
+                               #:label-values
+                               `((agent_id . ,agent-id)
+                                 (reason   . ,reason)))))
+                setup-failure-counts)))
   #t)
 
 (define-method (datastore-update-metrics!
