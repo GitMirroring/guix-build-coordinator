@@ -711,10 +711,18 @@
              (while #t
                (with-exception-handler
                    (lambda (exn)
-                     (log-msg (build-coordinator-logger build-coordinator)
-                              'CRITICAL
-                              "hook processing thread " event-name
-                              " exception: " exn))
+                     (with-exception-handler
+                         (lambda _
+                           ;; Things are really going wrong if logging about
+                           ;; the hook processing thread crashing, also raises
+                           ;; an exception, so just try and sleep and hope
+                           ;; things go better next time
+                           (sleep 10))
+                       (lambda ()
+                         (log-msg (build-coordinator-logger build-coordinator)
+                                  'CRITICAL
+                                  "hook processing thread " event-name
+                                  " exception: " exn))))
                  (lambda ()
                    (while #t
                      (unless (process-event event-name handler)
