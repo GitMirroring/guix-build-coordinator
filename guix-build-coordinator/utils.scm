@@ -607,7 +607,9 @@ References: ~a~%"
               "error: ~A:\n  ~A,\n  attempt ~A of ~A, last retry in ~A\\n"
               f
               exn
-              times)
+              attempt
+              times
+              delay)
              (sleep delay)
              (f))
            (begin
