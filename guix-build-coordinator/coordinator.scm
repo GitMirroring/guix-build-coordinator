@@ -401,23 +401,42 @@
                   datastore
                   (read-derivation-from-file derivation-file)))
 
-               (datastore-call-with-transaction
-                datastore
-                (build-perform-datastore-changes
-                 (if ensure-all-related-derivation-outputs-have-builds?
-                     ;; Do this here so it doesn't take time in the writer
-                     ;; thread
-                     (map
-                      (lambda (drv)
-                        ;; Generate the UUID's outside the transaction to save
-                        ;; time too.
-                        (cons drv (random-v4-uuid)))
-                      (datastore-list-related-derivations-with-no-build-for-outputs
-                       datastore
-                       derivation-file))
-                     '()))
-                #:duration-metric-name
-                "store_build")
+               (let ((related-derivations-lacking-builds
+                      (if ensure-all-related-derivation-outputs-have-builds?
+                          (datastore-list-related-derivations-with-no-build-for-outputs
+                           datastore
+                           derivation-file)
+                          '())))
+                (datastore-call-with-transaction
+                  datastore
+                  (build-perform-datastore-changes
+                   ;; Do this here so it doesn't take time in the writer thread
+                   (map
+                    (lambda (drv)
+                      ;; Generate the UUID's outside the transaction to save
+                      ;; time too.
+                      (cons drv (random-v4-uuid)))
+                    related-derivations-lacking-builds))
+                  #:duration-metric-name
+                  "store_build")
+
+                (let ((builds-total-metric
+                       (metrics-registry-fetch-metric (slot-ref datastore
+                                                                'metrics-registry)
+                                                      "builds_total")))
+                  (metric-increment
+                   builds-total-metric
+                   #:label-values `((system . ,(datastore-find-derivation-system
+                                                datastore
+                                                derivation-file))))
+                  (for-each (lambda (drv-name)
+                              (metric-increment
+                               builds-total-metric
+                               #:label-values
+                               `((system . ,(datastore-find-derivation-system
+                                             datastore
+                                             drv-name)))))
+                            related-derivations-lacking-builds)))
 
                (build-coordinator-prompt-hook-processing-for-event
                 build-coordinator
