@@ -599,15 +599,17 @@ References: ~a~%"
           times))
        (apply values return-values))
       ((#f . exn)
-       (if (>= attempt times)
+       (if (>= attempt
+               (- times 1))
            (begin
              (simple-format
               (current-error-port)
-              "error: ~A:\n  ~A,\n  giving up after ~A attempts\n"
+              "error: ~A:\n  ~A,\n  attempt ~A of ~A, last retry in ~A\\n"
               f
               exn
               times)
-             (raise-exception exn))
+             (sleep delay)
+             (f))
            (begin
              (simple-format
               (current-error-port)
