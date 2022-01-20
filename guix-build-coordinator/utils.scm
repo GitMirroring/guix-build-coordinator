@@ -612,6 +612,11 @@ References: ~a~%"
               times
               delay)
              (sleep delay)
+             (simple-format
+              (current-error-port)
+              "running last retry of ~A after ~A failed attempts\n"
+              f
+              attempt)
              (f))
            (begin
              (simple-format
