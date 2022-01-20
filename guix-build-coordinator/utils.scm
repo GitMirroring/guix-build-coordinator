@@ -180,24 +180,6 @@
    #f
    close))
 
-;; Chunked Responses
-(define (read-chunk-header port)
-  "Read a chunk header from PORT and return the size in bytes of the
-upcoming chunk."
-  (match (read-line port)
-    ((? eof-object?)
-     ;; Connection closed prematurely: there's nothing left to read.
-     (error "chunked input ended prematurely"))
-    (str
-     (let ((extension-start (string-index str
-                                          (lambda (c)
-                                            (or (char=? c #\;)
-                                                (char=? c #\return))))))
-       (string->number (if extension-start       ; unnecessary?
-                           (substring str 0 extension-start)
-                           str)
-                       16)))))
-
 (define &chunked-input-ended-prematurely
   (make-exception-type '&chunked-input-error-prematurely
                        &external-error
@@ -208,6 +190,25 @@ upcoming chunk."
 
 (define chunked-input-ended-prematurely-error?
   (record-predicate &chunked-input-ended-prematurely))
+
+;; Chunked Responses
+(define (read-chunk-header port)
+  "Read a chunk header from PORT and return the size in bytes of the
+upcoming chunk."
+  (match (read-line port)
+    ((? eof-object?)
+     ;; Connection closed prematurely: there's nothing left to read.
+     (raise-exception
+      (make-chunked-input-ended-prematurely-error)))
+    (str
+     (let ((extension-start (string-index str
+                                          (lambda (c)
+                                            (or (char=? c #\;)
+                                                (char=? c #\return))))))
+       (string->number (if extension-start       ; unnecessary?
+                           (substring str 0 extension-start)
+                           str)
+                       16)))))
 
 (define* (make-chunked-input-port* port #:key (keep-alive? #f))
   (define (close)
