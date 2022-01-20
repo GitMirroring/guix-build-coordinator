@@ -605,7 +605,7 @@ References: ~a~%"
            (begin
              (simple-format
               (current-error-port)
-              "error: ~A:\n  ~A,\n  attempt ~A of ~A, last retry in ~A\\n"
+              "error: ~A:\n  ~A,\n  attempt ~A of ~A, last retry in ~A\n"
               f
               exn
               attempt
