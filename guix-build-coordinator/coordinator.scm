@@ -722,7 +722,8 @@
                          (log-msg (build-coordinator-logger build-coordinator)
                                   'CRITICAL
                                   "hook processing thread " event-name
-                                  " exception: " exn))))
+                                  " exception: " exn))
+                       #:unwind? #t))
                  (lambda ()
                    (while #t
                      (unless (process-event event-name handler)
