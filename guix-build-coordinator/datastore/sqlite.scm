@@ -2654,7 +2654,7 @@ WHERE build_allocation_plan.agent_id = :agent_id
   AND builds.processed = 0
   AND builds.canceled = 0
   AND builds.id NOT IN (SELECT build_id FROM allocated_builds)
-ORDER BY build_allocation_plan.ordering DESC"
+ORDER BY build_allocation_plan.ordering ASC"
              #:cache? #t))
            (output-conflicts-statement
             (sqlite-prepare
