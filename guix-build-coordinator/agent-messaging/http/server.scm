@@ -660,7 +660,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
               #:code 403))))
       (('GET "metrics")
        (call-with-delay-logging update-managed-metrics!
-                                #:threshold 0)
+                                #:threshold 0.5)
        (list (build-response
               #:code 200
               #:headers '((content-type . (text/plain))
