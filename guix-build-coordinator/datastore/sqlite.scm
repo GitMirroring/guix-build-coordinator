@@ -2681,6 +2681,7 @@ WHERE build_derivation_outputs.derivation_id = :derivation_id
              (#(uuid derivation-id derivation-name)
 
               (sqlite-bind-arguments output-conflicts-statement
+                                     #:agent_id agent-id
                                      #:derivation_id derivation-id)
 
               (let ((result (sqlite-step output-conflicts-statement)))
