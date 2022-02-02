@@ -301,10 +301,15 @@
             1000
             500))
        ((eq? type 'package)
-        (if (and (string=? system "x86_64-linux")
-                 (string=? target "none"))
-            500
-            0))
+        (cond
+         ((and (string=? system "x86_64-linux")
+               (string=? target "none"))
+          500)
+         ((and (string=? system "aarch64-linux")
+               (string=? target "none"))
+          500)
+         (else
+          0)))
        (else
         0)))
 
