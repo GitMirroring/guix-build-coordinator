@@ -176,25 +176,11 @@
    #:times 30
    #:delay 30))
 
-(define (priority-for-derivation type system target)
-  (cond
-   ((eq? type 'channel-instance)
-    (if (and (string=? system "x86_64-linux")
-             (string=? target "none"))
-        1000
-        500))
-   ((eq? type 'package)
-    (if (and (string=? system "x86_64-linux")
-             (string=? target "none"))
-        500
-        0))
-   (else
-    0)))
-
 (define* (submit-builds-for-revision coordinator
                                      guix-data-service
                                      commit
                                      systems-and-targets
+                                     priority-for-derivation
                                      #:key (submit-builds-for-channel-instances?
                                             #t))
   (simple-format #t "looking at revision ~A\n" commit)
@@ -307,6 +293,21 @@
          (processed-commits-file
           (assq-ref opts 'processed-commits-file)))
 
+    (define (priority-for-derivation type system target)
+      (cond
+       ((eq? type 'channel-instance)
+        (if (and (string=? system "x86_64-linux")
+                 (string=? target "none"))
+            1000
+            500))
+       ((eq? type 'package)
+        (if (and (string=? system "x86_64-linux")
+                 (string=? target "none"))
+            500
+            0))
+       (else
+        0)))
+
     (unless systems-and-targets
       (simple-format (current-error-port)
                      "error: you must specify at least one system to fetch builds for\n")
@@ -318,7 +319,8 @@
                     (submit-builds-for-revision (assq-ref opts 'coordinator)
                                                 guix-data-service
                                                 commit
-                                                systems-and-targets))
+                                                systems-and-targets
+                                                priority-for-derivation))
                   arguments)
         (exit 0)))
 
@@ -348,6 +350,7 @@
                 guix-data-service
                 commit
                 systems-and-targets
+                priority-for-derivation
                 #:submit-builds-for-channel-instances?
                 (assq-ref opts 'fetch-channel-instance-derivations))
                (record-revision-as-processed processed-commits-file commit))
