@@ -36,6 +36,7 @@
 
             make-base64-output-port
 
+            use-gc-protection?
             with-gc-protection
 
             request-query-parameters
@@ -274,11 +275,16 @@ upcoming chunk."
              (parse-query-string query))
         '())))
 
+(define use-gc-protection?
+  (make-parameter #t))
+
 (define (with-gc-protection thunk)
-  (dynamic-wind
-    gc-disable
-    thunk
-    gc-enable))
+  (if (use-gc-protection?)
+      (dynamic-wind
+        gc-disable
+        thunk
+        gc-enable)
+      (thunk)))
 
 (define* (make-chunked-output-port* port #:key (keep-alive? #f)
                                     (buffering 1200)
