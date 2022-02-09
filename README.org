@@ -157,3 +157,5 @@ Both timeout and max silent time. Currently this is generally set on the
 guix-daemon's only.
 
 ** TODO Record whether failures are due to timeouts
+** TODO Support streaming logs back to the coordinator
+** TODO Prioritise builds by how many builds are dependent
