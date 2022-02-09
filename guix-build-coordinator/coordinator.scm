@@ -582,33 +582,32 @@
                     #:start 1
                     #:end (* 30 60))))))
 
-  (parameterize (((@@ (fibers internal) current-fiber) #f))
-    (call-with-new-thread
-     (lambda ()
-       (with-exception-handler
-           (lambda (exn)
-             (simple-format (current-error-port)
-                            "error: allocator thread: ~A\n"
-                            exn)
-             (exit 1))
-         (lambda ()
-           (let ((build-allocation-plan-total
-                  (make-gauge-metric
-                   (build-coordinator-metrics-registry build-coordinator)
-                   "build_allocation_plan_total"
-                   #:labels '(agent_id))))
-             (with-time-logging
-                 "allocator initialise metrics"
-               (for-each (match-lambda
-                           ((agent-id . count)
-                            (metric-set build-allocation-plan-total
-                                        count
-                                        #:label-values
-                                        `((agent_id . ,agent-id)))))
-                         (datastore-count-build-allocation-plan-entries
-                          (build-coordinator-datastore build-coordinator)))))
+  (call-with-new-thread
+   (lambda ()
+     (with-exception-handler
+         (lambda (exn)
+           (simple-format (current-error-port)
+                          "error: allocator thread: ~A\n"
+                          exn)
+           (exit 1))
+       (lambda ()
+         (let ((build-allocation-plan-total
+                (make-gauge-metric
+                 (build-coordinator-metrics-registry build-coordinator)
+                 "build_allocation_plan_total"
+                 #:labels '(agent_id))))
+           (with-time-logging
+               "allocator initialise metrics"
+             (for-each (match-lambda
+                         ((agent-id . count)
+                          (metric-set build-allocation-plan-total
+                                      count
+                                      #:label-values
+                                      `((agent_id . ,agent-id)))))
+                       (datastore-count-build-allocation-plan-entries
+                        (build-coordinator-datastore build-coordinator)))))
 
-           (allocate-builds-loop))))))
+         (allocate-builds-loop)))))
 
   trigger-build-allocation)
 
@@ -704,36 +703,35 @@
      ((event-name . handler)
       (let ((mtx     (make-mutex))
             (condvar (make-condition-variable)))
-        (parameterize (((@@ (fibers internal) current-fiber) #f))
-          (call-with-new-thread
-           (lambda ()
-             (lock-mutex mtx)
-             (while #t
-               (with-exception-handler
-                   (lambda (exn)
-                     (with-exception-handler
-                         (lambda _
-                           ;; Things are really going wrong if logging about
-                           ;; the hook processing thread crashing, also raises
-                           ;; an exception, so just try and sleep and hope
-                           ;; things go better next time
-                           (sleep 10))
-                       (lambda ()
-                         (log-msg (build-coordinator-logger build-coordinator)
-                                  'CRITICAL
-                                  "hook processing thread " event-name
-                                  " exception: " exn))
-                       #:unwind? #t))
-                 (lambda ()
-                   (while #t
-                     (unless (process-event event-name handler)
-                       (wait-condition-variable condvar
-                                                mtx
-                                                (+ (time-second (current-time))
-                                                   wait-timeout-seconds
-                                                   (random 30))))))
-                 #:unwind? #t)
-               (sleep 10)))))
+        (call-with-new-thread
+         (lambda ()
+           (lock-mutex mtx)
+           (while #t
+             (with-exception-handler
+                 (lambda (exn)
+                   (with-exception-handler
+                       (lambda _
+                         ;; Things are really going wrong if logging about
+                         ;; the hook processing thread crashing, also raises
+                         ;; an exception, so just try and sleep and hope
+                         ;; things go better next time
+                         (sleep 10))
+                     (lambda ()
+                       (log-msg (build-coordinator-logger build-coordinator)
+                                'CRITICAL
+                                "hook processing thread " event-name
+                                " exception: " exn))
+                     #:unwind? #t))
+               (lambda ()
+                 (while #t
+                   (unless (process-event event-name handler)
+                     (wait-condition-variable condvar
+                                              mtx
+                                              (+ (time-second (current-time))
+                                                 wait-timeout-seconds
+                                                 (random 30))))))
+               #:unwind? #t)
+             (sleep 10))))
         (cons event-name condvar))))
    (build-coordinator-hooks build-coordinator)))
 
