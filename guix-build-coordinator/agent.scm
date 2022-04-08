@@ -608,7 +608,7 @@ but the guix-daemon claims it's unavailable"
               (begin
                 (retry-on-error
                  (lambda ()
-                   (with-timeout (* 1000 60 11) ; 11 minutes
+                   (with-timeout (* 60 11) ; 11 minutes
                      (raise-exception
                       (make-exception-with-message "timeout fetching inputs"))
                      (begin
