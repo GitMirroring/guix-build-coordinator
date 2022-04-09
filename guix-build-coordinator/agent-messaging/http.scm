@@ -318,56 +318,54 @@
                        (if resume? "/partial" ""))))
 
      (define (perform-upload)
-       (retry-on-error
-        (lambda ()
-          (let* ((partial-upload-bytes (get-partial-upload-bytes))
-                 (completed-upload-bytes (get-completed-upload-bytes))
-                 (bytes (or partial-upload-bytes
-                            completed-upload-bytes)))
-            ;; Check if the server has all the bytes
-            (unless (and bytes
-                         (eq? bytes file-size))
-              (when bytes
-                (log 'DEBUG "still more to send (bytes: " file-size
-                     ", partial upload bytes: " partial-upload-bytes
-                     ", completed upload bytes: " completed-upload-bytes ")"))
+       (let* ((partial-upload-bytes (get-partial-upload-bytes))
+              (completed-upload-bytes (get-completed-upload-bytes))
+              (bytes (or partial-upload-bytes
+                         completed-upload-bytes)))
+         ;; Check if the server has all the bytes
+         (unless (and bytes
+                      (eq? bytes file-size))
+           (when bytes
+             (log 'DEBUG "still more to send (bytes: " file-size
+                  ", partial upload bytes: " partial-upload-bytes
+                  ", completed upload bytes: " completed-upload-bytes ")"))
 
-              ;; Still more to send
-              (call-with-input-file file
-                (lambda (file-port)
-                  (when bytes
-                    (seek file-port bytes SEEK_SET)
-                    (log 'INFO "resuming upload from byte " bytes))
+           ;; Still more to send
+           (call-with-input-file file
+             (lambda (file-port)
+               (when bytes
+                 (seek file-port bytes SEEK_SET)
+                 (log 'INFO "resuming upload from byte " bytes))
 
-                  (with-timeout (* 20 60) ; 20 minutes
-                    (raise-exception
-                     (make-exception-with-message "timeout submitting output"))
-                    (let-values (((response body)
-                                  (call-with-streaming-http-request
-                                   (uri #:resume? (integer? bytes))
-                                   (lambda (port)
-                                     (with-time-logging
-                                         (simple-format #f "sending ~A" file)
-                                       (dump-port file-port port
-                                                  #:buffer-size 65536)))
-                                   #:headers `((Authorization . ,auth-value))
-                                   #:method (if bytes 'POST 'PUT)
-                                   #:report-bytes-sent report-bytes-sent)))
-                      (when (>= (response-code response) 400)
-                        (raise-exception
-                         (make-exception-with-message
-                          (coordinator-handle-failed-request
-                           log
-                           'PUT
-                           (uri-path
-                            (uri #:resume? (integer? bytes)))
-                           response
-                           body)))))))))))
-        #:times 100
-        #:delay (random 15)))
+               (with-timeout (* 20 60) ; 20 minutes
+                 (raise-exception
+                  (make-exception-with-message "timeout submitting output"))
+                 (let-values (((response body)
+                               (call-with-streaming-http-request
+                                (uri #:resume? (integer? bytes))
+                                (lambda (port)
+                                  (with-time-logging
+                                      (simple-format #f "sending ~A" file)
+                                    (dump-port file-port port
+                                               #:buffer-size 65536)))
+                                #:headers `((Authorization . ,auth-value))
+                                #:method (if bytes 'POST 'PUT)
+                                #:report-bytes-sent report-bytes-sent)))
+                   (when (>= (response-code response) 400)
+                     (raise-exception
+                      (make-exception-with-message
+                       (coordinator-handle-failed-request
+                        log
+                        'PUT
+                        (uri-path
+                         (uri #:resume? (integer? bytes)))
+                        response
+                        body)))))))))))
 
      (unless (get-completed-upload-bytes)
-       (perform-upload)))
+       (retry-on-error perform-upload
+                       #:times 100
+                       #:delay (random 15))))
    args))
 
 (define-method (submit-log-file
