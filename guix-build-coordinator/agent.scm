@@ -929,7 +929,10 @@ but the guix-daemon claims it's unavailable"
                       build-id output-name
                       compressed-file
                       #:log (build-log-procedure lgr build-id)
-                      #:report-bytes-sent report-bytes-sent))))
+                      #:report-bytes-sent report-bytes-sent)
+       (log-msg lgr 'INFO
+                build-id ": finished submitting output "
+                (derivation-output-path output)))))
 
   (if submit-outputs?
       (begin
