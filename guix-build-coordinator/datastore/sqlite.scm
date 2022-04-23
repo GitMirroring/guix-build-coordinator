@@ -3762,10 +3762,11 @@ WHERE build_id = :build_id"
       (lambda (db)
         (let* ((build-id          (insert-build db drv-name uuid priority
                                                 defer-until))
-               (derived-priority  (or (call-with-delay-logging
-                                       get-derived-priority
-                                       #:args (list db build-id))
-                                      priority))
+               (derived-priority  (max (or (call-with-delay-logging
+                                            get-derived-priority
+                                            #:args (list db build-id))
+                                           priority)
+                                       priority))
                (all-inputs-built? (all-inputs-built? db build-id)))
 
           (insert-unprocessed-builds-with-derived-priorities-entry
