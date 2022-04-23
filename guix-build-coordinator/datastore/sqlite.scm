@@ -22,6 +22,7 @@
             datastore-update
             datastore-call-with-transaction
             datastore-store-derivation
+            datastore-build-exists-for-derivation-outputs?
             datastore-list-related-derivations-with-no-build-for-outputs
             datastore-list-failed-builds-with-blocking-count
             datastore-list-builds-for-derivation-recursive-inputs
@@ -782,6 +783,42 @@ INSERT INTO agent_tags (agent_id, tag_id) VALUES (:agent_id, :tag_id)"
    #:duration-metric-name "store_derivation")
 
   #t)
+
+(define-method (datastore-build-exists-for-derivation-outputs?
+                (datastore <sqlite-datastore>)
+                derivation)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT 1
+FROM derivation_outputs
+INNER JOIN derivation_outputs AS all_derivation_outputs
+  ON all_derivation_outputs.output_id = derivation_outputs.output_id
+INNER JOIN derivations
+  ON derivations.id = all_derivation_outputs.derivation_id
+INNER JOIN builds
+  ON builds.derivation_id = derivations.id
+WHERE derivation_outputs.derivation_id = :derivation_id
+  AND (SELECT system_id FROM derivations WHERE id = :derivation_id) =
+      derivations.system_id
+  AND builds.canceled = 0
+"
+             #:cache? #t)))
+
+       (sqlite-bind-arguments
+        statement
+        #:derivation_id (db-find-derivation-id db derivation))
+
+       (let ((result (sqlite-step statement)))
+         (sqlite-reset statement)
+
+         (if result
+             #t
+             #f))))))
 
 (define-method (datastore-list-related-derivations-with-no-build-for-outputs
                 (datastore <sqlite-datastore>)

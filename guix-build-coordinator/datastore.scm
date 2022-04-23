@@ -39,6 +39,7 @@
 (re-export datastore-fetch-setup-failures)
 (re-export datastore-list-unbuilt-derivation-outputs)
 (re-export datastore-list-build-outputs)
+(re-export datastore-build-exists-for-derivation-outputs?)
 (re-export datastore-list-related-derivations-with-no-build-for-outputs)
 (re-export datastore-list-failed-builds-with-blocking-count)
 (re-export datastore-list-builds-for-derivation-recursive-inputs)

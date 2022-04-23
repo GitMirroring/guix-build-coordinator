@@ -366,20 +366,29 @@
       (for-each
        (match-lambda
          ((related-derivation . related-uuid)
-          (simple-format #t "submtiting ~A for related ~A\n"
-                         related-uuid
-                         related-derivation)
-          (call-with-delay-logging
-           store-build
-           #:args (list related-derivation
-                        related-uuid
-                        ;; Let the scheduler take care of
-                        ;; the prioritisation
-                        0
-                        tags
-                        ;; Since this build's priority isn't important, this
-                        ;; expensive part of inserting builds can be skipped
-                        #:skip-updating-other-build-derived-priorities #t))))
+          ;; Double check at this point, within the transaction that no build
+          ;; exists for this related derivation.
+          ;;
+          ;; This stops duplicate related builds from being submitted when
+          ;; simultaneous submit build requests are being processed.
+          (unless (datastore-build-exists-for-derivation-outputs?
+                   datastore
+                   related-derivation)
+
+            (simple-format #t "submtiting ~A for related ~A\n"
+                           related-uuid
+                           related-derivation)
+            (call-with-delay-logging
+             store-build
+             #:args (list related-derivation
+                          related-uuid
+                          ;; Let the scheduler take care of
+                          ;; the prioritisation
+                          0
+                          tags
+                          ;; Since this build's priority isn't important, this
+                          ;; expensive part of inserting builds can be skipped
+                          #:skip-updating-other-build-derived-priorities #t)))))
        derivations-lacking-builds)
       #t))
 
