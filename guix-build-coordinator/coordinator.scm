@@ -292,7 +292,8 @@
                        (ignore-if-build-for-outputs-exists? #f)
                        (ensure-all-related-derivation-outputs-have-builds? #f)
                        (tags '())
-                       defer-until)
+                       defer-until
+                       (read-drv read-derivation-from-file))
   (define datastore (build-coordinator-datastore build-coordinator))
 
   (define (build-for-derivation-exists?)
@@ -308,7 +309,7 @@
     (let ((system (or (datastore-find-derivation-system datastore
                                                         derivation-file)
                       (derivation-system
-                       (read-derivation-from-file derivation-file))))
+                       (read-drv derivation-file))))
           (outputs (or (datastore-find-derivation-outputs datastore
                                                           derivation-file)
                        (map
@@ -317,7 +318,7 @@
                            `((name . ,name)
                              (output . ,(derivation-output-path output)))))
                         (derivation-outputs
-                         (read-derivation-from-file derivation-file))))))
+                         (read-drv derivation-file))))))
       (any
        (lambda (output-details)
          (let ((builds-for-output
@@ -408,7 +409,7 @@
                (unless (datastore-find-derivation datastore derivation-file)
                  (datastore-store-derivation
                   datastore
-                  (read-derivation-from-file derivation-file)))
+                  (read-drv derivation-file)))
 
                (let ((related-derivations-lacking-builds
                       (if ensure-all-related-derivation-outputs-have-builds?
