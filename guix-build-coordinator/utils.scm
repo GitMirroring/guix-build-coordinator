@@ -1,5 +1,6 @@
 (define-module (guix-build-coordinator utils)
   #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-11)
   #:use-module (srfi srfi-19)
   #:use-module (srfi srfi-26)
   #:use-module (srfi srfi-60)
@@ -31,6 +32,14 @@
   #:use-module (guix store)
   #:use-module (guix status)
   #:use-module (guix base64)
+  #:use-module (guix progress)
+  #:use-module (guix derivations)
+  #:use-module ((guix http-client)
+                #:select (http-fetch))
+  #:use-module (guix serialization)
+  #:use-module ((guix build download)
+                #:select ((open-connection-for-uri
+                           . guix:open-connection-for-uri)))
   #:use-module (guix scripts substitute)
   #:export (random-v4-uuid
 
@@ -50,6 +59,7 @@
             has-substiutes-no-cache?
 
             substitute-derivation
+            read-derivation-through-substitutes
 
             narinfo-string
 
@@ -523,6 +533,121 @@ upcoming chunk."
                 (display log-string)
                 (error (simple-format #f "could not substitute ~A\n"
                                       derivation-name)))))))))
+
+(define %derivation-cache
+  (make-weak-key-hash-table))
+
+(define (read-derivation-through-substitutes derivation-name
+                                             substitute-urls)
+  (define %fetch-timeout
+    5)
+
+  (define open-connection-for-uri/cached
+    (let ((cache '()))
+      (lambda* (uri #:key fresh? (timeout %fetch-timeout) verify-certificate?)
+        (define host (uri-host uri))
+        (define scheme (uri-scheme uri))
+        (define key (list host scheme (uri-port uri)))
+
+        (and (not (memq scheme '(file #f)))
+             (match (assoc-ref cache key)
+               (#f
+                (let ((socket
+                       (guix:open-connection-for-uri
+                        uri
+                        #:verify-certificate? verify-certificate?
+                        #:timeout timeout)))
+                  (set! cache (alist-cons key socket cache))
+                  socket))
+               (socket
+                (if (or fresh? (port-closed? socket))
+                    (begin
+                      (false-if-exception (close-port socket))
+                      (set! cache (alist-delete key cache))
+                      (open-connection-for-uri/cached uri #:timeout timeout
+                                                      #:verify-certificate?
+                                                      verify-certificate?))
+                    (begin
+                      ;; Drain input left from the previous use.
+                      (drain-input socket)
+                      socket))))))))
+
+  (define (derivation-name->bytevector derivation-name)
+    (let ((narinfo
+           (any (lambda (substitute-url)
+                  (let ((result (lookup-narinfos substitute-url
+                                                 (list derivation-name)
+                                                 #:open-connection
+                                                 open-connection-for-uri/cached)))
+                    (if (null? result)
+                        #f
+                        (first result))))
+                substitute-urls)))
+      (if narinfo
+          (let*-values (((uri compression file-size)
+                         (narinfo-best-uri narinfo))
+                        ((raw download-size)
+                         (http-fetch
+                          (first (narinfo-uris narinfo))
+                          #:open-connection open-connection-for-uri/cached
+                          #:keep-alive? #t))
+                        ((progress)
+                         (let* ((dl-size  (or download-size
+                                              (and (equal? compression "none")
+                                                   (narinfo-size narinfo)))))
+                           ;; Keep RAW open upon completion so we can later
+                           ;; reuse the underlying connection.  Pass the
+                           ;; download size so that this procedure won't block
+                           ;; reading from RAW.
+                           (progress-report-port progress-reporter/silent
+                                                 raw
+                                                 #:close? #f
+                                                 #:download-size dl-size)))
+                        ((input pids)
+                         ;; NOTE: This 'progress' port of current process will be
+                         ;; closed here, while the child process doing the
+                         ;; reporting will close it upon exit.
+                         (decompressed-port (string->symbol compression)
+                                            progress)))
+
+            ;; The decompressor can be an external program, so wait for it to
+            ;; exit
+            (every (compose zero? cdr waitpid) pids)
+
+            (fold-archive (lambda (file type contents result)
+                            (match contents
+                              ((port . bytes)
+                               (get-bytevector-n port bytes))))
+                          #f
+                          input
+                          #f))
+          (error "could not fetch narinfo"))))
+
+  (with-store store
+    (define (read-derivation-from-file* derivation-name)
+      (or (hash-ref %derivation-cache derivation-name)
+
+          ;; Try the local store
+          (and (file-exists? derivation-name)
+               (valid-path? store derivation-name)
+               (read-derivation-from-file derivation-name))
+
+          ;; Otherwise try the network
+          (let ((drv
+                 (call-with-input-bytevector
+                  (derivation-name->bytevector derivation-name)
+                  (lambda (port)
+                    (set-port-filename! port derivation-name)
+                    (read-derivation port
+                                     read-derivation-from-file*)))))
+
+            (hash-set! %derivation-cache
+                       derivation-name
+                       drv)
+
+            drv)))
+
+    (read-derivation-from-file* derivation-name)))
 
 (define* (narinfo-string store-path hash size references
                          compressed-files
