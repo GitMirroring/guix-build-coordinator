@@ -535,7 +535,7 @@ upcoming chunk."
                                       derivation-name)))))))))
 
 (define %derivation-cache
-  (make-weak-key-hash-table))
+  (make-doubly-weak-hash-table))
 
 (define (read-derivation-through-substitutes derivation-name
                                              substitute-urls)
