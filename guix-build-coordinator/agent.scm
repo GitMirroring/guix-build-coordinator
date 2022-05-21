@@ -612,7 +612,8 @@ but the guix-daemon claims it's unavailable"
                     path-substitutes)
               (begin
                 (log-msg lgr 'DEBUG
-                         build-id ": fetching " (length missing-paths) "missing paths")
+                         build-id ": fetching " (length missing-paths)
+                         " missing paths")
                 (retry-on-error
                  (lambda ()
                    (with-timeout (* 60 11) ; 11 minutes
