@@ -563,13 +563,18 @@
 unable to query substitute servers without caching"))
 
                 (map (lambda (file)
+                       (log-msg lgr 'DEBUG
+                                build-id ": looking for missing input " file)
                        (let ((substitute-urls-with-substitute
                               (if (list? non-derivation-substitute-urls)
                                   (retry-on-error
                                    (lambda ()
-                                     (has-substiutes-no-cache?
-                                      non-derivation-substitute-urls
-                                      file))
+                                     (with-timeout 60 ; seconds
+                                       (raise-exception
+                                        (make-exception-with-message "timeout checking for substitutes (no cache)"))
+                                       (has-substiutes-no-cache?
+                                        non-derivation-substitute-urls
+                                        file)))
                                    #:times 20
                                    #:delay (random 15))
                                   #f)))
@@ -606,6 +611,8 @@ but the guix-daemon claims it's unavailable"
                     missing-paths
                     path-substitutes)
               (begin
+                (log-msg lgr 'DEBUG
+                         build-id ": fetching " (length missing-paths) "missing paths")
                 (retry-on-error
                  (lambda ()
                    (with-timeout (* 60 11) ; 11 minutes
