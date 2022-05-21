@@ -42,7 +42,7 @@
 
   (let*-values
       (((response body)
-        (with-timeout 30000 ; 30 seconds
+        (with-timeout 30 ; 30 seconds
           (raise-exception
            (make-exception-with-message
             "timeout making guix-data-service request"))
