@@ -578,10 +578,7 @@
              (lambda ()
                (with-throw-handler #t
                  (lambda ()
-                   (with-timeout (* 1000 60 10) ; 10 minutes
-                     (raise-exception
-                      (make-exception-with-message "timeout allocating builds"))
-                     (allocate-builds build-coordinator))
+                   (allocate-builds build-coordinator)
                    (metric-increment success-counter-metric))
                  (lambda (key . args)
                    (backtrace)))
