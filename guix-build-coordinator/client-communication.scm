@@ -398,8 +398,9 @@
              (read-derivation-from-file derivation-file)))
 
          (let ((submit-build-result
-                (apply
+                (call-with-delay-logging
                  submit-build
+                 #:args
                  `(,build-coordinator
                    ,derivation-file
                    #:read-drv
@@ -435,7 +436,8 @@
                                 (lambda (date)
                                   `(#:defer-until
                                     ,(string->date date "~Y-~m-~d ~H:~M:~S"))))
-                         '())))))
+                         '()))
+                 #:threshold 10)))
            (render-json submit-build-result))))
       (_
        (render-json

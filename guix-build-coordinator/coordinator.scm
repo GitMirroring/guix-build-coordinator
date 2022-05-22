@@ -414,7 +414,7 @@
               (build-for-derivation-exists?))
          '((no-build-submitted . build-already-exists-for-this-derivation))
          (if (and ignore-if-build-for-outputs-exists?
-                  (build-for-output-already-exists?))
+                  (call-with-delay-logging build-for-output-already-exists?))
              '((no-build-submitted . build-already-exists-for-a-output))
              (begin
                ;; Store the derivation first, so that listing related
@@ -422,7 +422,9 @@
                (unless (datastore-find-derivation datastore derivation-file)
                  (datastore-store-derivation
                   datastore
-                  (read-drv derivation-file)))
+                  (call-with-delay-logging read-drv
+                                           #:threshold 10
+                                           #:args (list derivation-file))))
 
                (let ((related-derivations-lacking-builds
                       (if ensure-all-related-derivation-outputs-have-builds?
