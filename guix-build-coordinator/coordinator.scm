@@ -281,7 +281,8 @@
              build-coordinator
              substitutes-channel)
 
-            (wait finished?))))
+            (wait finished?))
+          #:hz 10))
        finished?))))
 
 (define* (submit-build build-coordinator derivation-file
