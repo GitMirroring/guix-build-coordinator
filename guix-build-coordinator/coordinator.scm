@@ -306,19 +306,32 @@
   (define (build-for-output-already-exists?)
     ;; Handle the derivation not existing in the database here, so that adding
     ;; it to the database isn't required for this code to work
-    (let ((system (or (datastore-find-derivation-system datastore
-                                                        derivation-file)
-                      (derivation-system
-                       (read-drv derivation-file))))
-          (outputs (or (datastore-find-derivation-outputs datastore
-                                                          derivation-file)
-                       (map
-                        (match-lambda
-                          ((name . output)
-                           `((name . ,name)
-                             (output . ,(derivation-output-path output)))))
-                        (derivation-outputs
-                         (read-drv derivation-file))))))
+    (let* ((system-from-database (datastore-find-derivation-system datastore
+                                                                   derivation-file))
+
+           (derivation-exists-in-database? (not (eq? #f system-from-database)))
+
+           (derivation
+            (if derivation-exists-in-database?
+                #f                      ; unnecessary to fetch derivation
+                (call-with-delay-logging read-drv
+                                         #:threshold 10
+                                         #:args (list derivation-file))))
+
+           (system
+            (or system-from-database
+                (derivation-system derivation)))
+
+           (outputs
+            (if derivation-exists-in-database?
+                (datastore-find-derivation-outputs datastore
+                                                   derivation-file)
+                (map
+                 (match-lambda
+                   ((name . output)
+                    `((name . ,name)
+                      (output . ,(derivation-output-path output)))))
+                 (derivation-outputs derivation)))))
       (any
        (lambda (output-details)
          (let ((builds-for-output
