@@ -407,9 +407,12 @@
                    ,(if (null? (or substitute-urls '()))
                         read-drv/substitute
                         (lambda (derivation-file)
-                          (read-derivation-through-substitutes
-                           derivation-file
-                           substitute-urls)))
+                          (call-with-worker-thread
+                           substitutes-channel
+                           (lambda ()
+                             (read-derivation-through-substitutes
+                              derivation-file
+                              substitute-urls)))))
                    ,@(let ((priority (assoc-ref body "priority")))
                        (if priority
                            `(#:priority ,priority)
