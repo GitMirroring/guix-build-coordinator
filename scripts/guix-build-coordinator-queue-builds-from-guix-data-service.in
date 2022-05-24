@@ -212,31 +212,30 @@
                                                              system))))
 
       (let ((unprocessed-package-derivations
-             (filter (lambda (derivation)
-                       (not (hash-ref processed-derivations-hash derivation)))
-                     ;; Only request derivations in one thread at a time, just
-                     ;; in cause doing this in parallel could lead to timeouts
-                     (monitor
-                      (log-msg 'INFO "requesting package derivations for "
-                               system "=>" target " (" commit ")")
-                      (package-derivations-for-commit guix-data-service
-                                                      commit
-                                                      #:system system
-                                                      #:target target)))))
+             ;; Only request derivations in one thread at a time, just
+             ;; in cause doing this in parallel could lead to timeouts
+             (monitor
+              (log-msg 'INFO "requesting package derivations for "
+                       system "=>" target " (" commit ")")
+              (package-derivations-for-commit guix-data-service
+                                              commit
+                                              #:system system
+                                              #:target target))))
 
         (log-msg 'INFO "submitting package builds for "
                  system "=>" target " (" commit ")")
         (for-each (lambda (derivation)
-                    (submit-build coordinator
-                                  guix-data-service
-                                  derivation
-                                  #:priority
-                                  (priority-for-derivation 'package
-                                                           system
-                                                           target)
-                                  #:log-prefix
-                                  (simple-format #f "package (~A=>~A): ~A: "
-                                                 system target derivation)))
+                    (unless (hash-ref processed-derivations-hash derivation)
+                      (submit-build coordinator
+                                    guix-data-service
+                                    derivation
+                                    #:priority
+                                    (priority-for-derivation 'package
+                                                             system
+                                                             target)
+                                    #:log-prefix
+                                    (simple-format #f "package (~A=>~A): ~A: "
+                                                   system target derivation))))
                   unprocessed-package-derivations)
         (record-derivations-as-processed unprocessed-package-derivations))))
    systems-and-targets))
