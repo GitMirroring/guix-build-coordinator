@@ -301,7 +301,7 @@
     (guix-data-service                  . "https://data.guix.gnu.org")
     (processed-commits-file             . "processed-revisions")
     (fetch-channel-instance-derivations . #t)
-    (threads                            . 4)))
+    (threads                            . 1)))
 
 (define (parse-options options defaults args)
   (args-fold
