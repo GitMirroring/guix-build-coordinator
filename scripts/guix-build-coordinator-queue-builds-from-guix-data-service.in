@@ -138,14 +138,14 @@
   (let ((data (guix-data-service-request
                guix-data-service
                (string-append "/revision/" commit "/package-derivations.json")
-               (peek `((system      . ,system)
+               `((system      . ,system)
                  (target      . ,target)
                  (field       . "(no-additional-fields)")
                  ,@(if guix-data-service-build-server-id
                        `((no_build_from_build_server
                           . ,guix-data-service-build-server-id))
                        '())
-                 (all_results . "on"))))))
+                 (all_results . "on")))))
     (map (lambda (entry)
            (assoc-ref entry "derivation"))
          (vector->list
