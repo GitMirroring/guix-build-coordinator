@@ -40,6 +40,8 @@
   #:use-module ((guix build download)
                 #:select ((open-connection-for-uri
                            . guix:open-connection-for-uri)))
+  #:use-module ((guix build syscalls)
+                #:select (set-thread-name))
   #:use-module (guix scripts substitute)
   #:export (random-v4-uuid
 
@@ -907,7 +909,8 @@ References: ~a~%"
 (define* (create-work-queue thread-count-parameter proc
                             #:key thread-start-delay
                             (thread-stop-delay
-                             (make-time time-duration 0 0)))
+                             (make-time time-duration 0 0))
+                            (name "unnamed"))
   (let ((queue (make-q))
         (queue-mutex (make-mutex))
         (job-available (make-condition-variable))
@@ -996,6 +999,13 @@ References: ~a~%"
 
       (call-with-new-thread
        (lambda ()
+         (catch 'system-error
+           (lambda ()
+             (set-thread-name
+              (string-append "gbc " name " q t "
+                             (number->string thread-index))))
+           (const #t))
+
          (let loop ((last-job-finished-at (current-time time-monotonic)))
            (lock-mutex queue-mutex)
 

@@ -43,6 +43,8 @@
   #:use-module (guix derivations)
   #:use-module (guix base32)
   #:use-module (guix serialization)
+  #:use-module ((guix build syscalls)
+                #:select (set-thread-name))
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator agent-messaging)
   #:use-module (guix-build-coordinator agent-messaging abstract)
@@ -360,7 +362,8 @@
                                              list-post-build-jobs)
                  (create-work-queue parallel-uploads
                                     (lambda (build thunk)
-                                      (thunk))))
+                                      (thunk))
+                                    #:name "upload"))
 
                 ((process-job-with-queue count-jobs count-threads list-jobs)
                  (create-work-queue current-max-builds
@@ -379,7 +382,8 @@
                                     (make-time
                                      time-duration
                                      0
-                                     20))))
+                                     20)
+                                    #:name "job")))
     (define (display-info)
       (display
        (simple-format
@@ -425,6 +429,8 @@
       (unless (running-on-the-hurd?)
         (call-with-new-thread
          (lambda ()
+           (set-thread-name "gbc signal info")
+
            (sigaction SIGUSR1
              (lambda _
                (display-info)))
@@ -433,6 +439,8 @@
 
         (call-with-new-thread
          (lambda ()
+           (set-thread-name "gbc console info")
+
            (let loop ((line (get-line (current-input-port))))
              (unless (eof-object? line)
                (display-info)
