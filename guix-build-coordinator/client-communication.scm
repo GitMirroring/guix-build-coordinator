@@ -394,8 +394,8 @@
               substitutes-channel
               (lambda ()
                 (substitute-derivation derivation-file
-                                       #:substitute-urls substitute-urls)))
-             (read-derivation-from-file derivation-file)))
+                                       #:substitute-urls substitute-urls))))
+           (read-derivation-from-file derivation-file))
 
          (let ((submit-build-result
                 (call-with-delay-logging
