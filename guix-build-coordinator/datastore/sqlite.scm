@@ -80,6 +80,7 @@
             datastore-insert-unprocessed-hook-event
             datastore-count-unprocessed-hook-events
             datastore-list-unprocessed-hook-events
+            datastore-find-unprocessed-hook-event
             datastore-delete-unprocessed-hook-event
             datastore-list-agent-builds
             datastore-agent-for-build
@@ -2479,6 +2480,37 @@ LIMIT :limit"
          (sqlite-reset statement)
 
          events)))))
+
+(define-method (datastore-find-unprocessed-hook-event
+                (datastore <sqlite-datastore>)
+                id)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT event, arguments
+FROM unprocessed_hook_events
+WHERE id = :id"
+             #:cache? #t)))
+
+       (sqlite-bind-arguments
+        statement
+        #:id id)
+
+       (let ((result
+              (match (sqlite-step statement)
+                (#f #f)
+                (#(event arguments)
+                 (list (string->symbol event)
+                       (call-with-input-string arguments
+                         (lambda (port)
+                           (read port))))))))
+         (sqlite-reset statement)
+
+         result)))))
 
 (define-method (datastore-delete-unprocessed-hook-event
                 (datastore <sqlite-datastore>)

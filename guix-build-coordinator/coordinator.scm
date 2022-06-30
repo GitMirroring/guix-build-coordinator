@@ -21,6 +21,7 @@
 (define-module (guix-build-coordinator coordinator)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
+  #:use-module (srfi srfi-11)
   #:use-module (srfi srfi-19)
   #:use-module (srfi srfi-26)
   #:use-module (ice-9 ftw)
@@ -169,7 +170,8 @@
                                               #:key
                                               (update-datastore? #t)
                                               (pid-file #f)
-                                              (trigger-build-allocation? #t))
+                                              (trigger-build-allocation? #t)
+                                              (parallel-hooks '()))
   (when update-datastore?
     (datastore-update (build-coordinator-datastore build-coordinator)))
 
@@ -184,7 +186,8 @@
 
   (set-build-coordinator-hook-condvars!
    build-coordinator
-   (start-hook-processing-threads build-coordinator))
+   (start-hook-processing-threads build-coordinator
+                                  parallel-hooks))
 
   (when trigger-build-allocation?
     (trigger-build-allocation build-coordinator)))
@@ -198,11 +201,13 @@
                                   (pid-file #f)
                                   (agent-communication-uri %default-agent-uri)
                                   (client-communication-uri %default-client-uri)
-                                  secret-key-base)
+                                  secret-key-base
+                                  (parallel-hooks '()))
   (perform-coordinator-service-startup
    build-coordinator
    #:update-datastore? update-datastore?
-   #:pid-file pid-file)
+   #:pid-file pid-file
+   #:parallel-hooks parallel-hooks)
 
   ;; Create some worker thread channels, which need to be created prior
   ;; to run-fibers being called.
@@ -674,7 +679,7 @@
          #:unwind? #t)))
    #:parallel? #t))
 
-(define (start-hook-processing-threads build-coordinator)
+(define (start-hook-processing-threads build-coordinator parallel-hooks)
   (define wait-timeout-seconds (* 60 5))
 
   (define datastore
@@ -734,42 +739,106 @@
                           #:label-values
                           `((event . ,event))))))
 
+  (define (single-thread-process-events mtx condvar event-name handler)
+    (call-with-new-thread
+     (lambda ()
+       (lock-mutex mtx)
+       (while #t
+         (with-exception-handler
+             (lambda (exn)
+               (with-exception-handler
+                   (lambda _
+                     ;; Things are really going wrong if logging about
+                     ;; the hook processing thread crashing, also raises
+                     ;; an exception, so just try and sleep and hope
+                     ;; things go better next time
+                     (sleep 10))
+                 (lambda ()
+                   (log-msg (build-coordinator-logger build-coordinator)
+                            'CRITICAL
+                            "hook processing thread " event-name
+                            " exception: " exn))
+                 #:unwind? #t))
+           (lambda ()
+             (while #t
+               (match (datastore-list-unprocessed-hook-events datastore event-name 1)
+                 (()
+                  (wait-condition-variable condvar
+                                           mtx
+                                           (+ (time-second (current-time))
+                                              wait-timeout-seconds)))
+                 (((id event arguments))
+                  (process-event id event arguments handler)))))
+           #:unwind? #t)
+         (sleep 10)))))
+
+  (define (work-queue-process-events mtx condvar event-name handler thread-count)
+    (let-values (((process-job count-jobs
+                               count-threads
+                               list-jobs)
+                  (create-work-queue
+                   thread-count
+                   (lambda (id)
+                     (match (datastore-find-unprocessed-hook-event
+                             datastore
+                             id)
+                       (#f #f)          ; already processed
+                       ((event arguments)
+                        (process-event id event arguments handler)))))))
+
+      (call-with-new-thread
+       (lambda ()
+         (lock-mutex mtx)
+         (while #t
+           (match (datastore-list-unprocessed-hook-events
+                   datastore
+                   event-name
+                   100000)
+             (()
+              (wait-condition-variable condvar
+                                       mtx
+                                       (+ (time-second (current-time))
+                                          10)))
+             (job-args
+              (let* ((jobs
+                      (list-jobs))
+                     (running-ids
+                      (make-hash-table (length jobs))))
+                (for-each (match-lambda
+                            ((id _ _)
+                             (hash-set! running-ids
+                                        id
+                                        #t)))
+                          jobs)
+
+                (for-each (match-lambda
+                            ((id _ _)
+                             (unless (hash-ref running-ids id)
+                               (process-job id))))
+                          job-args))
+              (wait-condition-variable condvar
+                                       mtx
+                                       (+ (time-second (current-time))
+                                          10)))))))))
+
   (map
    (match-lambda
      ((event-name . handler)
       (let ((mtx     (make-mutex))
             (condvar (make-condition-variable)))
-        (call-with-new-thread
-         (lambda ()
-           (lock-mutex mtx)
-           (while #t
-             (with-exception-handler
-                 (lambda (exn)
-                   (with-exception-handler
-                       (lambda _
-                         ;; Things are really going wrong if logging about
-                         ;; the hook processing thread crashing, also raises
-                         ;; an exception, so just try and sleep and hope
-                         ;; things go better next time
-                         (sleep 10))
-                     (lambda ()
-                       (log-msg (build-coordinator-logger build-coordinator)
-                                'CRITICAL
-                                "hook processing thread " event-name
-                                " exception: " exn))
-                     #:unwind? #t))
-               (lambda ()
-                 (while #t
-                   (match (datastore-list-unprocessed-hook-events datastore event-name 1)
-                     (()
-                      (wait-condition-variable condvar
-                                               mtx
-                                               (+ (time-second (current-time))
-                                                  wait-timeout-seconds)))
-                     (((id event arguments))
-                      (process-event id event arguments handler)))))
-               #:unwind? #t)
-             (sleep 10))))
+        (or (and=>
+             (assq-ref parallel-hooks event-name)
+             (lambda (thread-count)
+               (work-queue-process-events mtx
+                                          condvar
+                                          event-name
+                                          handler
+                                          thread-count)))
+            (single-thread-process-events mtx
+                                          condvar
+                                          event-name
+                                          handler))
+
         (cons event-name condvar))))
    (build-coordinator-hooks build-coordinator)))
 
