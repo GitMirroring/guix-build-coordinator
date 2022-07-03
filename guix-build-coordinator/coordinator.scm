@@ -804,12 +804,11 @@
                       (list-jobs))
                      (running-ids
                       (make-hash-table (length jobs))))
-                (for-each (match-lambda
-                            ((id _ _)
-                             (hash-set! running-ids
-                                        id
-                                        #t)))
-                          jobs)
+                (for-each (lambda (id)
+                            (hash-set! running-ids
+                                       id
+                                       #t))
+                          (map car jobs))
 
                 (for-each (match-lambda
                             ((id _ _)
