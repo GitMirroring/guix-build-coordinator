@@ -787,6 +787,9 @@ but the guix-daemon claims it's unavailable"
           #f)
       (lambda ()
         (build-things store (list derivation-name))
+        (for-each (lambda (output)
+                    (add-temp-root store output))
+                  (map cdr (derivation-outputs derivation)))
         #t)
       #:unwind? #t)))
 
