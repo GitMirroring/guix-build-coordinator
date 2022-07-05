@@ -260,6 +260,25 @@
                 (cons output-name template))))
            outputs)))
 
+      (define (get-output-details outputs)
+        (map
+         (match-lambda
+           ((output-name . output)
+            (let ((path-info
+                   (with-store store
+                     (query-path-info
+                      store
+                      (derivation-output-path output)))))
+              `((name       . ,output-name)
+                (hash       . ,(bytevector->nix-base32-string
+                                (path-info-hash path-info)))
+                (size       . ,(path-info-nar-size path-info))
+                (references . ,(list->vector
+                                (map basename
+                                     (path-info-references
+                                      path-info))))))))
+         outputs))
+
       (log-msg lgr 'INFO
                build-id
                ": setting up to build: "
@@ -291,6 +310,11 @@
                        (result (perform-build lgr store build-id derivation-name))
                        ;; TODO Check this handles timezones right
                        (end-time (localtime (time-second (current-time)) "UTC"))
+                       (output-details
+                        (if result
+                            (get-output-details
+                             (derivation-outputs derivation))
+                            #f))
                        (compressed-outputs
                         (and result submit-outputs?
                              (get-compressed-outputs store))))
@@ -309,6 +333,7 @@
                                              derivation
                                              end-time
                                              submit-outputs?
+                                             output-details
                                              compressed-outputs
                                              with-upload-monitoring)
                          (post-build-failure lgr
@@ -834,27 +859,11 @@ but the guix-daemon claims it's unavailable"
 (define (post-build-success lgr coordinator-interface
                             build-id derivation end-time
                             submit-outputs?
+                            output-details
                             compressed-outputs
                             with-upload-monitoring)
   (define outputs
     (derivation-outputs derivation))
-
-  (define output-details
-    (map
-     (match-lambda
-       ((output-name . output)
-        (let ((path-info (with-store store
-                           (query-path-info
-                            store
-                            (derivation-output-path output)))))
-          `((name       . ,output-name)
-            (hash       . ,(bytevector->nix-base32-string
-                            (path-info-hash path-info)))
-            (size       . ,(path-info-nar-size path-info))
-            (references . ,(list->vector
-                            (map basename
-                                 (path-info-references path-info))))))))
-     outputs))
 
   (define (attempt-submit-build-result)
     (with-exception-handler
