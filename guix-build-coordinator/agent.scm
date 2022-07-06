@@ -64,6 +64,7 @@
                    coordinator-interface
                    systems
                    max-parallel-builds
+                   max-parallel-uploads
                    derivation-substitute-urls
                    non-derivation-substitute-urls
                    metrics-file
@@ -112,10 +113,8 @@
       (write-textfile metrics-registry
                       metrics-file)))
 
-  (define parallel-uploads
-    1)
   (define upload-slots
-    (make-vector parallel-uploads #f))
+    (make-vector max-parallel-uploads #f))
 
   (define uploads-mutex
     (make-mutex))
@@ -385,7 +384,7 @@
   (let*-values (((perform-post-build-actions count-post-build-jobs
                                              count-post-build-threads
                                              list-post-build-jobs)
-                 (create-work-queue parallel-uploads
+                 (create-work-queue max-parallel-uploads
                                     (lambda (build thunk)
                                       (thunk))
                                     #:name "upload"))
