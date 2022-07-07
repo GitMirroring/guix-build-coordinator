@@ -1736,6 +1736,8 @@ WHERE uuid = :uuid"
                         (not-systems '())
                         (processed 'unset)
                         (canceled 'unset)
+                        (priority-> 'unset)
+                        (priority-< 'unset)
                         (after-id #f)
                         (limit 1000))
     (call-with-worker-thread
@@ -1817,8 +1819,11 @@ SELECT id FROM tags WHERE key = :key"
                          (not (null? not-tag-expressions))
                          (not (null? systems))
                          (not (null? not-systems))
+                         (not (eq? priority-> 'unset))
+                         (not (eq? priority-< 'unset))
                          (not (eq? processed 'unset))
-                         (not (eq? canceled 'unset))))
+                         (not (eq? canceled 'unset))
+                         after-id))
                     (statement
                      (sqlite-prepare
                       db
@@ -1865,6 +1870,14 @@ LEFT JOIN (
                                       #f "derivations.system_id != ~A"
                                       (db-system->system-id db system)))
                                    not-systems)
+                              (if (number? priority->)
+                                  (list
+                                   (simple-format #f "priority > ~A" priority->))
+                                  '())
+                              (if (number? priority-<)
+                                  (list
+                                   (simple-format #f "priority < ~A" priority-<))
+                                  '())
                               (cond
                                ((eq? processed #t) '("processed = 1"))
                                ((eq? processed #f) '("processed = 0"))

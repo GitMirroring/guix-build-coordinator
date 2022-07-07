@@ -369,6 +369,14 @@
                      ((_ . val)
                       (string=? val "true"))
                      (#f 'unset))
+                   #:priority->
+                   (or (and=> (assq-ref query-parameters 'priority_gt)
+                              string->number)
+                       'unset)
+                   #:priority-<
+                   (or (and=> (assq-ref query-parameters 'priority_lt)
+                              string->number)
+                       'unset)
                    #:after-id
                    (assq-ref query-parameters 'after_id)
                    #:limit
@@ -580,6 +588,8 @@
                               (not-systems '())
                               (processed 'unset)
                               (canceled 'unset)
+                              (priority-> 'unset)
+                              (priority-< 'unset)
                               (after-id #f)
                               (limit 1000))
   (let ((query-parameters
@@ -620,6 +630,12 @@
                  (if canceled
                      '("canceled=true")
                      '("canceled=false"))
+                 '())
+           ,@(if (number? priority->)
+                 (list (simple-format #f "priority_gt=~A" priority->))
+                 '())
+           ,@(if (number? priority-<)
+                 (list (simple-format #f "priority_lt=~A" priority-<))
                  '())
            ,@(if after-id
                  (list (string-append "after_id=" after-id))

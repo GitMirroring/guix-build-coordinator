@@ -188,6 +188,16 @@
                   (alist-cons 'canceled
                               (string=? arg "true")
                               result)))
+        (option '("priority-gt") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'priority->
+                              (string->number arg)
+                              result)))
+        (option '("priority-lt") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'priority-<
+                              (string->number arg)
+                              result)))
         (option '("after-id") #t #f
                 (lambda (opt name arg result)
                   (alist-cons 'after-id
@@ -206,6 +216,8 @@
     (not-systems  . ())
     (processed    . 'unset)
     (canceled     . 'unset)
+    (priority->   . 'unset)
+    (priority-<   . 'unset)
     (limit        . 1000)))
 
 (define %build-cancel-options
@@ -479,6 +491,8 @@ canceled?:       ~A
                         #:not-systems (assq-ref opts 'not-systems)
                         #:processed (assq-ref opts 'processed)
                         #:canceled (assq-ref opts 'canceled)
+                        #:priority-> (assq-ref opts 'priority->)
+                        #:priority-< (assq-ref opts 'priority-<)
                         #:after-id (or after-id (assq-ref opts 'after-id))
                         #:limit (assq-ref opts 'limit))))
          (for-each
