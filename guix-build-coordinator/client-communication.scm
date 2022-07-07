@@ -45,6 +45,7 @@
 
             send-submit-build-request
             send-cancel-build-request
+            send-update-build-priority-request
             request-build-details
             request-builds-list
             request-output-details
@@ -173,6 +174,14 @@
        (cancel-build build-coordinator uuid)
        (render-json
         `((result . "build-canceled"))))
+      (('POST "build" uuid "update-priority")
+       (update-build-priority
+        build-coordinator
+        uuid
+        (assoc-ref body "new_priority"))
+
+       (render-json
+        `((result . "build-priority-updated"))))
       (('GET "builds" "blocking")
        (let ((query-parameters (request-query-parameters request)))
          (render-json
@@ -573,6 +582,15 @@
   (send-request coordinator-uri
                 'POST
                 (string-append "/build/" build-id "/cancel")))
+
+(define (send-update-build-priority-request
+         coordinator-uri
+         build-id
+         new-priority)
+  (send-request coordinator-uri
+                'POST
+                (string-append "/build/" build-id "/update-priority")
+                `((new_priority . ,new-priority))))
 
 (define (request-build-details coordinator-uri
                                uuid)
