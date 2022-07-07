@@ -1097,8 +1097,8 @@ INSERT INTO build_tags (build_id, tag_id) VALUES (:build_id, :tag_id)"
 (define-method (datastore-cancel-build
                 (datastore <sqlite-datastore>)
                 uuid)
-  (call-with-worker-thread
-   (slot-ref datastore 'worker-writer-thread-channel)
+  (datastore-call-with-transaction
+   datastore
    (lambda (db)
      (let ((statement (sqlite-prepare
                        db
@@ -1126,6 +1126,15 @@ DELETE FROM unprocessed_builds_with_derived_priorities
 
        (sqlite-step statement)
        (sqlite-reset statement))))
+
+  (update-unprocessed-builds-with-lower-derived-priorities
+   datastore
+   (call-with-worker-thread
+    (slot-ref datastore 'worker-reader-thread-channel)
+    (lambda (db)
+      (db-find-build-id db uuid)))
+   #f)
+
   #t)
 
 (define (db-get-build-priority db build-id)
