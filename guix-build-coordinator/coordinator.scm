@@ -69,6 +69,7 @@
 
             submit-build
             cancel-build
+            update-build-priority
             new-agent
             new-agent-password
             set-agent-active
@@ -518,6 +519,28 @@
 
   (build-coordinator-prompt-hook-processing-for-event build-coordinator
                                                       'build-canceled)
+  #t)
+
+(define (update-build-priority build-coordinator uuid new-priority)
+  (define datastore (build-coordinator-datastore build-coordinator))
+
+  (datastore-call-with-transaction
+   datastore
+   (lambda (db)
+     (let ((build-details (datastore-find-build datastore uuid)))
+       (when (assq-ref build-details 'canceled)
+         (raise-exception
+          (make-exception-with-message
+           "cannot update an already canceled build")))
+
+       (when (assq-ref build-details 'processed)
+         (raise-exception
+          (make-exception-with-message
+           "cannot update an already processed build"))))
+
+     (datastore-update-build-priority datastore
+                                      uuid
+                                      new-priority)))
   #t)
 
 (define* (new-agent datastore
