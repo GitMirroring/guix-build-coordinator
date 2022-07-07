@@ -10,6 +10,7 @@
   #:use-module (sqlite3)
   #:use-module (fibers)
   #:use-module (prometheus)
+  #:use-module (guix base16)
   #:use-module (guix derivations)
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator utils fibers)
@@ -3991,11 +3992,20 @@ INSERT OR IGNORE INTO unbuilt_outputs (output_id) VALUES (:output_id)"
           "
 INSERT INTO derivation_outputs (derivation_id, name, output_id)
   VALUES (:derivation_id, :name, :output_id)"
+          #:cache? #t))
+
+        (output-details-statement
+         (sqlite-prepare
+          db
+          "
+INSERT INTO derivation_output_details
+  (derivation_output_id, hash_algorithm, hash, recursive)
+VALUES (:derivation_output_id, :hash_algorithm, :hash, :recursive)"
           #:cache? #t)))
 
     (let ((result
-           (map (match-lambda
-                  ((name . output-id)
+           (map (match-lambda*
+                  (((name . output-id) derivation-output)
                    (sqlite-bind-arguments
                     statement
                     #:derivation_id derivation-id
@@ -4004,8 +4014,27 @@ INSERT INTO derivation_outputs (derivation_id, name, output_id)
                    (sqlite-step statement)
                    (sqlite-reset statement)
 
-                   (cons name (last-insert-rowid db))))
-                derivation-outputs-with-ids)))
+                   (let ((derivation-output-id
+                          (last-insert-rowid db)))
+                     (sqlite-bind-arguments
+                      output-details-statement
+                      #:derivation_output_id derivation-output-id
+                      #:hash_algorithm (and=> (derivation-output-hash-algo
+                                               derivation-output)
+                                              symbol->string)
+                      #:hash (and=> (derivation-output-hash derivation-output)
+                                    bytevector->base16-string)
+                      #:recursive
+                      (if (derivation-output-recursive? derivation-output)
+                          1
+                          0))
+
+                     (sqlite-step output-details-statement)
+                     (sqlite-reset output-details-statement)
+
+                     (cons name derivation-output-id))))
+                derivation-outputs-with-ids
+                (map cdr derivation-outputs))))
 
       (for-each (lambda (output-id)
                   (unless (output-has-successful-build? output-id)
