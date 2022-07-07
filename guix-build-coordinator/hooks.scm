@@ -472,6 +472,26 @@
          (event      . scheduled)
          (build_id   . ,build-id)
          (derivation . ,(assq-ref build-details 'derivation-name))
+         ,@(let ((output-details
+                  (datastore-find-derivation-output-details
+                   datastore
+                   (assq-ref build-details 'derivation-name))))
+             (if (null? output-details)
+                 '()
+                 `((derivation_outputs
+                    . ,(list->vector
+                        (map
+                         (lambda (output-details)
+                           `((output . ,(assq-ref output-details 'output))
+                             (name   . ,(assq-ref output-details 'name))
+                             ,@(if (assq-ref output-details 'hash)
+                                   `((hash_algorithm . ,(assq-ref output-details
+                                                                  'hash-algorithm))
+                                     (hash           . ,(assq-ref output-details
+                                                                  'hash)))
+                                   '())
+                             (recursive . ,(assq-ref output-details 'recursive?))))
+                         output-details))))))
          ,@(let ((created-at (assq-ref build-details 'created-at)))
              (if created-at
                  `((timestamp . ,(string->number

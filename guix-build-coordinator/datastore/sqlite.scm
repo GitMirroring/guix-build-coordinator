@@ -70,6 +70,7 @@
             datastore-find-derivation-inputs
             datastore-find-derivation-for-output
             datastore-find-derivation-outputs
+            datastore-find-derivation-output-details
             datastore-list-builds-for-output
             datastore-list-builds-for-output-and-system
             datastore-new-agent-password
@@ -3537,6 +3538,49 @@ WHERE derivation_id = :derivation_id"
                  (#(name output)
                   `((name   . ,name)
                     (output . ,output))))
+               statement)))
+         (sqlite-reset statement)
+
+         (if (null? result)
+             #f
+             result))))))
+
+(define-method (datastore-find-derivation-output-details
+                (datastore <sqlite-datastore>)
+                derivation-name)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT outputs.output,
+       derivation_outputs.name,
+       derivation_output_details.hash_algorithm,
+       derivation_output_details.hash,
+       derivation_output_details.recursive
+FROM derivation_outputs
+INNER JOIN outputs
+  ON derivation_outputs.output_id = outputs.id
+INNER JOIN derivation_output_details
+  ON derivation_output_details.derivation_output_id = derivation_outputs.id
+WHERE derivation_id = :derivation_id"
+             #:cache? #t)))
+
+       (sqlite-bind-arguments
+        statement
+        #:derivation_id (db-find-derivation-id db derivation-name))
+
+       (let ((result
+              (sqlite-map
+               (match-lambda
+                 (#(output name hash-algorithm hash recursive)
+                  `((output . ,output)
+                    (name   . ,name)
+                    (hash-algorithm . ,hash-algorithm)
+                    (hash . ,hash)
+                    (recursive? . ,(eq? 1 recursive)))))
                statement)))
          (sqlite-reset statement)
 

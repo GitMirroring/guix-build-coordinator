@@ -72,6 +72,7 @@
 (re-export datastore-list-agent-builds)
 (re-export datastore-find-derivation)
 (re-export datastore-find-derivation-outputs)
+(re-export datastore-find-derivation-output-details)
 (re-export datastore-find-derivation-system)
 (re-export datastore-find-derivation-inputs)
 (re-export datastore-find-derivation-for-output)
