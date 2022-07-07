@@ -517,6 +517,8 @@
                                               "build-canceled"
                                               (list uuid))))
 
+  (trigger-build-allocation coordinator)
+
   (build-coordinator-prompt-hook-processing-for-event build-coordinator
                                                       'build-canceled)
   #t)
@@ -541,6 +543,9 @@
      (datastore-update-build-priority datastore
                                       uuid
                                       new-priority)))
+
+  (trigger-build-allocation coordinator)
+
   #t)
 
 (define* (new-agent datastore
