@@ -517,7 +517,7 @@
                                               "build-canceled"
                                               (list uuid))))
 
-  (trigger-build-allocation coordinator)
+  (trigger-build-allocation build-coordinator)
 
   (build-coordinator-prompt-hook-processing-for-event build-coordinator
                                                       'build-canceled)
@@ -544,7 +544,7 @@
                                       uuid
                                       new-priority)))
 
-  (trigger-build-allocation coordinator)
+  (trigger-build-allocation build-coordinator)
 
   #t)
 
