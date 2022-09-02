@@ -806,8 +806,11 @@ but the guix-daemon claims it's unavailable"
                (else
                 (log-msg lgr 'ERROR build-id ": unknown store protocol error: "
                          (store-protocol-error-message exn) "(status: "
-                         (store-protocol-error-status exn) ")")))
-              (log-msg lgr 'ERROR build-id ": unknown exception " exn))
+                         (store-protocol-error-status exn) ")")
+                (raise-exception exn)))
+              (begin
+                (log-msg lgr 'ERROR build-id ": unknown exception " exn)
+                (raise-exception exn)))
           #f)
       (lambda ()
         (build-things store (list (derivation-file-name derivation)))
