@@ -306,7 +306,7 @@
                                     build-id
                                     #:log (build-log-procedure lgr build-id))
                 (let* ((derivation (read-derivation-from-file derivation-name))
-                       (result (perform-build lgr store build-id derivation-name))
+                       (result (perform-build lgr store build-id derivation))
                        ;; TODO Check this handles timezones right
                        (end-time (localtime (time-second (current-time)) "UTC"))
                        (output-details
@@ -790,7 +790,7 @@ but the guix-daemon claims it's unavailable"
         '((result         . failure)
           (failure_reason . error_fetching_derivation)))))
 
-(define (perform-build lgr store build-id derivation-name)
+(define (perform-build lgr store build-id derivation)
   (set-build-options store
                      #:use-substitutes? #f)
 
@@ -810,10 +810,11 @@ but the guix-daemon claims it's unavailable"
               (log-msg lgr 'ERROR build-id ": unknown exception " exn))
           #f)
       (lambda ()
-        (build-things store (list derivation-name))
+        (build-things store (list (derivation-file-name derivation)))
         (for-each (lambda (output)
                     (add-temp-root store output))
-                  (map cdr (derivation-outputs derivation)))
+                  (map derivation-output-path
+                       (map cdr (derivation-outputs derivation))))
         #t)
       #:unwind? #t)))
 
