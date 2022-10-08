@@ -359,20 +359,21 @@
           (lambda (type system target)
             (cond
              ((eq? type 'channel-instance)
-              (if (and (string=? system "x86_64-linux")
+              (if (and (or (string=? system "x86_64-linux")
+                           (string=? system "aarch64-linux"))
                        (string=? target "none"))
                   1000
-                  500))
+                  800))
              ((eq? type 'package)
               (cond
-               ((and (string=? system "x86_64-linux")
+               ((and (or (string=? system "x86_64-linux")
+                         (string=? system "aarch64-linux"))
                      (string=? target "none"))
-                500)
-               ((and (string=? system "aarch64-linux")
-                     (string=? target "none"))
-                500)
+                600)
                (else
-                0)))
+                (if (string=? target "none")
+                    400
+                    0))))
              (else
               0)))))
 
