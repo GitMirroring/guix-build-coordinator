@@ -683,7 +683,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
            #:code 400))
          ((chunked-input-ended-prematurely-error? exn)
           (render-json
-           `((error . ,(agent-error-details exn)))
+           `((error . chunked-input-ended-prematurely))
            #:code 400))
          (else
           (render-json
