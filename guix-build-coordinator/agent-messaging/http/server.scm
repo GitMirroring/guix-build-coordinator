@@ -262,12 +262,12 @@ port. Also, the port used can be changed by passing the --port option.\n"
               (token            (assq-ref query-parameters 'token)))
          (if (and (string? name)
                   (string? token))
-             (let ((agent-uuid (or (datastore-find-agent-by-name
-                                    datastore
-                                    name)
-                                   (new-agent datastore
-                                              #:name name))))
-               (if (datastore-dynamic-auth-token-exists? datastore token)
+             (if (datastore-dynamic-auth-token-exists? datastore token)
+                 (let ((agent-uuid (or (datastore-find-agent-by-name
+                                        datastore
+                                        name)
+                                       (new-agent datastore
+                                                  #:name name))))
                    (let ((password
                           (match (datastore-agent-list-passwords datastore
                                                                  agent-uuid)
@@ -277,10 +277,10 @@ port. Also, the port used can be changed by passing the --port option.\n"
                              password))))
                      (render-json
                       `((id       . ,agent-uuid)
-                        (password . ,password))))
-                   (render-json
-                    '(("error" . "token not recognised"))
-                    #:code 403)))
+                        (password . ,password)))))
+                 (render-json
+                  '(("error" . "token not recognised"))
+                  #:code 403))
              (render-json
               '(("error" . "access denied"))
               #:code 403))))
