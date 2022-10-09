@@ -50,6 +50,7 @@
             request-builds-list
             request-output-details
             request-agent-details
+            request-agent-build-allocation-plan
             request-agents-list
             request-failed-builds-with-blocking-count-list
             send-create-agent-request
@@ -253,12 +254,15 @@
             (allocated_builds      . ,(list->vector
                                        (datastore-list-agent-builds
                                         datastore
-                                        agent-id)))
-            (build_allocation_plan . ,(list->vector
-                                       (datastore-list-allocation-plan-builds
-                                        datastore
-                                        agent-id
-                                        2048))))))) ; TODO Do something with this
+                                        agent-id)))))))
+      (('GET "agent" agent-id "build_allocation_plan")
+       (let ((agent-details (datastore-find-agent datastore agent-id)))
+         (render-json
+          `((build_allocation_plan
+             . ,(list->vector
+                 (datastore-list-allocation-plan-builds
+                  datastore
+                  agent-id)))))))
       (('POST "agent" agent-id "passwords")
        (let ((password (new-agent-password
                         datastore
@@ -681,6 +685,11 @@
   (send-request coordinator-uri
                 'GET
                 (string-append "/agent/" agent-id)))
+
+(define (request-agent-build-allocation-plan coordinator-uri agent-id)
+  (send-request coordinator-uri
+                'GET
+                (string-append "/agent/" agent-id "/build_allocation_plan")))
 
 (define (request-agents-list coordinator-uri)
   (send-request coordinator-uri
