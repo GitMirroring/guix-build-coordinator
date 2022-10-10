@@ -866,6 +866,8 @@ tags:
           (simple-format #t "~A: ~A\n" index (assoc-ref build "uuid"))
           (simple-format #t "  derivation name: ~A\n"
                          (assoc-ref build "derivation_name"))
+          (simple-format #t "  system: ~A\n"
+                         (assoc-ref build "system"))
           (simple-format #t "  priority: ~A\n"
                          (assoc-ref build "priority"))
           (simple-format #t "  derived priority: ~A\n"
