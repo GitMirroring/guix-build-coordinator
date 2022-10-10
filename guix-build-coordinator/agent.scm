@@ -64,6 +64,7 @@
                    coordinator-interface
                    systems
                    max-parallel-builds
+                   max-allocated-builds
                    max-parallel-uploads
                    derivation-substitute-urls
                    non-derivation-substitute-urls
@@ -473,8 +474,11 @@
       (while #t
         (let ((current-threads (count-threads))
               (job-count (count-jobs)))
-          (if (or (< job-count current-threads)
-                  (= job-count 0))
+          (if (and (or (not max-allocated-builds)
+                       (< (+ job-count (count-post-build-jobs))
+                          max-allocated-builds))
+                   (or (< job-count current-threads)
+                       (= job-count 0)))
               (let* ((queued-build-ids
                       (append
                        (map (lambda (job-args)
