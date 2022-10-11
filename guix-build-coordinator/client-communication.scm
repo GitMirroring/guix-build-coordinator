@@ -390,6 +390,10 @@
                    (or (and=> (assq-ref query-parameters 'priority_lt)
                               string->number)
                        'unset)
+                   #:relationship
+                   (or (and=> (assq-ref query-parameters 'relationship)
+                              string->symbol)
+                       'unset)
                    #:after-id
                    (assq-ref query-parameters 'after_id)
                    #:limit
@@ -612,6 +616,7 @@
                               (canceled 'unset)
                               (priority-> 'unset)
                               (priority-< 'unset)
+                              (relationship 'unset)
                               (after-id #f)
                               (limit 1000))
   (let ((query-parameters
@@ -658,6 +663,9 @@
                  '())
            ,@(if (number? priority-<)
                  (list (simple-format #f "priority_lt=~A" priority-<))
+                 '())
+           ,@(if (and relationship (not (eq? 'unset relationship)))
+                 (list (simple-format #f "relationship=~A" relationship))
                  '())
            ,@(if after-id
                  (list (string-append "after_id=" after-id))
