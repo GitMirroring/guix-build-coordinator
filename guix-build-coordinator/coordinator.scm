@@ -494,7 +494,8 @@
        (stop-condition
         stop-condition)))))
 
-(define (cancel-build build-coordinator uuid)
+(define* (cancel-build build-coordinator uuid
+                       #:key (ignore-if-build-required-by-another? #t))
   (define datastore (build-coordinator-datastore build-coordinator))
 
   (datastore-call-with-transaction
@@ -509,7 +510,14 @@
        (when (assq-ref build-details 'processed)
          (raise-exception
           (make-exception-with-message
-           "cannot cancel and already processed build"))))
+           "cannot cancel and already processed build")))
+
+       (when (and ignore-if-build-required-by-another?
+                  (datastore-build-required-by-another? datastore
+                                                        uuid))
+         (raise-exception
+          (make-exception-with-message
+           "build required by another"))))
 
      (datastore-remove-build-from-allocation-plan datastore uuid)
      (datastore-cancel-build datastore uuid)

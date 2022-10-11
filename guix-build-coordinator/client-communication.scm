@@ -172,9 +172,14 @@
                (derivation-inputs . ,(list->vector derivation-inputs))
                (setup-failures    . ,(list->vector setup-failures))))))))
       (('POST "build" uuid "cancel")
-       (cancel-build build-coordinator uuid)
-       (render-json
-        `((result . "build-canceled"))))
+       (let ((query-parameters (request-query-parameters request)))
+         (cancel-build build-coordinator uuid
+                       #:ignore-if-build-required-by-another?
+                       (string=? (assq-ref query-parameters
+                                           'ignore-if-build-required-by-another)
+                                 "true"))
+         (render-json
+          `((result . "build-canceled")))))
       (('POST "build" uuid "update-priority")
        (update-build-priority
         build-coordinator
@@ -584,12 +589,17 @@
                         `((defer-until . ,(date->string defer-until "~1 ~3")))
                         '()))))
 
-(define (send-cancel-build-request
-         coordinator-uri
-         build-id)
+(define* (send-cancel-build-request
+          coordinator-uri
+          build-id
+          #:key (ignore-if-build-required-by-another? #t))
   (send-request coordinator-uri
                 'POST
-                (string-append "/build/" build-id "/cancel")))
+                (string-append "/build/" build-id "/cancel"
+                               "?ignore-if-build-required-by-another="
+                               (if ignore-if-build-required-by-another?
+                                   "true"
+                                   "false"))))
 
 (define (send-update-build-priority-request
          coordinator-uri
