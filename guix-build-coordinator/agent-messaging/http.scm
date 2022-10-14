@@ -329,7 +329,9 @@
                (log 'DEBUG "still more to send (bytes: " file-size
                     ", partial upload bytes: " partial-upload-bytes
                     ", completed upload bytes: " completed-upload-bytes ")")
-               (log 'DEBUG "starting sending file from start"))
+               (begin
+                 (log 'DEBUG "starting sending file from start")
+                 (report-bytes-sent 'reset)))
 
            ;; Still more to send
            (call-with-input-file file

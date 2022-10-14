@@ -130,45 +130,50 @@
     (define last-progress-update-time 0)
 
     (define (report-bytes-sent bytes)
-      (let ((bytes-now-sent
-             (+ (upload-progress-bytes-sent upload-progress-record)
-                bytes)))
+      (if (eq? bytes 'reset)
+          (begin
+            (set-upload-progress-bytes-sent! upload-progress-record
+                                             0)
+            (set! last-progress-update-bytes-sent 0))
+          (let ((bytes-now-sent
+                 (+ (upload-progress-bytes-sent upload-progress-record)
+                    bytes)))
 
-        (set-upload-progress-bytes-sent!
-         upload-progress-record
-         bytes-now-sent)
-        (let ((uploads-count
-               (vector-count (lambda (_ slot)
-                               (not (eq? #f slot)))
-                             upload-slots)))
+            (set-upload-progress-bytes-sent!
+             upload-progress-record
+             bytes-now-sent)
+            (let ((uploads-count
+                   (vector-count (lambda (_ slot)
+                                   (not (eq? #f slot)))
+                                 upload-slots)))
 
-          (when (or (> bytes-now-sent
-                       (+ last-progress-update-bytes-sent 10000000))
-                    (and (> (- (time-second (current-time)))
-                            (+ last-progress-update-time 15))))
-            (set! last-progress-update-bytes-sent
-                  bytes-now-sent)
-            (set! last-progress-update-time
-                  (time-second (current-time)))
+              (when (or (> bytes-now-sent
+                           (+ last-progress-update-bytes-sent 10000000))
+                        (and (> (- (time-second (current-time)))
+                                (+ last-progress-update-time 15))))
+                (set! last-progress-update-bytes-sent
+                      bytes-now-sent)
+                (set! last-progress-update-time
+                      (time-second (current-time)))
 
-            (log-msg lgr 'INFO uploads-count " uploads in progress")
+                (log-msg lgr 'INFO uploads-count " uploads in progress")
 
-            (vector-for-each
-             (lambda (_ upload-progress)
-               (when upload-progress
-                 (log-msg lgr 'INFO
-                          (upload-progress-file upload-progress)
-                          ": "
-                          (format
-                           #f
-                           "~2,2f/~2,2f"
-                           (/ (upload-progress-bytes-sent
-                               upload-progress)
-                              1000000)
-                           (/ (upload-progress-total-bytes upload-progress)
-                              1000000))
-                          "MB sent")))
-             upload-slots)))))
+                (vector-for-each
+                 (lambda (_ upload-progress)
+                   (when upload-progress
+                     (log-msg lgr 'INFO
+                              (upload-progress-file upload-progress)
+                              ": "
+                              (format
+                               #f
+                               "~2,2f/~2,2f"
+                               (/ (upload-progress-bytes-sent
+                                   upload-progress)
+                                  1000000)
+                               (/ (upload-progress-total-bytes upload-progress)
+                                  1000000))
+                              "MB sent")))
+                 upload-slots))))))
 
     (define (free-slot index)
       (with-mutex uploads-mutex
