@@ -325,10 +325,11 @@
          ;; Check if the server has all the bytes
          (unless (and bytes
                       (eq? bytes file-size))
-           (when bytes
-             (log 'DEBUG "still more to send (bytes: " file-size
-                  ", partial upload bytes: " partial-upload-bytes
-                  ", completed upload bytes: " completed-upload-bytes ")"))
+           (if bytes
+               (log 'DEBUG "still more to send (bytes: " file-size
+                    ", partial upload bytes: " partial-upload-bytes
+                    ", completed upload bytes: " completed-upload-bytes ")")
+               (log 'DEBUG "starting sending file from start"))
 
            ;; Still more to send
            (call-with-input-file file
@@ -354,6 +355,9 @@
                                 (lambda args
                                   (reset-timeout (* 5 60))
                                   (apply report-bytes-sent args)))))
+                   (log 'DEBUG "perform upload " file ", response code: "
+                        (response-code response))
+
                    (when (>= (response-code response) 400)
                      (raise-exception
                       (make-exception-with-message
