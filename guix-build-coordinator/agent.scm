@@ -925,6 +925,15 @@ but the guix-daemon claims it's unavailable"
                               (make-exception-with-irritants
                                missing-output-name))))
 
+                          (log-msg lgr 'DEBUG
+                                   build-id ": missing output: " missing-output)
+                          (log-msg lgr 'DEBUG
+                                   build-id ": pausing before attempting to send")
+
+                          (sleep 30)
+
+                          (log-msg lgr 'DEBUG
+                                   build-id ": reattempting submitting: " missing-output)
                           (let ((compressed-file
                                  (assoc-ref compressed-outputs
                                             missing-output-name)))
