@@ -78,6 +78,7 @@
             create-work-queue
 
             with-timeout
+            reset-timeout
 
             get-load-average
 
@@ -1110,6 +1111,9 @@ again."
         (alarm 0)
         (sigaction SIGALRM SIG_DFL)
         (apply values result)))))
+
+(define (reset-timeout duration)
+  (alarm duration))
 
 (define* (get-load-average #:key (period 5))
   (if (file-exists? "/proc/loadavg")

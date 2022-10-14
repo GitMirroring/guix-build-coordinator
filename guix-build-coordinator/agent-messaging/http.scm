@@ -337,7 +337,7 @@
                  (seek file-port bytes SEEK_SET)
                  (log 'INFO "resuming upload from byte " bytes))
 
-               (with-timeout (* 3600 2) ; 2 hours
+               (with-timeout (* 5 60) ; 5 minutes
                  (raise-exception
                   (make-exception-with-message "timeout submitting output"))
                  (let-values (((response body)
@@ -350,7 +350,10 @@
                                                #:buffer-size 65536)))
                                 #:headers `((Authorization . ,auth-value))
                                 #:method (if bytes 'POST 'PUT)
-                                #:report-bytes-sent report-bytes-sent)))
+                                #:report-bytes-sent
+                                (lambda args
+                                  (reset-timeout (* 5 60))
+                                  (apply report-bytes-sent args)))))
                    (when (>= (response-code response) 400)
                      (raise-exception
                       (make-exception-with-message
