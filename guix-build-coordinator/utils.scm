@@ -80,6 +80,8 @@
             with-timeout
             reset-timeout
 
+            throttle
+
             get-load-average
 
             running-on-the-hurd?
@@ -1114,6 +1116,18 @@ again."
 
 (define (reset-timeout duration)
   (alarm duration))
+
+(define (throttle min-duration thunk)
+  (let ((next-min-runtime 0))
+    (lambda ()
+      (if (> (get-internal-real-time)
+             next-min-runtime)
+          (begin
+            (set! next-min-runtime
+                  (+ (get-internal-real-time)
+                     (* min-duration internal-time-units-per-second)))
+            (thunk))
+          #f))))
 
 (define* (get-load-average #:key (period 5))
   (if (file-exists? "/proc/loadavg")
