@@ -201,7 +201,9 @@
            response))))))
 
   (retry-on-error (lambda ()
-                    (with-gc-protection make-request))
+                    (with-port-timeouts
+                     (lambda ()
+                       (with-gc-protection make-request))))
                   #:times 9
                   #:delay 10
                   #:ignore agent-error-from-coordinator?))

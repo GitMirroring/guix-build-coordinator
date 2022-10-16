@@ -14,6 +14,8 @@
   #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 rdelim)
   #:use-module (ice-9 binary-ports)
+  #:use-module (ice-9 suspendable-ports)
+  #:use-module ((ice-9 ports internal) #:select (port-poll))
   #:use-module (ice-9 exceptions)
   #:use-module (rnrs bytevectors)
   #:use-module (web uri)
@@ -49,6 +51,8 @@
 
             use-gc-protection?
             with-gc-protection
+
+            with-port-timeouts
 
             request-query-parameters
 
@@ -301,6 +305,12 @@ upcoming chunk."
         gc-enable)
       (thunk)))
 
+(define* (with-port-timeouts thunk #:key (timeout (* 120 1000)))
+  (parameterize
+      ((current-read-waiter (lambda (port) (port-poll port "r" timeout)))
+       (current-write-waiter (lambda (port) (port-poll port "w" timeout))))
+    (thunk)))
+
 (define* (make-chunked-output-port* port #:key (keep-alive? #f)
                                     (buffering 1200)
                                     report-bytes-sent)
@@ -351,50 +361,52 @@ upcoming chunk."
                                            #:key (headers '())
                                            (method 'PUT)
                                            report-bytes-sent)
-  (let* ((port (open-socket-for-uri uri))
-         (request
-          (build-request
-           uri
-           #:method method
-           #:version '(1 . 1)
-           #:headers `((connection close)
-                       (Transfer-Encoding . "chunked")
-                       (Content-Type . "application/octet-stream")
-                       ,@headers)
-           #:port port)))
+  (with-port-timeouts
+   (lambda ()
+     (let* ((port (open-socket-for-uri uri))
+            (request
+             (build-request
+              uri
+              #:method method
+              #:version '(1 . 1)
+              #:headers `((connection close)
+                          (Transfer-Encoding . "chunked")
+                          (Content-Type . "application/octet-stream")
+                          ,@headers)
+              #:port port)))
 
-    (set-port-encoding! port "ISO-8859-1")
-    (setvbuf port 'block (expt 2 13))
-    (with-exception-handler
-        (lambda (exp)
-          (simple-format #t "error: PUT ~A: ~A\n" (uri-path uri) exp)
-          (close-port port)
-          (raise-exception exp))
-      (lambda ()
-        (let ((request (write-request request port)))
-          (let* ((chunked-output-port
-                  (make-chunked-output-port*
-                   port
-                   #:buffering (expt 2 12)
-                   #:keep-alive? #t
-                   #:report-bytes-sent report-bytes-sent)))
+       (set-port-encoding! port "ISO-8859-1")
+       (setvbuf port 'block (expt 2 13))
+       (with-exception-handler
+           (lambda (exp)
+             (simple-format #t "error: PUT ~A: ~A\n" (uri-path uri) exp)
+             (close-port port)
+             (raise-exception exp))
+         (lambda ()
+           (let ((request (write-request request port)))
+             (let* ((chunked-output-port
+                     (make-chunked-output-port*
+                      port
+                      #:buffering (expt 2 12)
+                      #:keep-alive? #t
+                      #:report-bytes-sent report-bytes-sent)))
 
-            ;; A SIGPIPE will kill Guile, so ignore it
-            (sigaction SIGPIPE
-              (lambda (arg)
-                (simple-format (current-error-port) "warning: SIGPIPE\n")))
+               ;; A SIGPIPE will kill Guile, so ignore it
+               (sigaction SIGPIPE
+                 (lambda (arg)
+                   (simple-format (current-error-port) "warning: SIGPIPE\n")))
 
-            (set-port-encoding! chunked-output-port "ISO-8859-1")
-            (callback chunked-output-port)
-            (close-port chunked-output-port)
+               (set-port-encoding! chunked-output-port "ISO-8859-1")
+               (callback chunked-output-port)
+               (close-port chunked-output-port)
 
-            (with-gc-protection
-             (lambda ()
-               (let ((response (read-response port)))
-                 (let ((body (read-response-body response)))
-                   (close-port port)
-                   (values response
-                           body)))))))))))
+               (with-gc-protection
+                (lambda ()
+                  (let ((response (read-response port)))
+                    (let ((body (read-response-body response)))
+                      (close-port port)
+                      (values response
+                              body)))))))))))))
 
 (define (find-missing-substitutes-for-output store substitute-urls output)
   (if (valid-path? store output)
