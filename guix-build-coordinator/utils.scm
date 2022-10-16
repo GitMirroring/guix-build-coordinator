@@ -305,10 +305,29 @@ upcoming chunk."
         gc-enable)
       (thunk)))
 
+(define &port-timeout
+  (make-exception-type '&port-timeout
+                       &external-error
+                       '()))
+
+(define make-port-timeout-error
+  (record-constructor &port-timeout))
+
+(define port-timeout-error?
+  (record-predicate &port-timeout))
+
 (define* (with-port-timeouts thunk #:key (timeout (* 120 1000)))
   (parameterize
-      ((current-read-waiter (lambda (port) (port-poll port "r" timeout)))
-       (current-write-waiter (lambda (port) (port-poll port "w" timeout))))
+      ((current-read-waiter
+        (lambda (port)
+          (when (eq? (port-poll port "r" timeout) 0)
+            (raise-exception
+             (make-port-timeout-error)))))
+       (current-write-waiter
+        (lambda (port)
+          (when (eq? (port-poll port "w" timeout) 0)
+            (raise-exception
+             (make-port-timeout-error))))))
     (thunk)))
 
 (define* (make-chunked-output-port* port #:key (keep-alive? #f)
