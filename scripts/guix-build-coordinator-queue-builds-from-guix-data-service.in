@@ -463,7 +463,7 @@
                 (unseen-revisions guix-data-service
                                   repository-id
                                   branch)
-                (map car (list-jobs)))))
+                (map second (list-jobs)))))
             (let ((all-branches (all-repository-branches guix-data-service
                                                          repository-id))
                   (specified-branches
