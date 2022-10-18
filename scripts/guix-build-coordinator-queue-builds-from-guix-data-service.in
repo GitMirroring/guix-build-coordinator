@@ -389,7 +389,8 @@
                      (string=? target "none"))
                 600)
                (else
-                (if (string=? target "none")
+                (if (or (string=? target "none")
+                        (string=? target "i586-pc-gnu"))
                     400
                     0))))
              (else
