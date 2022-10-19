@@ -156,6 +156,9 @@
 
 (simple-format (current-error-port) "locale is ~A\n" (check-locale!))
 
+;; A SIGPIPE will kill Guile, so ignore it
+(sigaction SIGPIPE SIG_IGN)
+
 (let ((opts (parse-options %options
                            %option-defaults
                            (cdr (program-arguments)))))

@@ -410,11 +410,6 @@ upcoming chunk."
                       #:keep-alive? #t
                       #:report-bytes-sent report-bytes-sent)))
 
-               ;; A SIGPIPE will kill Guile, so ignore it
-               (sigaction SIGPIPE
-                 (lambda (arg)
-                   (simple-format (current-error-port) "warning: SIGPIPE\n")))
-
                (set-port-encoding! chunked-output-port "ISO-8859-1")
                (callback chunked-output-port)
                (close-port chunked-output-port)
