@@ -295,11 +295,14 @@ PRAGMA optimize;")))))
                             #:labels '(agent_id reason))))
 
     (letpar& ((build-counts
-               (datastore-count-builds datastore))
+               (with-time-logging "counting builds"
+                 (datastore-count-builds datastore)))
               (build-result-counts
-               (datastore-count-build-results datastore))
+               (with-time-logging "counting build results"
+                 (datastore-count-build-results datastore)))
               (setup-failure-counts
-               (datastore-count-setup-failures datastore)))
+               (with-time-logging "counting setup failures"
+                 (datastore-count-setup-failures datastore))))
 
       (for-each (match-lambda
                   ((system . count)
