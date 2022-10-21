@@ -564,12 +564,24 @@ port. Also, the port used can be changed by passing the --port option.\n"
                            (simple-format #f "error computing hash: ~A" exn))
 
                   (when (file-exists? file-name)
-                    ;; I've seen exceptions happen here from lzip, so try
-                    ;; deleting the tmp file so that it's re-uploaded.
-                    (log-msg logger
-                             'WARN
-                             (simple-format #f "deleting ~A" file-name))
-                    (delete-file file-name))
+                    (let ((md5-hash
+                           (bytevector->base16-string
+                            (file-hash (hash-algorithm md5) file-name)))
+                          (file-bytes
+                           (stat:size (stat file-name))))
+                      ;; I've seen exceptions happen here from lzip, so try
+                      ;; deleting the tmp file so that it's re-uploaded.
+                      (log-msg logger
+                               'WARN
+                               (simple-format #f "deleting ~A" file-name))
+                      (delete-file file-name)
+
+                      (raise-exception
+                       (make-exception
+                        exn
+                        (make-exception-with-irritants
+                         `((file-bytes . ,file-bytes)
+                           (md5-hash   . ,md5-hash)))))))
 
                   (raise-exception exn))
               (lambda ()
