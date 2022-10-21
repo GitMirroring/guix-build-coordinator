@@ -732,7 +732,7 @@ References: ~a~%"
                       (canonical-sexp->string (signed-string info)))))
   (format #f "~aSignature: 1;~a;~a~%" info (gethostname) signature)))
 
-(define* (retry-on-error f #:key times delay ignore)
+(define* (retry-on-error f #:key times delay ignore error-hook)
   (let loop ((attempt 1))
     (match (with-exception-handler
                (lambda (exn)
@@ -773,6 +773,8 @@ References: ~a~%"
               attempt
               times
               delay)
+             (when error-hook
+               (error-hook attempt exn))
              (sleep delay)
              (simple-format
               (current-error-port)
@@ -789,6 +791,8 @@ References: ~a~%"
               attempt
               times
               delay)
+             (when error-hook
+               (error-hook attempt exn))
              (sleep delay)
              (loop (+ 1 attempt))))))))
 
