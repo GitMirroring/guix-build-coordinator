@@ -355,9 +355,8 @@ port. Also, the port used can be changed by passing the --port option.\n"
 
                (for-each
                 (lambda (file)
-                  (simple-format #t "~A: removing stale log file ~A\n"
-                                 uuid
-                                 file)
+                  (log-msg logger 'WARN uuid ": removing stale log file " file)
+
                   (delete-file (string-append (dirname output-file-name)
                                               "/"
                                               file)))
@@ -410,7 +409,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                 (lambda (exn)
                   (log-msg logger
                            'WARN
-                           (simple-format #f "error computing hash: ~A" exn))
+                           "error computing hash: " exn)
 
                   (when (file-exists? file-name)
                     (let ((md5-hash
@@ -420,9 +419,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                            (stat:size (stat file-name))))
                       ;; I've seen exceptions happen here from lzip, so try
                       ;; deleting the tmp file so that it's re-uploaded.
-                      (log-msg logger
-                               'WARN
-                               (simple-format #f "deleting ~A" file-name))
+                      (log-msg logger 'WARN "deleting " file-name)
                       (delete-file file-name)
 
                       (raise-exception
@@ -576,9 +573,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
            (bytevector->nix-base32-string
             (with-exception-handler
                 (lambda (exn)
-                  (log-msg logger
-                           'WARN
-                           (simple-format #f "error computing hash: ~A" exn))
+                  (log-msg logger 'WARN "error computing hash: " exn)
 
                   (when (file-exists? file-name)
                     (let ((md5-hash
@@ -588,9 +583,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                            (stat:size (stat file-name))))
                       ;; I've seen exceptions happen here from lzip, so try
                       ;; deleting the tmp file so that it's re-uploaded.
-                      (log-msg logger
-                               'WARN
-                               (simple-format #f "deleting ~A" file-name))
+                      (log-msg logger 'WARN "deleting " file-name)
                       (delete-file file-name)
 
                       (raise-exception
