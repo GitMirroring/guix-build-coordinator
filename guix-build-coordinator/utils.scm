@@ -320,12 +320,12 @@ upcoming chunk."
   (parameterize
       ((current-read-waiter
         (lambda (port)
-          (when (eq? (port-poll port "r" timeout) 0)
+          (when (= (port-poll port "r" timeout) 0)
             (raise-exception
              (make-port-timeout-error)))))
        (current-write-waiter
         (lambda (port)
-          (when (eq? (port-poll port "w" timeout) 0)
+          (when (= (port-poll port "w" timeout) 0)
             (raise-exception
              (make-port-timeout-error))))))
     (thunk)))

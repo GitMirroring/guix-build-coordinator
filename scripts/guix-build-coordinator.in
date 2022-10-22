@@ -892,7 +892,7 @@ tags:
           (simple-format #t "  derived priority: ~A\n"
                          (assoc-ref build "derived_priority"))
           (let ((tags (assoc-ref build "tags")))
-            (unless (eq? 0 (vector-length tags))
+            (unless (= 0 (vector-length tags))
               (simple-format #t "  tags:\n")
               (vector-for-each
                (lambda (_ tag)
