@@ -507,8 +507,16 @@ port. Also, the port used can be changed by passing the --port option.\n"
                (mkdir-p (dirname output-file-name))
 
                (when (file-exists? output-file-name)
+                 (log-msg logger
+                          'WARN
+                          "PUT /build/" uuid "/output/" output-name ": "
+                          "deleting " output-file-name)
                  (delete-file output-file-name))
                (when (file-exists? tmp-output-file-name)
+                 (log-msg logger
+                          'WARN
+                          "PUT /build/" uuid "/output/" output-name ": "
+                          "deleting " tmp-output-file-name)
                  (delete-file tmp-output-file-name))
 
                (let ((hash
@@ -660,6 +668,10 @@ port. Also, the port used can be changed by passing the --port option.\n"
                ;; If the output file exists, delete it, as it's being uploaded
                ;; again
                (when (file-exists? output-file-name)
+                 (log-msg logger
+                          'WARN
+                          "POST /build/" uuid "/output/" output-name "/partial: "
+                          "deleting " output-file-name)
                  (delete-file output-file-name))
 
                (let ((hash
