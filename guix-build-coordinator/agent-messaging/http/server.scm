@@ -495,6 +495,10 @@ port. Also, the port used can be changed by passing the --port option.\n"
 
               ;; Compute the hash of the file
               (let ((hash (compute-hash tmp-output-file-name)))
+                (log-msg logger
+                         'DEBUG
+                         "computed the hash of " tmp-output-file-name ", renaming")
+
                 (rename-file tmp-output-file-name
                              output-file-name)
                 hash))))
@@ -527,6 +531,11 @@ port. Also, the port used can be changed by passing the --port option.\n"
                                 (put-bytevector output-port body)))
 
                             (let ((hash (compute-hash tmp-output-file-name)))
+                              (log-msg logger
+                                       'DEBUG
+                                       "computed the hash of " tmp-output-file-name
+                                       ", renaming")
+
                               (rename-file tmp-output-file-name
                                            output-file-name)
                               hash))
@@ -655,6 +664,11 @@ port. Also, the port used can be changed by passing the --port option.\n"
 
               ;; Compute the hash of the file
               (let ((hash (compute-hash tmp-output-file-name)))
+                (log-msg logger
+                         'DEBUG
+                         "computed the hash of " tmp-output-file-name
+                         ", renaming")
+
                 (rename-file tmp-output-file-name
                              output-file-name)
                 hash))))
@@ -681,6 +695,11 @@ port. Also, the port used can be changed by passing the --port option.\n"
                             (close-port output-port)
 
                             (let ((hash (compute-hash tmp-output-file-name)))
+                              (log-msg logger
+                                       'DEBUG
+                                       "computed the hash of " tmp-output-file-name
+                                       ", renaming")
+
                               (rename-file tmp-output-file-name
                                            output-file-name)
                               hash))
