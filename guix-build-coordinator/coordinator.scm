@@ -465,24 +465,6 @@
                   #:duration-metric-name
                   "store_build")
             (#t                         ; build submitted
-             (let ((builds-total-metric
-                    (metrics-registry-fetch-metric (slot-ref datastore
-                                                             'metrics-registry)
-                                                   "builds_total")))
-               (metric-increment
-                builds-total-metric
-                #:label-values `((system . ,(datastore-find-derivation-system
-                                             datastore
-                                             derivation-file))))
-               (for-each (lambda (drv-name)
-                           (metric-increment
-                            builds-total-metric
-                            #:label-values
-                            `((system . ,(datastore-find-derivation-system
-                                          datastore
-                                          drv-name)))))
-                         related-derivations-lacking-builds))
-
              (build-coordinator-prompt-hook-processing-for-event
               build-coordinator
               'build-submitted)
@@ -1169,12 +1151,6 @@
        (log-msg (build-coordinator-logger build-coordinator)
                 'INFO
                 build-id ": processed result: " result)
-
-       (metric-increment
-        (metrics-registry-fetch-metric (slot-ref datastore 'metrics-registry)
-                                       "build_results_total")
-        #:label-values `((agent_id . ,agent-id)
-                         (result   . ,result)))
 
        (build-coordinator-prompt-hook-processing-for-event
         build-coordinator
