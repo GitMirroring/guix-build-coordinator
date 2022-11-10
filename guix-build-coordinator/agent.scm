@@ -675,9 +675,13 @@ but the guix-daemon claims it's unavailable"
                          (let ((log-port (open-output-string)))
                            (with-throw-handler #t
                              (lambda ()
-                               (parameterize ((current-build-output-port log-port))
-                                 (build-things fetch-substitute-store
-                                               missing-paths)))
+                               (with-port-timeouts
+                                (lambda ()
+                                  (parameterize
+                                      ((current-build-output-port log-port))
+                                    (build-things fetch-substitute-store
+                                                  missing-paths)))
+                                #:timeout (* 60 10 1000)))
                              (lambda (key . args)
                                (log-msg lgr 'ERROR
                                         "exception when fetching missing paths "
