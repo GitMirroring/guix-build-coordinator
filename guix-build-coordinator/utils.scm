@@ -708,17 +708,12 @@ upcoming chunk."
   (let* ((base-info  (format #f
                              "\
 StorePath: ~a
-~{~a~}\
 NarHash: sha256:~a
 NarSize: ~d
 References: ~a~%"
                              store-path
-                             (map (match-lambda
-                                    ((compression compressed-size)
-                                     (store-item->recutils compression
-                                                           compressed-size)))
-                                  compressed-files)
-                             hash size
+                             hash
+                             size
                              (string-join references " ")))
          ;; Do not render a "Deriver" or "System" line if we are rendering
          ;; info for a derivation.
@@ -730,7 +725,15 @@ References: ~a~%"
                          base-info))
          (signature  (base64-encode-string
                       (canonical-sexp->string (signed-string info)))))
-  (format #f "~aSignature: 1;~a;~a~%" info (gethostname) signature)))
+    (format #f "~aSignature: 1;~a;~a~%~{~a~}"
+            info
+            (gethostname)
+            signature
+            (map (match-lambda
+                   ((compression compressed-size)
+                    (store-item->recutils compression
+                                          compressed-size)))
+                 compressed-files))))
 
 (define* (retry-on-error f #:key times delay ignore error-hook)
   (let loop ((attempt 1))
