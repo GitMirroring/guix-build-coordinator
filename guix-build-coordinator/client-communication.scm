@@ -435,24 +435,26 @@
                    ,derivation-file
                    #:read-drv
                    ,(lambda (derivation-file)
-                      (with-timeout 30
-                        (begin
-                          (log-msg (build-coordinator-logger build-coordinator)
-                                   'WARN
-                                   "substituting derivation " derivation-file
-                                   " timed out")
+                      (with-exception-handler
+                          (lambda (exn)
+                            (log-msg
+                             (build-coordinator-logger build-coordinator)
+                             'WARN
+                             "exception substituting derivation " derivation-file
+                             ": " exn)
 
-                          (if (null? (or substitute-urls '()))
-                              ;; Try again
-                              (read-drv/substitute derivation-file)
-                              (call-with-worker-thread
-                               substitutes-channel
-                               (lambda ()
-                                 (read-derivation-through-substitutes
-                                  derivation-file
-                                  substitute-urls)))))
-
-                        (read-drv/substitute derivation-file)))
+                            (if (null? (or substitute-urls '()))
+                                ;; Try again
+                                (read-drv/substitute derivation-file)
+                                (call-with-worker-thread
+                                 substitutes-channel
+                                 (lambda ()
+                                   (read-derivation-through-substitutes
+                                    derivation-file
+                                    substitute-urls)))))
+                        (lambda ()
+                          (read-drv/substitute derivation-file))
+                        #:unwind? #t))
                    ,@(let ((priority (assoc-ref body "priority")))
                        (if priority
                            `(#:priority ,priority)
