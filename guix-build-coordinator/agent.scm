@@ -677,6 +677,8 @@ but the guix-daemon claims it's unavailable"
                              (lambda ()
                                (with-port-timeouts
                                 (lambda ()
+                                  (set-store-connection-timeout
+                                   fetch-substitute-store)
                                   (parameterize
                                       ((current-build-output-port log-port))
                                     (build-things fetch-substitute-store
