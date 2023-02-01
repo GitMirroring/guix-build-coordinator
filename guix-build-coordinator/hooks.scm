@@ -171,7 +171,7 @@
                                  (map basename
                                       (path-info-references
                                        path-info))
-                                 `((lzip ,(stat:size (stat source-filename #f))))
+                                 `((lzip ,(stat:size (stat nar-destination #f))))
                                  #:public-key public-key
                                  #:private-key private-key)
                                 port)))
