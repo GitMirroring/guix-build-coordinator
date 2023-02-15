@@ -210,11 +210,11 @@
     (not-tags     . ())
     (systems      . ())
     (not-systems  . ())
-    (processed    . 'unset)
-    (canceled     . 'unset)
-    (priority->   . 'unset)
-    (priority-<   . 'unset)
-    (relationship . 'unset)))
+    (processed    . unset)
+    (canceled     . unset)
+    (priority->   . unset)
+    (priority-<   . unset)
+    (relationship . unset)))
 
 (define %builds-list-options
   (cons* (option '("after-id") #t #f
