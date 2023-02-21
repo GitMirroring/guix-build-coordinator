@@ -367,11 +367,13 @@ PRAGMA optimize;")))))
                   (make-histogram-metric registry
                                          metric-name)))
              (start-time (get-internal-real-time)))
-        (let ((result (thunk)))
-          (metric-observe metric
-                          (/ (- (get-internal-real-time) start-time)
-                             internal-time-units-per-second))
-          result))
+        (call-with-values
+            thunk
+          (lambda vals
+            (metric-observe metric
+                            (/ (- (get-internal-real-time) start-time)
+                               internal-time-units-per-second))
+            (apply values vals))))
       (thunk)))
 
 (define (call-with-worker-thread/delay-logging channel proc)
