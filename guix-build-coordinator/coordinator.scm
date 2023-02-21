@@ -511,6 +511,11 @@
               'build-canceled))))
 
       (when (eq? val 'build-canceled)
+        (datastore-update-unprocessed-builds-with-lower-derived-priorities
+         datastore
+         uuid
+         #f)
+
         (trigger-build-allocation build-coordinator)
 
         (build-coordinator-prompt-hook-processing-for-event build-coordinator

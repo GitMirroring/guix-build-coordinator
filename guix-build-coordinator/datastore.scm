@@ -18,6 +18,7 @@
 (re-export datastore-store-derivation)
 (re-export datastore-insert-build)
 (re-export datastore-cancel-build)
+(re-export datastore-update-unprocessed-builds-with-lower-derived-priorities)
 (re-export datastore-update-build-priority)
 (re-export datastore-new-agent)
 (re-export datastore-list-agents)
