@@ -13,6 +13,7 @@
 (re-export datastore-initialise-metrics!)
 (re-export datastore-update-metrics!)
 (re-export datastore-update)
+(re-export make-transaction-rollback-exception)
 (re-export datastore-call-with-transaction)
 (re-export datastore-store-derivation)
 (re-export datastore-insert-build)
