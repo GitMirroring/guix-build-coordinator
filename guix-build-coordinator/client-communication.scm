@@ -173,13 +173,14 @@
                (setup-failures    . ,(list->vector setup-failures))))))))
       (('POST "build" uuid "cancel")
        (let ((query-parameters (request-query-parameters request)))
-         (cancel-build build-coordinator uuid
-                       #:ignore-if-build-required-by-another?
-                       (string=? (assq-ref query-parameters
-                                           'ignore-if-build-required-by-another)
-                                 "true"))
          (render-json
-          `((result . "build-canceled")))))
+          `((result
+             .
+             ,(cancel-build build-coordinator uuid
+                            #:ignore-if-build-required-by-another?
+                            (string=? (assq-ref query-parameters
+                                                'ignore-if-build-required-by-another)
+                                      "true")))))))
       (('POST "build" uuid "update-priority")
        (update-build-priority
         build-coordinator
