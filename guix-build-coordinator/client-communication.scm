@@ -178,8 +178,16 @@
              .
              ,(cancel-build build-coordinator uuid
                             #:ignore-if-build-required-by-another?
-                            (string=? (assq-ref query-parameters
-                                                'ignore-if-build-required-by-another)
+                            (string=? (or (assq-ref
+                                           query-parameters
+                                           'ignore-if-build-required-by-another)
+                                          "")
+                                      "true")
+                            #:skip-updating-derived-priorities?
+                            (string=? (or
+                                       (assq-ref query-parameters
+                                                 'skip-updating-derived-priorities)
+                                       "")
                                       "true")))))))
       (('POST "build" uuid "update-priority")
        (update-build-priority
@@ -595,14 +603,19 @@
 (define* (send-cancel-build-request
           coordinator-uri
           build-id
-          #:key (ignore-if-build-required-by-another? #t))
+          #:key
+          (ignore-if-build-required-by-another? #t)
+          skip-updating-derived-priorities?)
   (send-request coordinator-uri
                 'POST
                 (string-append "/build/" build-id "/cancel"
                                "?ignore-if-build-required-by-another="
                                (if ignore-if-build-required-by-another?
                                    "true"
-                                   "false"))))
+                                   "false")
+                               (if skip-updating-derived-priorities?
+                                   "&skip-updating-derived-priorities=true"
+                                   ""))))
 
 (define (send-update-build-priority-request
          coordinator-uri

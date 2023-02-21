@@ -477,7 +477,8 @@
         stop-condition)))))
 
 (define* (cancel-build build-coordinator uuid
-                       #:key (ignore-if-build-required-by-another? #t))
+                       #:key (ignore-if-build-required-by-another? #t)
+                       skip-updating-derived-priorities?)
   (define datastore (build-coordinator-datastore build-coordinator))
 
   (define (perform-operation)
@@ -511,10 +512,11 @@
               'build-canceled))))
 
       (when (eq? val 'build-canceled)
-        (datastore-update-unprocessed-builds-with-lower-derived-priorities
-         datastore
-         uuid
-         #f)
+        (unless skip-updating-derived-priorities?
+          (datastore-update-unprocessed-builds-with-lower-derived-priorities
+           datastore
+           uuid
+           #f))
 
         (trigger-build-allocation build-coordinator)
 
