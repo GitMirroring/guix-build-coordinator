@@ -389,59 +389,75 @@ PRAGMA optimize;")))))
 (define* (datastore-call-with-transaction datastore proc
                                           #:key
                                           readonly?
+                                          (immediate? (not readonly?))
                                           duration-metric-name)
   (define (run-proc-within-transaction db)
-    (if (%current-transaction-proc)
-        (proc db)                       ; already in transaction
-        (begin
-          (sqlite-exec db "BEGIN TRANSACTION;")
-          (with-exception-handler
-              (lambda (exn)
-                (simple-format (current-error-port)
-                               "error: sqlite rolling back transaction\n")
-                (sqlite-exec db "ROLLBACK TRANSACTION;")
-                (raise-exception exn))
-            (lambda ()
-              (call-with-values
-                  (lambda ()
-                    (parameterize ((%current-transaction-proc proc))
-                      (call-with-delay-logging
-                       proc
-                       #:args (list db))))
-                (lambda vals
-                  (sqlite-exec db "COMMIT TRANSACTION;")
-                  (apply values vals))))))))
+    (with-exception-handler
+        (lambda (exn)
+          (match (exception-args exn)
+            (('sqlite-exec 5 msg)
+             (simple-format (current-error-port) "warning: sqlite error: ~A\n" msg)
+             (run-proc-within-transaction db))
+            (_
+             (simple-format (current-error-port)
+                            "exception starting transaction\n")
+             (raise-exception exn))))
+      (lambda ()
+        (sqlite-exec db (if immediate?
+                            "BEGIN IMMEDIATE TRANSACTION;"
+                            "BEGIN TRANSACTION;"))
+        (with-exception-handler
+            (lambda (exn)
+              (simple-format (current-error-port)
+                             "error: sqlite rolling back transaction\n")
+              (sqlite-exec db "ROLLBACK TRANSACTION;")
+              (raise-exception exn))
+          (lambda ()
+            (call-with-values
+                (lambda ()
+                  (parameterize ((%current-transaction-proc proc))
+                    (proc-with-duration-timing db)))
+              (lambda vals
+                (sqlite-exec db "COMMIT TRANSACTION;")
+                (apply values vals))))
+          #:unwind? #t))
+      #:unwind? #t))
+
+  (define (proc-with-duration-timing db)
+    (let ((start-time (get-internal-real-time)))
+      (call-with-values
+          (lambda ()
+            (if duration-metric-name
+                (call-with-time-tracking
+                 datastore
+                 duration-metric-name
+                 (lambda ()
+                   (proc db)))
+                (proc db)))
+        (lambda vals
+          (let ((duration-seconds
+                 (/ (- (get-internal-real-time) start-time)
+                    internal-time-units-per-second)))
+            (when (and (not readonly?)
+                       (> duration-seconds 2))
+              (display
+               (format
+                #f
+                "warning: ~a:\n  took ~4f seconds in transaction\n"
+                proc
+                duration-seconds)
+               (current-error-port)))
+
+            (cons duration-seconds vals))))))
 
   (match (call-with-worker-thread
           (slot-ref datastore (if readonly?
                                   'worker-reader-thread-channel
                                   'worker-writer-thread-channel))
           (lambda (db)
-            (let ((start-time (get-internal-real-time)))
-              (call-with-values
-                  (lambda ()
-                    (if duration-metric-name
-                        (call-with-time-tracking
-                         datastore
-                         duration-metric-name
-                         (lambda ()
-                           (run-proc-within-transaction db)))
-                        (run-proc-within-transaction db)))
-                (lambda vals
-                  (let ((duration-seconds
-                         (/ (- (get-internal-real-time) start-time)
-                            internal-time-units-per-second)))
-                    (when (and (not readonly?)
-                               (> duration-seconds 2))
-                      (display
-                       (format
-                        #f
-                        "warning: ~a:\n  took ~4f seconds in transaction\n"
-                        proc
-                        duration-seconds)
-                       (current-error-port)))
-
-                    (cons duration-seconds vals)))))))
+            (if (%current-transaction-proc)
+                (proc-with-duration-timing db) ; already in transaction
+                (run-proc-within-transaction db))))
     ((duration vals ...)
      (log-delay proc duration)
 
