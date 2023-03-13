@@ -381,7 +381,11 @@
                            (string=? system "aarch64-linux"))
                        (string=? target "none"))
                   1000
-                  800))
+                  ;; i686-linux builds are getting stuck due to memory issues,
+                  ;; so use a lower priority
+                  (if (string=? system "i686-linux")
+                      0
+                      800)))
              ((eq? type 'package)
               (cond
                ((and (or (string=? system "x86_64-linux")
