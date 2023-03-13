@@ -771,6 +771,9 @@ but the guix-daemon claims it's unavailable"
                     (log-msg lgr 'ERROR
                              "exception when reading/fetching derivation: "
                              exn)
+                    (log-msg lgr 'ERROR
+                             "derivation-substitute-urls: "
+                             derivation-substitute-urls)
                     #f)
                 (lambda ()
                   (log-msg lgr 'DEBUG
