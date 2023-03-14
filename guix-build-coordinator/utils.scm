@@ -335,7 +335,8 @@ upcoming chunk."
 (define* (set-store-connection-timeout store #:key (timeout 120))
   (define raw-port (store-connection-socket store))
 
-  (when (defined? 'SO_RCVTIMEO)
+  (when (and (defined? 'SO_RCVTIMEO)
+             (not (running-on-the-hurd?)))
     ;; This is only supported on Guile 3.0.9 and later
     (setsockopt raw-port SOL_SOCKET SO_RCVTIMEO `(,timeout . 0))
     (setsockopt raw-port SOL_SOCKET SO_SNDTIMEO `(,timeout . 0))))
