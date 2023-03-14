@@ -194,66 +194,65 @@
            referenced-source-files))))
 
     (define (process-output drv-name output)
-      (lambda (output)
-        (let* ((output-name
-                (assq-ref output 'name))
-               (output-filename
-                (assq-ref output 'output))
-               (nar-location
-                (build-output-file-location datastore build-id
-                                            output-name))
-               (nar-filename
-                (string-append "nar/lzip/"
-                               (basename output-filename)))
-               (nar-destination
-                (string-append publish-directory "/"
-                               nar-filename))
-               (narinfo-filename
-                (string-append (string-take (basename output-filename) 32)
-                               ".narinfo"))
+      (let* ((output-name
+              (assq-ref output 'name))
+             (output-filename
+              (assq-ref output 'output))
+             (nar-location
+              (build-output-file-location datastore build-id
+                                          output-name))
+             (nar-filename
+              (string-append "nar/lzip/"
+                             (basename output-filename)))
+             (nar-destination
+              (string-append publish-directory "/"
+                             nar-filename))
+             (narinfo-filename
+              (string-append (string-take (basename output-filename) 32)
+                             ".narinfo"))
 
-               (narinfo-location
-                (string-append narinfo-directory "/"
-                               narinfo-filename)))
+             (narinfo-location
+              (string-append narinfo-directory "/"
+                             narinfo-filename)))
 
-          (if (skip-publishing-proc narinfo-filename narinfo-directory)
-              #f
-              (begin
-                (copy-file nar-location nar-destination)
+        (if (skip-publishing-proc narinfo-filename narinfo-directory)
+            #f
+            (begin
+              (copy-file nar-location nar-destination)
 
-                (call-with-output-file narinfo-location
-                  (lambda (port)
-                    (display (narinfo-string
-                              output-filename
-                              (assq-ref output 'hash)
-                              (assq-ref output 'size)
-                              (vector->list
-                               (assq-ref output 'references))
-                              `((lzip ,(stat:size (stat nar-location #f))))
-                              #:system (datastore-find-derivation-system
-                                        datastore
-                                        drv-name)
-                              #:derivation drv-name
-                              #:public-key public-key
-                              #:private-key private-key)
-                             port)))
+              (call-with-output-file narinfo-location
+                (lambda (port)
+                  (display (narinfo-string
+                            output-filename
+                            (assq-ref output 'hash)
+                            (assq-ref output 'size)
+                            (vector->list
+                             (assq-ref output 'references))
+                            `((lzip ,(stat:size (stat nar-location #f))))
+                            #:system (datastore-find-derivation-system
+                                      datastore
+                                      drv-name)
+                            #:derivation drv-name
+                            #:public-key public-key
+                            #:private-key private-key)
+                           port)))
 
-                (when post-publish-hook
-                  (with-exception-handler
-                      (lambda (exn)
-                        ;; Rollback narinfo creation, to make this more
-                        ;; transactional
-                        (delete-file narinfo-location)
+              (when post-publish-hook
+                (with-exception-handler
+                    (lambda (exn)
+                      ;; Rollback narinfo creation, to make this more
+                      ;; transactional
+                      (delete-file narinfo-location)
 
-                        (raise-exception exn))
-                    (lambda ()
-                      (post-publish-hook publish-directory
-                                         narinfo-filename
-                                         nar-filename))
-                    #:unwind? #t))
+                      (raise-exception exn))
+                  (lambda ()
+                    (post-publish-hook publish-directory
+                                       narinfo-filename
+                                       nar-filename))
+                  #:unwind? #t))
 
-                (cons narinfo-filename
-                      nar-filename))))))
+              (cons narinfo-filename
+                    nar-filename)))))
 
     (let* ((build-details
             (datastore-find-build datastore build-id))
