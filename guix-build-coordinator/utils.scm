@@ -576,7 +576,10 @@ upcoming chunk."
                 (valid-path? store derivation-name))
               #t
               (begin
-                (display log-string)
+                (simple-format
+                 (current-error-port)
+                 "exception when substituting derivation: ~A ~A:\n  ~A\n"
+                 key args log-string)
                 (error (simple-format #f "could not substitute ~A\n"
                                       derivation-name)))))))))
 
