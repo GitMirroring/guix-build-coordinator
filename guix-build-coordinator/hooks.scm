@@ -267,7 +267,8 @@
               (lambda (output)
                 (process-output drv-name output))
               (datastore-list-build-outputs datastore build-id)))))
-      (when combined-post-publish-hook
+      (when (and combined-post-publish-hook
+                 (not (null? narinfos-and-nars)))
         (with-exception-handler
             (lambda (exn)
               ;; Rollback narinfo creation, to make this more
@@ -275,7 +276,9 @@
               (for-each
                (match-lambda
                  ((narinfo-filename . _)
-                  (delete-file narinfo-filename)))
+                  (delete-file
+                   (string-append
+                    narinfo-directory "/" narinfo-filename))))
                narinfos-and-nars)
 
               (raise-exception exn))
