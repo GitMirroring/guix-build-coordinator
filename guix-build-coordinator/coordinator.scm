@@ -631,6 +631,16 @@
              (build-coordinator-prompt-hook-processing-for-event
               build-coordinator
               'build-submitted)
+
+             (build-coordinator-send-event
+              build-coordinator
+              'build-submitted
+              `((id          . ,build-id)
+                (derivation  . ,derivation-file)
+                (priority    . ,priority)
+                (tags        . ,tags)
+                (defer_until . ,defer-until)))
+
              (trigger-build-allocation build-coordinator)
 
              `((build-submitted . ,build-id)))
@@ -684,7 +694,12 @@
         (trigger-build-allocation build-coordinator)
 
         (build-coordinator-prompt-hook-processing-for-event build-coordinator
-                                                            'build-canceled))
+                                                            'build-canceled)
+
+        (build-coordinator-send-event
+         build-coordinator
+         'build-canceled
+         `((id        . ,uuid))))
 
       val))
 
@@ -1346,6 +1361,14 @@
             'build-success
             'build-failure))
 
+       (build-coordinator-send-event
+        build-coordinator
+        (if success?
+            'build-success
+            'build-failure)
+        `((build_id  . ,build-id)
+          (agent_id  . ,agent-id)))
+
        ;; Trigger build allocation, as the result of this build
        ;; could change the allocation
        (trigger-build-allocation build-coordinator)
@@ -1363,7 +1386,13 @@
                                   build-id
                                   agent-id)
      (build-coordinator-prompt-hook-processing-for-event build-coordinator
-                                                         'build-started))))
+                                                         'build-started)
+
+     (build-coordinator-send-event
+      build-coordinator
+      'build-started
+      `((build_id  . ,build-id)
+        (agent_id  . ,agent-id))))))
 
 (define (handle-setup-failure-report build-coordinator
                                      agent-id build-id report-json)
@@ -1388,6 +1417,13 @@
                                        build-id
                                        agent-id
                                        failure-reason)))
+
+  (build-coordinator-send-event
+   build-coordinator
+   'build-setup-failure
+   `((build_id  . ,build-id)
+     (agent_id  . ,agent-id)
+     (report    . ,report-json)))
 
   ;; Trigger build allocation, so that the allocator can handle this setup
   ;; failure
