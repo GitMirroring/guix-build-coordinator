@@ -187,7 +187,14 @@
 
                              current-state-id)))
                         (lambda (key . args)
-                          (backtrace))))
+                          (if (and
+                               (eq? key 'system-error)
+                               (match args
+                                 (("fport_write" "~A" ("Broken pipe") rest ...)
+                                  #t)
+                                 (_ #f)))
+                              #f
+                              (backtrace)))))
                     #:unwind? #t)))
 
              (unless (eq? #f new-state-id)
