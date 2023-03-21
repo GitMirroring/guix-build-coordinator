@@ -25,6 +25,7 @@
   #:use-module (srfi srfi-19)
   #:use-module (srfi srfi-26)
   #:use-module (ice-9 ftw)
+  #:use-module (ice-9 vlist)
   #:use-module (ice-9 match)
   #:use-module (ice-9 rdelim)
   #:use-module (ice-9 format)
@@ -59,6 +60,8 @@
             build-coordinator-metrics-registry
             build-coordinator-allocation-strategy
             build-coordinator-logger
+
+            build-coordinator-listen-for-events
 
             %known-hooks
 
@@ -103,7 +106,9 @@
   (allocation-strategy  build-coordinator-allocation-strategy)
   (allocator-thread     build-coordinator-allocator-thread
                         set-build-coordinator-allocator-thread!)
-  (logger               build-coordinator-logger))
+  (logger               build-coordinator-logger)
+  (events-channel       build-coordinator-events-channel
+                        set-build-coordinator-events-channel!))
 
 (define %known-hooks
   '(build-submitted
@@ -113,6 +118,159 @@
     build-canceled
     build-missing-inputs
     build-submit-outputs))
+
+(define (make-events-channel datastore)
+  (let* ((submission-channel (make-channel))
+         (listener-channels-box (make-atomic-box vlist-null))
+
+         (state
+          (make-atomic-box
+           `((agents . ,(list->vector
+                         (datastore-list-agents datastore))))))
+
+         (buffer-size 10000)
+         (event-buffer (make-vector buffer-size))
+
+         (current-state-id-and-event-buffer-index-box
+          (make-atomic-box (cons 0 -1))))
+
+    (define (spawn-fiber-for-listener callback
+                                      after-state-id
+                                      submission-channel
+                                      listener-channel
+                                      listening-finished-channel)
+      (spawn-fiber
+       (lambda ()
+         (let loop ((last-sent-state-id after-state-id))
+           (let ((new-state-id
+                  (with-exception-handler
+                      (lambda (exn)
+                        (put-message submission-channel
+                                     (list 'remove-listener
+                                           listener-channel))
+
+                        (put-message listening-finished-channel #t)
+
+                        #f)
+                    (lambda ()
+                      (with-throw-handler #t
+                        (lambda ()
+                          (match (atomic-box-ref
+                                  current-state-id-and-event-buffer-index-box)
+                            ((current-state-id . event-buffer-index)
+                             (let ((event-count-to-send
+                                    (- current-state-id last-sent-state-id)))
+                               (for-each
+                                (lambda (index index-state-id)
+                                  (match (vector-ref event-buffer index)
+                                    ((event-state-id event-name data)
+
+                                     (when (not (= event-state-id index-state-id))
+                                       (error "listener behind"))
+
+                                     (callback event-name data))))
+                                (map (lambda (i)
+                                       (modulo i buffer-size))
+                                     (iota event-count-to-send
+                                           (- event-buffer-index
+                                              (- event-count-to-send 1))))
+                                (iota event-count-to-send
+                                      (+ 1 last-sent-state-id))))
+
+                             current-state-id)))
+                        (lambda (key . args)
+                          (backtrace))))
+                    #:unwind? #t)))
+
+             (unless (eq? #f new-state-id)
+               (get-message listener-channel)
+               (loop new-state-id)))))
+       #:parallel? #t))
+
+    (define (store-event event-name data)
+      (match (atomic-box-ref
+              current-state-id-and-event-buffer-index-box)
+        ((current-state-id . event-buffer-index)
+         (let ((new-state-id (+ 1 current-state-id))
+               (new-event-index
+                (modulo
+                 (+ 1 event-buffer-index)
+                 buffer-size)))
+
+           (atomic-box-set! current-state-id-and-event-buffer-index-box
+                            (cons new-state-id
+                                  new-event-index))
+
+           (vector-set! event-buffer
+                        new-event-index
+                        (list new-state-id event-name data))))))
+
+    (spawn-fiber
+     (lambda ()
+       (while #t
+         (match (get-message submission-channel)
+           (('new-listener callback after-state-id
+                           listening-finished-channel)
+
+            (let ((listener-channel (make-channel)))
+              (atomic-box-set!
+               listener-channels-box
+               (vhash-consq listener-channel
+                            #t
+                            (atomic-box-ref listener-channels-box)))
+
+              (spawn-fiber-for-listener callback
+                                        (or after-state-id
+                                            (match (atomic-box-ref
+                                                    current-state-id-and-event-buffer-index-box)
+                                              ((current-state-id . event-buffer-index)
+                                               current-state-id)))
+                                        submission-channel
+                                        listener-channel
+                                        listening-finished-channel)))
+
+           (('remove-listener listener-channel)
+            (atomic-box-set!
+             listener-channels-box
+             (vhash-delq listener-channel
+                         (atomic-box-ref listener-channels-box))))
+
+           ((event-name data)
+            (store-event event-name data)
+
+            (vhash-fold
+             (lambda (listener-channel val res)
+               (spawn-fiber
+                (lambda ()
+                  (put-message listener-channel #t))
+                #:parallel? #t)
+               #f)
+             #f
+             (atomic-box-ref listener-channels-box)))))))
+
+    submission-channel))
+
+(define (build-coordinator-send-event build-coordinator . args)
+  (spawn-fiber
+   (lambda ()
+     (put-message
+      (build-coordinator-events-channel build-coordinator)
+      args))
+   #:parallel? #t))
+
+(define* (build-coordinator-listen-for-events build-coordinator callback
+                                              #:key after-state-id)
+  (let ((listening-finished-channel
+         (make-channel)))
+    (put-message
+     (build-coordinator-events-channel build-coordinator)
+     (list 'new-listener
+           callback
+           after-state-id
+           listening-finished-channel))
+    ;; This is designed to be useful in the controller, so this procedure
+    ;; shouldn't exit until callback has finished being called
+    (get-message listening-finished-channel)))
 
 (define* (make-build-coordinator #:key datastore hooks
                                  (metrics-registry (make-metrics-registry
@@ -265,6 +423,11 @@
              (build-coordinator-datastore build-coordinator))
 
             (spawn-fiber-to-watch-for-deferred-builds build-coordinator)
+
+            (set-build-coordinator-events-channel!
+             build-coordinator
+             (make-events-channel
+              (build-coordinator-datastore build-coordinator)))
 
             ;; Start the agent messaging server
             (match (uri-scheme agent-communication-uri)
