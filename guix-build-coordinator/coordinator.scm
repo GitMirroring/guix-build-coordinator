@@ -40,6 +40,7 @@
   #:use-module (gcrypt random)
   #:use-module (fibers)
   #:use-module (fibers channels)
+  #:use-module (fibers scheduler)
   #:use-module (fibers conditions)
   #:use-module (prometheus)
   #:use-module (guix derivations)
@@ -112,7 +113,9 @@
   (events-channel       build-coordinator-events-channel
                         set-build-coordinator-events-channel!)
   (get-state-id         build-coordinator-get-state-id-proc
-                        set-build-coordinator-get-state-id-proc!))
+                        set-build-coordinator-get-state-id-proc!)
+  (scheduler            build-coordinator-scheduler
+                        set-build-coordinator-scheduler!))
 
 (define %known-hooks
   '(build-submitted
@@ -257,12 +260,16 @@
             get-state-id)))
 
 (define (build-coordinator-send-event build-coordinator . args)
-  (spawn-fiber
-   (lambda ()
-     (put-message
-      (build-coordinator-events-channel build-coordinator)
-      args))
-   #:parallel? #t))
+  (and=>
+   (build-coordinator-scheduler build-coordinator)
+   (lambda (scheduler)
+     (spawn-fiber
+      (lambda ()
+        (put-message
+         (build-coordinator-events-channel build-coordinator)
+         args))
+      scheduler
+      #:parallel? #t))))
 
 (define* (build-coordinator-listen-for-events build-coordinator callback
                                               #:key after-state-id)
@@ -432,6 +439,9 @@
              (build-coordinator-datastore build-coordinator))
 
             (spawn-fiber-to-watch-for-deferred-builds build-coordinator)
+
+            (set-build-coordinator-scheduler! build-coordinator
+                                              (current-scheduler))
 
             (let ((events-channel
                    get-state-id
