@@ -129,8 +129,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
          #:headers (append extra-headers
                            '((content-type . (application/json))
                              (vary . (accept)))))
-        (lambda (port)
-          (scm->json json port))))
+        (scm->json-string json)))
 
 (define* (render-text text #:key (extra-headers '())
                       (code 200))
@@ -139,8 +138,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
          #:headers (append extra-headers
                            '((content-type . (text/plain))
                              (vary . (accept)))))
-        (lambda (port)
-          (display text port))))
+        text))
 
 (define (no-content)
   (list (build-response #:code 204)

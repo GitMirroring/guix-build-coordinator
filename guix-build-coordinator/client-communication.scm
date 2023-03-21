@@ -543,8 +543,7 @@
          #:headers (append extra-headers
                            '((content-type . (application/json))
                              (vary . (accept)))))
-        (lambda (port)
-          (scm->json json port))))
+        (scm->json-string json)))
 
 (define* (send-request coordinator-uri
                        method
