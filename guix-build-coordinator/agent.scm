@@ -448,9 +448,9 @@
 
     (let ((details (submit-status coordinator-interface
                                   'idle
-                                  #:log (build-log-procedure
-                                         lgr
-                                         (assoc-ref build "uuid")))))
+                                  #:1min-load-average
+                                  (get-load-average #:period 1)
+                                  #:log (build-log-procedure lgr))))
       (for-each
        (lambda (job-args)
          (process-job-with-queue job-args))
@@ -475,6 +475,29 @@
              (unless (eof-object? line)
                (display-info)
                (loop (get-line (current-input-port))))))))
+
+      (unless (running-on-the-hurd?)
+        (call-with-new-thread
+         (lambda ()
+           (set-thread-name "gbc submit status")
+
+           (while #t
+             (with-exception-handler
+                 (lambda (exn)
+                   (log-msg lgr 'WARN "exception submitting status: " exn))
+               (lambda ()
+                 (submit-status coordinator-interface
+                                (if (= (+ (count-jobs)
+                                          (count-post-build-jobs))
+                                       0)
+                                    'idle
+                                    'active)
+                                #:1min-load-average
+                                (get-load-average #:period 1)
+                                #:log (build-log-procedure lgr)))
+               #:unwind? #t)
+
+             (sleep 30)))))
 
       (while #t
         (let ((current-threads (count-threads))

@@ -258,13 +258,17 @@
                 .
                 args)
   (apply
-   (lambda* (status #:key (log default-log))
+   (lambda* (status #:key 1min-load-average (log default-log))
      (coordinator-http-request
       log
       interface
       (string-append "/agent/" (slot-ref interface 'agent-uuid))
       #:method 'PUT                     ; TODO Should be PATCH
-      #:body `((status . ,status))))
+      #:body `((status . ,status)
+               ,@(if 1min-load-average
+                     `((load_average
+                        . ((1 . ,1min-load-average))))
+                     '()))))
    args))
 
 (define-method (submit-output
