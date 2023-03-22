@@ -510,6 +510,11 @@
                                   (last_status_update
                                    . ,(datastore-find-agent-status datastore
                                                                    agent-id))
+                                  (requested_systems
+                                   . ,(list->vector
+                                       (datastore-agent-requested-systems
+                                        datastore
+                                        agent-id)))
                                   (builds
                                    . ,(list->vector
                                        (datastore-list-agent-builds
