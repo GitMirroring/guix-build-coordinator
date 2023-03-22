@@ -517,9 +517,15 @@
                                         agent-id)))
                                   (builds
                                    . ,(list->vector
-                                       (datastore-list-agent-builds
-                                        datastore
-                                        (assq-ref agent-details 'uuid)))))))
+                                       (map
+                                        (lambda (build)
+                                          `(,@build
+                                            (tags . ,(datastore-fetch-build-tags
+                                                      datastore
+                                                      (assq-ref build 'uuid)))))
+                                        (datastore-list-agent-builds
+                                         datastore
+                                         (assq-ref agent-details 'uuid))))))))
                             (datastore-list-agents datastore)))))))))
       (('GET "events")
        (list (build-response
