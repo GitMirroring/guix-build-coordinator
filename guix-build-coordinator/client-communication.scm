@@ -522,6 +522,17 @@
                                      . ((count . ,(or (assoc-ref allocation-plan-counts
                                                                  agent-id)
                                                       0))))
+                                    (tags
+                                     . ,(list->vector
+                                         (map
+                                          (match-lambda
+                                            ((key . value)
+                                             `((key   . ,key)
+                                               (value . ,value))))
+                                          (vector->list
+                                           (datastore-fetch-agent-tags
+                                            datastore
+                                            agent-id)))))
                                     (builds
                                      . ,(list->vector
                                          (map
