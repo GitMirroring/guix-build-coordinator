@@ -504,12 +504,17 @@
              (agents   . ,(list->vector
                            (map
                             (lambda (agent-details)
-                              `(,@agent-details
-                                (builds
-                                 . ,(list->vector
-                                     (datastore-list-agent-builds
-                                      datastore
-                                      (assq-ref agent-details 'uuid))))))
+                              (let ((agent-id
+                                     (assq-ref agent-details 'uuid)))
+                                `(,@agent-details
+                                  (last_status_update
+                                   . ,(datastore-find-agent-status datastore
+                                                                   agent-id))
+                                  (builds
+                                   . ,(list->vector
+                                       (datastore-list-agent-builds
+                                        datastore
+                                        (assq-ref agent-details 'uuid)))))))
                             (datastore-list-agents datastore)))))))))
       (('GET "events")
        (list (build-response

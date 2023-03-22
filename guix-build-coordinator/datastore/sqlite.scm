@@ -56,6 +56,7 @@
             datastore-new-agent
             datastore-list-agents
             datastore-set-agent-active
+            datastore-find-agent-status
             datastore-update-agent-status
             datastore-find-agent
             datastore-find-agent-by-name
@@ -675,6 +676,33 @@ UPDATE agents SET active = :active WHERE id = :uuid"
        (sqlite-step statement)
        (sqlite-finalize statement))))
   active?)
+
+(define-method (datastore-find-agent-status
+                (datastore <sqlite-datastore>)
+                agent-id)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT status, load_average_1min
+FROM agent_status
+WHERE agent_id = :agent_id"
+             #:cache? #t)))
+
+       (sqlite-bind-arguments
+        statement
+        #:agent_id agent-id)
+
+       (match (sqlite-step statement)
+         (#(status 1min_load_average)
+          (sqlite-reset statement)
+
+          `((status            . ,status)
+            (1min_load_average . ,1min_load_average)))
+         (_ #f))))))
 
 (define-method (datastore-update-agent-status
                 (datastore <sqlite-datastore>)
