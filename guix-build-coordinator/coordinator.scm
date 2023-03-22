@@ -79,6 +79,7 @@
             new-agent
             new-agent-password
             set-agent-active
+            update-agent-status
             fetch-builds
             agent-details
             trigger-build-allocation
@@ -802,6 +803,14 @@
                               agent-uuid
                               active?)
   (trigger-build-allocation coordinator))
+
+(define (update-agent-status coordinator agent-uuid
+                             status 1min-load-average)
+  (datastore-update-agent-status
+   (build-coordinator-datastore coordinator)
+   agent-uuid
+   status
+   1min-load-average))
 
 (define (trigger-build-allocation build-coordinator)
   ((build-coordinator-allocator-thread build-coordinator)))

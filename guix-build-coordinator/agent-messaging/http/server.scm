@@ -249,7 +249,15 @@ port. Also, the port used can be changed by passing the --port option.\n"
       (('PUT "agent" uuid)
        (if (authenticated? uuid request)
            (begin
-             ;; TODO Update status
+             (let* ((json-body (json-string->scm (utf8->string body)))
+                    (status (assoc-ref json-body "status"))
+                    (1min-load-average (and=> (assoc-ref json-body "load_average")
+                                              (lambda (load-average)
+                                                (assoc-ref load-average 1)))))
+
+               (update-agent-status build-coordinator uuid
+                                    status 1min-load-average))
+
              (render-json
               (agent-details datastore uuid)))
            (render-json

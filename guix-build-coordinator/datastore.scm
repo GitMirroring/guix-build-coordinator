@@ -23,6 +23,7 @@
 (re-export datastore-new-agent)
 (re-export datastore-list-agents)
 (re-export datastore-set-agent-active)
+(re-export datastore-update-agent-status)
 (re-export datastore-find-agent)
 (re-export datastore-find-agent-by-name)
 (re-export datastore-insert-dynamic-auth-token)
