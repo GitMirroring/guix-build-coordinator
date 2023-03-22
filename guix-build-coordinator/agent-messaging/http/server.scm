@@ -253,7 +253,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                     (status (assoc-ref json-body "status"))
                     (1min-load-average (and=> (assoc-ref json-body "load_average")
                                               (lambda (load-average)
-                                                (assoc-ref load-average 1)))))
+                                                (assoc-ref load-average "1")))))
 
                (update-agent-status build-coordinator uuid
                                     status 1min-load-average))

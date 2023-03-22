@@ -267,7 +267,7 @@
       #:body `((status . ,status)
                ,@(if 1min-load-average
                      `((load_average
-                        . ((1 . ,1min-load-average))))
+                        . (("1" . ,1min-load-average))))
                      '()))))
    args))
 
