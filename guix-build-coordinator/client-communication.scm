@@ -527,9 +527,17 @@
                                          (map
                                           (lambda (build)
                                             `(,@build
-                                              (tags . ,(datastore-fetch-build-tags
-                                                        datastore
-                                                        (assq-ref build 'uuid)))))
+                                              (tags
+                                               . ,(list->vector
+                                                   (map
+                                                    (match-lambda
+                                                      ((key . value)
+                                                       `((key   . ,key)
+                                                         (value . ,value))))
+                                                    (vector->list
+                                                     (datastore-fetch-build-tags
+                                                      datastore
+                                                      (assq-ref build 'uuid))))))))
                                           (datastore-list-agent-builds
                                            datastore
                                            (assq-ref agent-details 'uuid))))))))
