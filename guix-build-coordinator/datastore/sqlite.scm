@@ -687,7 +687,7 @@ UPDATE agents SET active = :active WHERE id = :uuid"
             (sqlite-prepare
              db
              "
-SELECT status, load_average_1min
+SELECT status, load_average_1min, timestamp
 FROM agent_status
 WHERE agent_id = :agent_id"
              #:cache? #t)))
@@ -697,11 +697,12 @@ WHERE agent_id = :agent_id"
         #:agent_id agent-id)
 
        (match (sqlite-step statement)
-         (#(status 1min_load_average)
+         (#(status 1min_load_average timestamp)
           (sqlite-reset statement)
 
           `((status            . ,status)
-            (1min_load_average . ,1min_load_average)))
+            (1min_load_average . ,1min_load_average)
+            (timestamp         . ,timestamp)))
          (_ #f))))))
 
 (define-method (datastore-update-agent-status
