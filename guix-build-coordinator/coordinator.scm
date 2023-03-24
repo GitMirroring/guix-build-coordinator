@@ -805,12 +805,14 @@
   (trigger-build-allocation coordinator))
 
 (define (update-agent-status coordinator agent-uuid
-                             status 1min-load-average)
+                             status 1min-load-average
+                             processor-count)
   (datastore-update-agent-status
    (build-coordinator-datastore coordinator)
    agent-uuid
    status
-   1min-load-average))
+   1min-load-average
+   processor-count))
 
 (define (trigger-build-allocation build-coordinator)
   ((build-coordinator-allocator-thread build-coordinator)))

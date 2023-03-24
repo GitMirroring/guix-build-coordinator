@@ -42,3 +42,4 @@ derivation_output_details 2022-07-07T18:12:27Z Chris <chris@felis> # Add derivat
 build_counts 2022-10-28T09:36:25Z Chris <chris@felis> # Add builds_counts
 build_results_counts 2022-10-28T09:36:35Z Chris <chris@felis> # Add build_results_counts
 replace_agent_status 2023-03-22T14:17:35Z Chris <chris@felis> # Replace agent_status
+agent_status_add_processor_count 2023-03-24T09:28:47Z Chris <chris@felis> # Add agent_status.processor_count

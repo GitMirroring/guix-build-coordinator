@@ -264,7 +264,8 @@
       interface
       (string-append "/agent/" (slot-ref interface 'agent-uuid))
       #:method 'PUT                     ; TODO Should be PATCH
-      #:body `((status . ,status)
+      #:body `((status          . ,status)
+               (processor_count . ,(current-processor-count))
                ,@(if 1min-load-average
                      `((load_average
                         . (("1" . ,1min-load-average))))
