@@ -817,7 +817,16 @@
    agent-uuid
    status
    1min-load-average
-   processor-count))
+   processor-count)
+
+  (build-coordinator-send-event
+   coordinator
+   "agent-status-update"
+   `((agent_id . ,agent-uuid)
+     (status   . ,status)
+     (load_average
+      . ((1 . ,1min-load-average)))
+     (processor_count . ,processor-count))))
 
 (define (trigger-build-allocation build-coordinator)
   ((build-coordinator-allocator-thread build-coordinator)))
