@@ -1213,41 +1213,50 @@
           (when update-made
             (trigger-build-allocation build-coordinator)))
 
-        (map (lambda (build)
-               (define submit-outputs?
-                 (with-exception-handler
-                     (lambda (exn)
-                       (log-msg (build-coordinator-logger build-coordinator)
-                                'CRITICAL
-                                "build-submit-outputs hook raised exception: "
-                                exn))
-                   (lambda ()
-                     (with-throw-handler #t
-                       (lambda ()
-                         (let ((hook-result
-                                (call-with-delay-logging
-                                 (lambda ()
-                                   (build-submit-outputs-hook
-                                    build-coordinator
-                                    (assq-ref build 'uuid))))))
-                           (if (boolean? hook-result)
-                               hook-result
-                               (begin
-                                 (log-msg
-                                  (build-coordinator-logger build-coordinator)
-                                  'CRITICAL
-                                  "build-submit-outputs hook returned non boolean: "
-                                  hook-result)
-                                 #t))))
-                       (lambda (key . args)
-                         (backtrace))))
-                   #:unwind? #t))
+        (let ((builds
+               (get-builds)))
 
-               `(,@build
-                 ;; TODO This needs reconsidering when things having been built in
-                 ;; the past doesn't necessarily mean they're still available.
-                 (submit_outputs . ,submit-outputs?)))
-             (get-builds)))))))
+          (build-coordinator-send-event
+           build-coordinator
+           "agent-builds-allocated"
+           `((agent_id . ,agent)
+             (builds   . ,(list->vector builds))))
+
+          (map (lambda (build)
+                 (define submit-outputs?
+                   (with-exception-handler
+                       (lambda (exn)
+                         (log-msg (build-coordinator-logger build-coordinator)
+                                  'CRITICAL
+                                  "build-submit-outputs hook raised exception: "
+                                  exn))
+                     (lambda ()
+                       (with-throw-handler #t
+                         (lambda ()
+                           (let ((hook-result
+                                  (call-with-delay-logging
+                                   (lambda ()
+                                     (build-submit-outputs-hook
+                                      build-coordinator
+                                      (assq-ref build 'uuid))))))
+                             (if (boolean? hook-result)
+                                 hook-result
+                                 (begin
+                                   (log-msg
+                                    (build-coordinator-logger build-coordinator)
+                                    'CRITICAL
+                                    "build-submit-outputs hook returned non boolean: "
+                                    hook-result)
+                                   #t))))
+                         (lambda (key . args)
+                           (backtrace))))
+                     #:unwind? #t))
+
+                 `(,@build
+                   ;; TODO This needs reconsidering when things having been built in
+                   ;; the past doesn't necessarily mean they're still available.
+                   (submit_outputs . ,submit-outputs?)))
+               builds)))))))
 
 (define (agent-details datastore agent-id)
   (let ((agent (datastore-find-agent datastore agent-id))
