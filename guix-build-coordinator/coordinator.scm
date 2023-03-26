@@ -677,7 +677,14 @@
               `((id          . ,build-id)
                 (derivation  . ,derivation-file)
                 (priority    . ,priority)
-                (tags        . ,tags)
+                (tags
+                 . ,(list->vector
+                     (map
+                      (match-lambda
+                        ((key . value)
+                         `((key   . ,key)
+                           (value . ,value))))
+                      tags)))
                 (defer_until . ,defer-until)))
 
              (trigger-build-allocation build-coordinator)
