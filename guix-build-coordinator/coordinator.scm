@@ -1220,7 +1220,22 @@
            build-coordinator
            "agent-builds-allocated"
            `((agent_id . ,agent)
-             (builds   . ,(list->vector builds))))
+             (builds   . ,(list->vector
+                           (map
+                            (lambda (build)
+                              `(,@build
+                                (tags
+                                 . ,(list->vector
+                                     (map
+                                      (match-lambda
+                                        ((key . value)
+                                         `((key   . ,key)
+                                           (value . ,value))))
+                                      (vector->list
+                                       (datastore-fetch-build-tags
+                                        datastore
+                                        (assq-ref build 'uuid))))))))
+                            builds)))))
 
           (map (lambda (build)
                  (define submit-outputs?
