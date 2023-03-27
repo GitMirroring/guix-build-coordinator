@@ -684,7 +684,9 @@
                         ((key . value)
                          `((key   . ,key)
                            (value . ,value))))
-                      tags)))
+                      (if (vector? tags)
+                          (vector->list tags)
+                          tags))))
                 (defer_until . ,defer-until)))
 
              (trigger-build-allocation build-coordinator)
