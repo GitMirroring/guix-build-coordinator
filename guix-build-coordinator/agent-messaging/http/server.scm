@@ -80,12 +80,17 @@ if there was no request body."
     (get-gc-metrics-updater
      (build-coordinator-metrics-registry build-coordinator)))
 
+  (define guix-memory-metrics-updater
+    (get-guix-memory-metrics-updater
+     (build-coordinator-metrics-registry build-coordinator)))
+
   (define datastore-metrics-updater
     (base-datastore-metrics-updater build-coordinator))
 
   (define (update-managed-metrics!)
     (call-with-delay-logging datastore-metrics-updater)
-    (call-with-delay-logging gc-metrics-updater))
+    (call-with-delay-logging gc-metrics-updater)
+    (call-with-delay-logging guix-memory-metrics-updater))
 
   (call-with-error-handling
    (lambda ()

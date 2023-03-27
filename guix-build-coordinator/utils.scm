@@ -93,6 +93,7 @@
             running-on-the-hurd?
 
             get-gc-metrics-updater
+            get-guix-memory-metrics-updater
 
             check-locale!))
 
@@ -1223,6 +1224,41 @@ again."
           (let ((value (assq-ref stats name)))
             (metric-set metric value))))
        metrics))))
+
+(define (get-guix-memory-metrics-updater registry)
+  (define %memoization-tables
+    (@@ (guix memoization) %memoization-tables))
+
+  (define memoization-table-entry-count-metric
+    (make-gauge-metric
+     registry "guix_memoization_table_entry_count"
+     #:labels '(procedure)))
+
+  (define %derivation-cache
+    (@@ (guix derivations) %derivation-cache))
+
+  (define derivation-cache-entry-count-metric
+    (make-gauge-metric
+     registry "guix_derivation_cache_entry_count"))
+
+  (lambda ()
+    (metric-set
+     derivation-cache-entry-count-metric
+     ;; hash-count doesn't work for weak tables?
+     (hash-fold (lambda (k v result)
+                  (+ 1 result))
+                0
+                %derivation-cache))
+
+    (hash-for-each
+     (lambda (proc table)
+       (metric-set
+        memoization-table-entry-count-metric
+        (hash-count (const #t) table)
+        #:label-values `((procedure . ,(simple-format
+                                        #f "~A"
+                                        proc)))))
+     %memoization-tables)))
 
 (define (check-locale!)
   (with-exception-handler
