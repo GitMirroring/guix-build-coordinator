@@ -998,7 +998,8 @@
         (lambda (exn)
           (metric-increment failure-counter-metric
                             #:label-values
-                            `((event . ,event))))
+                            `((event . ,event)))
+          (sleep 10))
       (lambda ()
         (log-msg (build-coordinator-logger build-coordinator)
                  'DEBUG
@@ -1066,8 +1067,7 @@
                                               wait-timeout-seconds)))
                  (((id event arguments))
                   (process-event id event arguments handler)))))
-           #:unwind? #t)
-         (sleep 10)))))
+           #:unwind? #t)))))
 
   (define (work-queue-process-events mtx condvar event-name handler thread-count)
     (let-values (((process-job count-jobs
