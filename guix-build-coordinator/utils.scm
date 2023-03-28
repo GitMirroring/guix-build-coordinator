@@ -1145,9 +1145,6 @@ References: ~a~%"
 
     (values process-job count-jobs count-threads list-jobs)))
 
-(define %random-state
-  (seed->random-state (+ (ash (cdr (gettimeofday)) 32) (getpid))))
-
 ;; copied from (guix scripts substitute)
 (define-syntax-rule (with-timeout duration handler body ...)
   "Run BODY; when DURATION seconds have expired, call HANDLER, and run BODY
