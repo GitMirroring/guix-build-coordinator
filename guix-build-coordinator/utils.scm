@@ -1293,6 +1293,22 @@ References: ~a~%"
              (let ((idle-threads (hash-count (lambda (index val)
                                                (eq? #f val))
                                              running-job-args)))
+
+               (let ((thread-info
+                      (hash-fold
+                       (lambda (k v result)
+                         (string-append
+                          result
+                          (simple-format #f " ~A: ~A" k v)))
+                       ""
+                       running-job-args)))
+                 (unless (string-null? thread-info)
+                   (display
+                    (string-append
+                     (simple-format #f "~A thread pool: " name)
+                     thread-info
+                     "\n\n"))))
+
                (when (= 0 idle-threads)
                  (start-new-threads-if-necessary (get-thread-count))))
 
