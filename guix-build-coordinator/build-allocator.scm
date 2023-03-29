@@ -446,7 +446,7 @@
 (define* (derivation-ordered-build-allocation-strategy
           datastore
           #:key
-          (planned-builds-for-agent-limit 1024)
+          (planned-builds-for-agent-limit 256)
           (builds-created-after #f) ;; "datetime('now', '-60 days')")
           metrics-registry)
   (define (log . args)
