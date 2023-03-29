@@ -996,6 +996,10 @@
   (define (process-event id event arguments handler)
     (with-exception-handler
         (lambda (exn)
+          (log-msg
+           (build-coordinator-logger build-coordinator)
+           'ERROR
+           "process-event " event " (" id ") exception: " exn)
           (metric-increment failure-counter-metric
                             #:label-values
                             `((event . ,event)))
@@ -1016,7 +1020,7 @@
           (lambda args
             (apply log-msg (build-coordinator-logger build-coordinator)
                    'ERROR
-                   "error running " event " hook: "
+                   "error running " event " (" id ") hook: "
                    args)
             (backtrace)))
         (log-msg (build-coordinator-logger build-coordinator)
