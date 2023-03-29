@@ -1076,11 +1076,13 @@
     (let-values (((pool-mutex job-available count-threads list-jobs)
                   (create-thread-pool
                    (lambda ()
-                     (length
-                      (datastore-list-unprocessed-hook-events
-                       datastore
-                       event-name
-                       thread-count)))
+                     (max
+                      1
+                      (length
+                       (datastore-list-unprocessed-hook-events
+                        datastore
+                        event-name
+                        thread-count))))
                    (lambda (running-jobs)
                      (let* ((in-progress-ids
                              (map car running-jobs))
