@@ -1176,18 +1176,17 @@ References: ~a~%"
     (define (thread-process-job job-args)
       (with-exception-handler
           (lambda (exn)
-            (simple-format (current-error-port)
-                           "job raised exception: ~A\n"
-                           job-args))
+            (with-exception-handler
+                (lambda _
+                  #f)
+              (lambda ()
+                ;; Logging may raise an exception, so try and just keep going.
+                (simple-format (current-error-port)
+                               "job raised exception: ~A\n"
+                               job-args))
+              #:unwind? #t))
         (lambda ()
-          (with-throw-handler #t
-            (lambda ()
-              (apply proc job-args))
-            (lambda (key . args)
-              (simple-format (current-error-port)
-                             "exception when handling job: ~A ~A\n"
-                             key args)
-              (backtrace))))
+          (apply proc job-args))
         #:unwind? #t))
 
     (define (start-thread thread-index)
