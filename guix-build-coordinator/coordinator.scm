@@ -1022,7 +1022,10 @@
                    'ERROR
                    "error running " event " (" id ") hook: "
                    args)
-            (backtrace)))
+            ;; TODO: This seems to be causing the threads to get stuck and use
+            ;; excessive amounts of memory :(
+            ;; (backtrace)
+            ))
         (log-msg (build-coordinator-logger build-coordinator)
                  'DEBUG
                  event " handler finished")
