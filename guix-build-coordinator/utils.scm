@@ -96,7 +96,9 @@
             get-gc-metrics-updater
             get-guix-memory-metrics-updater
 
-            check-locale!))
+            check-locale!
+
+            core-guile-sleep))
 
 (eval-when (eval load compile)
   (begin
@@ -1467,3 +1469,6 @@ falling back to en_US.utf8\n"
     (lambda _
       (setlocale LC_ALL ""))
     #:unwind? #t))
+
+(define core-guile-sleep
+  sleep)

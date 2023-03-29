@@ -1003,7 +1003,7 @@
           (metric-increment failure-counter-metric
                             #:label-values
                             `((event . ,event)))
-          (sleep 10))
+          (core-guile-sleep 10))
       (lambda ()
         (log-msg (build-coordinator-logger build-coordinator)
                  'DEBUG
@@ -1056,7 +1056,7 @@
                        ;; the hook processing thread crashing, also raises
                        ;; an exception, so just try and sleep and hope
                        ;; things go better next time
-                       (sleep 10))
+                       (core-guile-sleep 10))
                    (lambda ()
                      (log-msg (build-coordinator-logger build-coordinator)
                               'CRITICAL
