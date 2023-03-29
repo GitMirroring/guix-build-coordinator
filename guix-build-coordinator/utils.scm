@@ -1290,32 +1290,40 @@ References: ~a~%"
          (lambda ()
            (lock-mutex pool-mutex)
            (while #t
-             (let ((idle-threads (hash-count (lambda (index val)
-                                               (eq? #f val))
-                                             running-job-args)))
+             (with-exception-handler
+                 (lambda _
+                   ;; Things are going really wrong, we probably can't even
+                   ;; log without risking another exception, so just sleep and
+                   ;; try again.
+                   (sleep 10))
+               (lambda ()
+                 (let ((idle-threads (hash-count (lambda (index val)
+                                                   (eq? #f val))
+                                                 running-job-args)))
 
-               (let ((thread-info
-                      (hash-fold
-                       (lambda (k v result)
-                         (string-append
-                          result
-                          (simple-format #f " ~A: ~A" k v)))
-                       ""
-                       running-job-args)))
-                 (unless (string-null? thread-info)
-                   (display
-                    (string-append
-                     (simple-format #f "~A thread pool: " name)
-                     thread-info
-                     "\n\n"))))
+                   (let ((thread-info
+                          (hash-fold
+                           (lambda (k v result)
+                             (string-append
+                              result
+                              (simple-format #f " ~A: ~A" k v)))
+                           ""
+                           running-job-args)))
+                     (unless (string-null? thread-info)
+                       (display
+                        (string-append
+                         (simple-format #f "~A thread pool: " name)
+                         thread-info
+                         "\n\n"))))
 
-               (when (= 0 idle-threads)
-                 (start-new-threads-if-necessary (get-thread-count))))
+                   (when (= 0 idle-threads)
+                     (start-new-threads-if-necessary (get-thread-count))))
 
-             (wait-condition-variable
-              job-available
-              pool-mutex
-              (+ 15 (time-second (current-time)))))))
+                 (wait-condition-variable
+                  job-available
+                  pool-mutex
+                  (+ 15 (time-second (current-time)))))
+               #:unwind? #t))))
 
         (start-new-threads-if-necessary (get-thread-count)))
 
