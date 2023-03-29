@@ -42,15 +42,13 @@
 
   (let*-values
       (((response body)
-        (with-timeout 30 ; 30 seconds
-          (raise-exception
-           (make-exception-with-message
-            "timeout making guix-data-service request"))
-          (http-post target-url
-                     #:body body
-                     ;; Guile doesn't treat JSON as text, so decode the
-                     ;; body manually
-                     #:decode-body? #f)))
+        (with-port-timeouts
+         (lambda ()
+           (http-post target-url
+                      #:body body
+                      ;; Guile doesn't treat JSON as text, so decode the
+                      ;; body manually
+                      #:decode-body? #f))))
        ((code)
         (response-code response)))
     (unless (and (>= code 200)
