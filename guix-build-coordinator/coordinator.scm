@@ -915,7 +915,14 @@
                    (allocate-builds build-coordinator)
                    (metric-increment success-counter-metric))
                  (lambda (key . args)
-                   (backtrace)))
+                   (simple-format
+                    (current-error-port)
+                    "error in build allocator thread: ~A ~A\n"
+                    key
+                    args)
+                   ;; TODO This seems to cause memory issues
+                   ;;(backtrace)
+                   ))
                (datastore-optimize
                 (build-coordinator-datastore build-coordinator)))
              #:unwind? #t))
