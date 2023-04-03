@@ -554,24 +554,37 @@
                                            (assq-ref agent-details 'uuid))))))))
                               (datastore-list-agents datastore))))))))))
       (('GET "events")
-       (list (build-response
-              #:code 200
-              #:headers '((content-type . (text/event-stream))))
-             (lambda (port)
-               (build-coordinator-listen-for-events
-                build-coordinator
-                (lambda (event-name data)
-                  (display
-                   (simple-format #f "event: ~A\ndata: ~A\n\n"
-                                  event-name
-                                  (scm->json-string data))
-                   port)
-                  (force-output port)
-                  ;; TODO because the chunked output port doesn't call
-                  ;; force-output on the underlying port, do that here. We
-                  ;; want this event to be sent now, rather than when some
-                  ;; buffer fills up.
-                  (force-output (request-port request)))))))
+       (let ((headers (request-headers request)))
+         (list (build-response
+                #:code 200
+                #:headers '((content-type . (text/event-stream))))
+               (lambda (port)
+                 (build-coordinator-listen-for-events
+                  build-coordinator
+                  (lambda (state-id event-name data)
+                    (display
+                     (simple-format #f "id: ~A\nevent: ~A\ndata: ~A\n\n"
+                                    state-id
+                                    event-name
+                                    (scm->json-string data))
+                     port)
+                    (force-output port)
+                    ;; TODO because the chunked output port doesn't call
+                    ;; force-output on the underlying port, do that here. We
+                    ;; want this event to be sent now, rather than when some
+                    ;; buffer fills up.
+                    (force-output (request-port request)))
+                  #:after-state-id
+                  (with-exception-handler
+                      (lambda (exn)
+                        (simple-format
+                         (current-error-port)
+                         "error: when processing Last-Event-ID header value: ~A\n"
+                         (assoc-ref headers 'last-event-id)))
+                    (lambda ()
+                      (and=> (assoc-ref headers 'last-event-id)
+                             string->number))
+                    #:unwind? #t))))))
       (_
        (render-json
         "not-found"

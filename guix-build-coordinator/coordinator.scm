@@ -178,7 +178,7 @@
                                      (when (not (= event-state-id index-state-id))
                                        (error "listener behind"))
 
-                                     (callback event-name data))))
+                                     (callback event-state-id event-name data))))
                                 (map (lambda (i)
                                        (modulo i buffer-size))
                                      (iota event-count-to-send
@@ -226,10 +226,20 @@
      (lambda ()
        (while #t
          (match (get-message submission-channel)
-           (('new-listener callback after-state-id
+           (('new-listener callback requested-after-state-id
                            listening-finished-channel)
 
-            (let ((listener-channel (make-channel)))
+            (let ((listener-channel (make-channel))
+                  (after-state-id
+                   (match (atomic-box-ref
+                           current-state-id-and-event-buffer-index-box)
+                     ((current-state-id . event-buffer-index)
+                      (if requested-after-state-id
+                          (if (> requested-after-state-id
+                                 current-state-id)
+                              current-state-id
+                              requested-after-state-id)
+                          current-state-id)))))
               (atomic-box-set!
                listener-channels-box
                (vhash-consq listener-channel
@@ -237,11 +247,7 @@
                             (atomic-box-ref listener-channels-box)))
 
               (spawn-fiber-for-listener callback
-                                        (or after-state-id
-                                            (match (atomic-box-ref
-                                                    current-state-id-and-event-buffer-index-box)
-                                              ((current-state-id . event-buffer-index)
-                                               current-state-id)))
+                                        after-state-id
                                         submission-channel
                                         listener-channel
                                         listening-finished-channel)))
