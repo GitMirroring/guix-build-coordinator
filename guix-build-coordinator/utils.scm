@@ -968,7 +968,8 @@ References: ~a~%"
                             #:key thread-start-delay
                             (thread-stop-delay
                              (make-time time-duration 0 0))
-                            (name "unnamed"))
+                            (name "unnamed")
+                            priority<?)
   (let ((queue (make-q))
         (queue-mutex (make-mutex))
         (job-available (make-condition-variable))
@@ -988,11 +989,24 @@ References: ~a~%"
        (else
         thread-count-parameter)))
 
-    (define (process-job . args)
-      (with-mutex queue-mutex
-        (enq! queue args)
-        (start-new-threads-if-necessary (get-thread-count))
-        (signal-condition-variable job-available)))
+    (define process-job
+      (if priority<?
+          (lambda* (args #:key priority)
+            (with-mutex queue-mutex
+              (enq! queue (cons priority args))
+              (stable-sort! (car queue)
+                            (lambda (a b)
+                              (priority<?
+                               (car a)
+                               (car b))))
+              (sync-q! queue)
+              (start-new-threads-if-necessary (get-thread-count))
+              (signal-condition-variable job-available)))
+          (lambda args
+            (with-mutex queue-mutex
+              (enq! queue args)
+              (start-new-threads-if-necessary (get-thread-count))
+              (signal-condition-variable job-available)))))
 
     (define (count-threads)
       (with-mutex queue-mutex
@@ -1007,11 +1021,12 @@ References: ~a~%"
 
     (define (list-jobs)
       (with-mutex queue-mutex
-        (append (list-copy
-                 (car queue))
+        (append (if priority<?
+                    (map cdr (car queue))
+                    (list-copy (car queue)))
                 (hash-fold (lambda (key val result)
-                             (or (and val
-                                      (cons val result))
+                             (if val
+                                 (cons val result)
                                  result))
                            '()
                            running-job-args))))
@@ -1080,9 +1095,13 @@ References: ~a~%"
                               ;; the job in the mean time
                               (if (q-empty? queue)
                                   #f
-                                  (deq! queue))
+                                  (if priority<?
+                                      (cdr (deq! queue))
+                                      (deq! queue)))
                               #f)
-                          (deq! queue))))
+                          (if priority<?
+                              (cdr (deq! queue))
+                              (deq! queue)))))
 
                  (if job-args
                      (begin
