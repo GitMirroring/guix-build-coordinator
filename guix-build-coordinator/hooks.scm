@@ -104,6 +104,9 @@
     (define (process-referenced-derivation-source-files drv-name)
       (with-store store
         (unless (valid-path? store drv-name)
+          (set-store-connection-timeout store)
+
+          ;; TODO This isn't ideal as it can be blocked by GC
           (substitute-derivation drv-name
                                  #:substitute-urls
                                  derivation-substitute-urls))
