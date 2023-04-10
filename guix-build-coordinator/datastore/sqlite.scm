@@ -3305,7 +3305,7 @@ INSERT INTO build_allocation_agent_requested_systems (agent_id, system_id) VALUE
              db
              ;; This needs to guard against the plan being out of date
              "
-SELECT builds.uuid, derivations.id, derivations.name
+SELECT builds.uuid, derivations.id, derivations.name, builds.priority
 FROM builds
 INNER JOIN build_allocation_plan
   ON builds.id = build_allocation_plan.build_id
@@ -3342,7 +3342,7 @@ WHERE build_derivation_outputs.derivation_id = :derivation_id
          (let loop ((build-details (sqlite-step statement)))
            (match build-details
              (#f #f)
-             (#(uuid derivation-id derivation-name)
+             (#(uuid derivation-id derivation-name priority)
 
               (sqlite-bind-arguments output-conflicts-statement
                                      #:agent_id agent-id
@@ -3354,7 +3354,8 @@ WHERE build_derivation_outputs.derivation_id = :derivation_id
                 (if (eq? #f result)
                     `((uuid . ,uuid)
                       ;; TODO Change this to derivation_name
-                      (derivation-name . ,derivation-name))
+                      (derivation-name . ,derivation-name)
+                      (priority . ,priority))
                     (loop (sqlite-step statement))))))))
 
        (sqlite-bind-arguments
