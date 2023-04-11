@@ -3421,7 +3421,7 @@ WHERE build_id IN ("
             (sqlite-prepare
              db
              "
-SELECT builds.uuid, derivations.name
+SELECT builds.uuid, derivations.name, builds.priority
 FROM allocated_builds
 INNER JOIN builds
   ON allocated_builds.build_id = builds.id
@@ -3439,10 +3439,11 @@ WHERE agent_id = :agent_id"
                (lambda (row result)
                  (cons
                   (match row
-                    (#(uuid derivation_name)
+                    (#(uuid derivation_name priority)
                      `((uuid            . ,uuid)
                        ;; TODO Switch this to derivation_name
-                       (derivation-name . ,derivation_name))))
+                       (derivation-name . ,derivation_name)
+                       (priority . ,priority))))
                   result))
                '()
                statement)))
