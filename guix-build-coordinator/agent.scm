@@ -425,10 +425,10 @@
           (map (match-lambda
                  ((build-details)
                   (simple-format
-                   #f " - ~A (priority: ~A)
+                   #f " - ~A (derived priority: ~A)
      ~A"
                    (assoc-ref build-details "uuid")
-                   (assoc-ref build-details "priority")
+                   (assoc-ref build-details "derived_priority")
                    (assoc-ref build-details "derivation-name"))))
                (list-jobs))
           "\n")
@@ -437,10 +437,10 @@
           (map (match-lambda
                  ((build-details _)
                   (simple-format
-                   #f " - ~A (priority: ~A)
+                   #f " - ~A (derived priority: ~A)
      ~A"
                    (assoc-ref build-details "uuid")
-                   (assoc-ref build-details "priority")
+                   (assoc-ref build-details "derived_priority")
                    (assoc-ref build-details "derivation-name"))))
                (list-post-build-jobs))
           "\n")))
