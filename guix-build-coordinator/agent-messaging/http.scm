@@ -413,7 +413,7 @@
                   (= uploaded-bytes file-size)))
          (retry-on-error perform-upload
                          #:times 100
-                         #:delay 40
+                         #:delay 15
                          #:error-hook
                          (lambda _
                            (log 'DEBUG
