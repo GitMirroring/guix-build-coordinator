@@ -222,7 +222,7 @@
                       `(,@agent
                         (allocated_builds
                          . ,(list->vector
-                             (datastore-select-allocated-builds
+                             (datastore-list-agent-builds
                               datastore
                               (assq-ref agent 'uuid))))
                         (tags . ,(vector-map

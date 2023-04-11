@@ -103,7 +103,6 @@
             datastore-fetch-build-to-allocate
             datastore-insert-to-allocated-builds
             datastore-remove-builds-from-plan
-            datastore-select-allocated-builds
             datastore-list-allocation-plan-builds))
 
 (define-class <sqlite-datastore> (<abstract-datastore>)
@@ -3410,47 +3409,6 @@ WHERE build_id IN ("
              build-uuids)
         ", ")
        ")")))))
-
-(define-method (datastore-select-allocated-builds
-                (datastore <sqlite-datastore>)
-                agent-id)
-  (call-with-worker-thread/delay-logging
-   (slot-ref datastore 'worker-reader-thread-channel)
-   (lambda (db)
-     (let ((statement
-            (sqlite-prepare
-             db
-             "
-SELECT builds.uuid, derivations.name, builds.priority
-FROM allocated_builds
-INNER JOIN builds
-  ON allocated_builds.build_id = builds.id
-INNER JOIN derivations
-  ON builds.derivation_id = derivations.id
-WHERE agent_id = :agent_id"
-             #:cache? #t)))
-
-       (sqlite-bind-arguments
-        statement
-        #:agent_id agent-id)
-
-       (let ((result
-              (sqlite-fold
-               (lambda (row result)
-                 (cons
-                  (match row
-                    (#(uuid derivation_name priority)
-                     `((uuid            . ,uuid)
-                       ;; TODO Switch this to derivation_name
-                       (derivation-name . ,derivation_name)
-                       (priority . ,priority))))
-                  result))
-               '()
-               statement)))
-
-         (sqlite-reset statement)
-
-         result)))))
 
 (define-method (datastore-list-allocation-plan-builds
                 (datastore <sqlite-datastore>)

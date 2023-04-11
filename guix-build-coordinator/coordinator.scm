@@ -1174,7 +1174,7 @@
      datastore
      (lambda _
        (let* ((initially-allocated-builds
-               (datastore-select-allocated-builds datastore agent))
+               (datastore-list-agent-builds datastore agent))
               (start-count
                (length initially-allocated-builds))
               (target-count (or max-builds

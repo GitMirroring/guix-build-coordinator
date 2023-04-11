@@ -93,7 +93,6 @@
 (re-export datastore-fetch-build-to-allocate)
 (re-export datastore-insert-to-allocated-builds)
 (re-export datastore-remove-builds-from-plan)
-(re-export datastore-select-allocated-builds)
 (re-export datastore-list-allocation-plan-builds)
 
 (define* (database-uri->datastore database
