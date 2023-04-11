@@ -3496,6 +3496,8 @@ INNER JOIN derivations
   ON builds.derivation_id = derivations.id
 INNER JOIN allocated_builds
   ON builds.id = allocated_builds.build_id
+LEFT JOIN unprocessed_builds_with_derived_priorities
+  ON unprocessed_builds_with_derived_priorities.build_id = builds.id
 WHERE allocated_builds.agent_id = :agent_id"
              #:cache? #t)))
 
