@@ -444,7 +444,7 @@
                    (assoc-ref build-details "uuid")
                    (assoc-ref build-details "derived_priority")
                    (or
-                    (assoc-ref build-details "derivation-name")
+                    (assoc-ref build-details "derivation_name")
                     (assoc-ref build-details "derivation-name")))))
                (list-post-build-jobs))
           "\n")))
