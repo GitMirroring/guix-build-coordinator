@@ -429,7 +429,9 @@
      ~A"
                    (assoc-ref build-details "uuid")
                    (assoc-ref build-details "derived_priority")
-                   (assoc-ref build-details "derivation-name"))))
+                   (or
+                    (assoc-ref build-details "derivation_name")
+                    (assoc-ref build-details "derivation-name")))))
                (list-jobs))
           "\n")
          "\n"
@@ -441,7 +443,9 @@
      ~A"
                    (assoc-ref build-details "uuid")
                    (assoc-ref build-details "derived_priority")
-                   (assoc-ref build-details "derivation-name"))))
+                   (or
+                    (assoc-ref build-details "derivation-name")
+                    (assoc-ref build-details "derivation-name")))))
                (list-post-build-jobs))
           "\n")))
        (current-error-port)))

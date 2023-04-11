@@ -3355,8 +3355,7 @@ WHERE build_derivation_outputs.derivation_id = :derivation_id
 
                 (if (eq? #f result)
                     `((uuid . ,uuid)
-                      ;; TODO Change this to derivation_name
-                      (derivation-name . ,derivation-name)
+                      (derivation_name . ,derivation-name)
                       (derived_priority . ,derived_priority))
                     (loop (sqlite-step statement))))))))
 
@@ -3508,8 +3507,7 @@ WHERE allocated_builds.agent_id = :agent_id"
                       (match-lambda
                         (#(uuid derivation_name derived_priority)
                          `((uuid             . ,uuid)
-                           ;; TODO Switch this to derivation_name
-                           (derivation-name  . ,derivation_name)
+                           (derivation_name  . ,derivation_name)
                            (derived_priority . ,derived_priority))))
                       statement)))
          (sqlite-reset statement)
