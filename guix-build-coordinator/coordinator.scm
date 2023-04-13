@@ -1380,7 +1380,8 @@
                                 outputs)
                           "hash")))
 
-                    (unless (string=? hash expected-hash)
+                    (unless (and (string? hash) ; it can be eof
+                                 (string=? hash expected-hash))
                       (delete-file output-location)
                       (delete-file hash-file)
 
