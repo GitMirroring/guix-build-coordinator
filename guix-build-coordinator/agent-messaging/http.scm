@@ -83,8 +83,7 @@
                        "disabled"
                        "enabled")
                    gnutls-ver
-                   guix-ver)
-    (use-gc-protection? (not gnutls-probably-retries-on-gc?)))
+                   guix-ver))
 
   (make <http-agent-interface>
     #:coordinator-uri coordinator-uri
@@ -203,9 +202,7 @@
            response))))))
 
   (retry-on-error (lambda ()
-                    (with-port-timeouts
-                     (lambda ()
-                       (with-gc-protection make-request))))
+                    (with-port-timeouts make-request))
                   #:times 9
                   #:delay 10
                   #:ignore agent-error-from-coordinator?))
