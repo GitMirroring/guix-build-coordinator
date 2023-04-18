@@ -252,7 +252,9 @@
                                  directory
                                  "/guix-build-coordinator-file.XXXXXX"))
                      (out       (mkstemp! template)))
-                (log-msg lgr 'INFO "compressing " file " -> " template
+                (log-msg lgr 'INFO
+                         build-id
+                         ": compressing " file " -> " template
                          " prior to sending")
                 (call-with-lzip-output-port out
                   (lambda (port)
@@ -260,7 +262,7 @@
                   #:level 9)
                 (close-port out)
 
-                (log-msg lgr 'INFO "finished compressing " file)
+                (log-msg lgr 'INFO build-id ": finished compressing " file)
 
                 (cons output-name template))))
            outputs)))
@@ -1044,7 +1046,12 @@ but the guix-daemon claims it's unavailable"
          #:log (build-log-procedure lgr build-id))
 
         (when submit-outputs?
-          (for-each delete-file (map cdr compressed-outputs))))
+          (for-each
+           (lambda (file)
+             (log-msg lgr 'INFO
+                      build-id ": deleting " file)
+             (delete-file file))
+           (map cdr compressed-outputs))))
       #:unwind? #t))
 
   (define (submit-one-output output-name output bytes compressed-file)
