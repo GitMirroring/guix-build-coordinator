@@ -4062,7 +4062,9 @@ UPDATE derivations SET fixed_output = :fixed_output WHERE name = :name"
                           #:cache? #t)))
           (sqlite-bind-arguments statement
                                  #:name derivation-name
-                                 #:fixed_output (if fixed-output? 1 0))))))
+                                 #:fixed_output (if fixed-output? 1 0))
+          (sqlite-step statement)
+          (sqlite-reset statement)))))
 
   (define (insert-derivation)
     (let ((statement
