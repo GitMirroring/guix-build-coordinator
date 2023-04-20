@@ -268,14 +268,16 @@ PRAGMA optimize;")))))
   (spawn-fiber
    (lambda ()
      (while #t
-       (sleep (* 60 5))                 ; 5 minutes
+       (sleep (* 60 3))                 ; 3 minutes
        (with-exception-handler
            (lambda (exn)
              (simple-format (current-error-port)
                             "exception when performing WAL checkpoint: ~A\n"
                             exn))
          (lambda ()
-           (datastore-optimize datastore))
+           (with-time-logging
+               "performing regular database maintenance"
+             (datastore-optimize datastore)))
          #:unwind? #t)))
    #:parallel? #t))
 
