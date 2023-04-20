@@ -149,7 +149,8 @@
       (lambda (db)
         (db-optimize db
                      database-file
-                     metrics-registry)
+                     metrics-registry
+                     #:maybe-truncate-wal? #f)
 
         (sqlite-close db))
       #:lifetime 500
@@ -219,7 +220,8 @@
 
     datastore))
 
-(define (db-optimize db db-filename metrics-registry)
+(define* (db-optimize db db-filename metrics-registry
+                      #:key (maybe-truncate-wal? #t))
   (define (wal-size)
     (let ((db-wal-filename
            (string-append db-filename "-wal")))
@@ -233,7 +235,8 @@
   (let ((checkpoint-duration-metric-name
          "datastore_wal_checkpoint_duration_seconds"))
 
-    (when (> (wal-size) wal-size-threshold)
+    (when (and maybe-truncate-wal?
+               (> (wal-size) wal-size-threshold))
       (call-with-duration-metric
        metrics-registry
        checkpoint-duration-metric-name
