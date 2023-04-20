@@ -993,11 +993,13 @@ References: ~a~%"
           (lambda* (args #:key priority)
             (with-mutex queue-mutex
               (enq! queue (cons priority args))
-              (stable-sort! (car queue)
-                            (lambda (a b)
-                              (priority<?
-                               (car a)
-                               (car b))))
+              (set-car!
+               queue
+               (stable-sort! (car queue)
+                             (lambda (a b)
+                               (priority<?
+                                (car a)
+                                (car b)))))
               (sync-q! queue)
               (start-new-threads-if-necessary (get-thread-count))
               (signal-condition-variable job-available)))
