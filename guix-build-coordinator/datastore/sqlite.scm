@@ -2642,7 +2642,13 @@ WHERE builds.id = :build_id"
 
        (let ((system
               (match (sqlite-step statement)
-                (#(system) system))))
+                (#(system) system)
+                (#f
+                 (error
+                  (simple-format
+                   #f
+                   "no system for build ~A"
+                   build-uuid))))))
          (sqlite-reset statement)
 
          system)))))
