@@ -3387,7 +3387,8 @@ WHERE build_derivation_outputs.derivation_id = :derivation_id
 
          result)))
 
-   #:readonly? #t))
+   #:readonly? #t
+   #:duration-metric-name "fetch_builds_to_allocate"))
 
 (define-method (datastore-insert-to-allocated-builds
                 (datastore <sqlite-datastore>)
