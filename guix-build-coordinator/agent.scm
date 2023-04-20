@@ -544,12 +544,11 @@
                    (or (< job-count current-threads)
                        (= job-count 0)))
               (let* ((queued-build-ids
-                      (append
-                       (map (lambda (job-args)
-                              (assoc-ref (car job-args) "uuid"))
-                            (append
-                             (list-jobs)
-                             (list-post-build-jobs)))))
+                      (map (lambda (job-args)
+                             (assoc-ref (car job-args) "uuid"))
+                           (append
+                            (list-jobs)
+                            (list-post-build-jobs))))
                      (fetched-builds
                       (with-exception-handler
                           (lambda (exn)
