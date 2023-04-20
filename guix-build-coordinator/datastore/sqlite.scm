@@ -245,9 +245,11 @@
            (match (sqlite-step statement)
              (#(blocked? modified-page-count pages-moved-to-db)
               (if (= blocked? 1)
-                  (simple-format
-                   (current-error-port)
-                   "warning: wal checkpoint blocked\n")
+                  (begin
+                    (simple-format
+                     (current-error-port)
+                     "warning: wal checkpoint blocked\n")
+                    (error "wal checkpoint blocked"))
                   (simple-format
                    (current-error-port)
                    "wal checkpoint completed (~A, ~A)\n"
@@ -275,8 +277,8 @@ PRAGMA optimize;")))))
          db
          (slot-ref datastore 'database-file)
          (slot-ref datastore 'metrics-registry)))))
-   #:times 5
-   #:delay 5))
+   #:times 10
+   #:delay 0))
 
 (define-method (datastore-spawn-fibers
                 (datastore <sqlite-datastore>))
