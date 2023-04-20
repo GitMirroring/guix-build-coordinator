@@ -238,7 +238,22 @@
        metrics-registry
        checkpoint-duration-metric-name
        (lambda ()
-         (sqlite-exec db "PRAGMA wal_checkpoint(TRUNCATE);"))))
+         (let ((statement
+                (sqlite-prepare
+                 db
+                 "PRAGMA wal_checkpoint(TRUNCATE);")))
+           (match (sqlite-step statement)
+             (#(blocked? modified-page-count pages-moved-to-db)
+              (if (= blocked? 1)
+                  (simple-format
+                   (current-error-port)
+                   "warning: wal checkpoint blocked\n")
+                  (simple-format
+                   (current-error-port)
+                   "wal checkpoint completed (~A, ~A)\n"
+                   modified-page-count
+                   pages-moved-to-db))))
+           (sqlite-finalize statement)))))
 
     (call-with-duration-metric
      metrics-registry
