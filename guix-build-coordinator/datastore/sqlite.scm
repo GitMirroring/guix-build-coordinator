@@ -422,20 +422,23 @@ PRAGMA optimize;")))))
                                           (immediate? (not readonly?))
                                           duration-metric-name)
   (define (run-proc-within-transaction db)
-    (with-exception-handler
-        (lambda (exn)
-          (match (exception-args exn)
-            (('sqlite-exec 5 msg)
-             (simple-format (current-error-port) "warning: sqlite error: ~A\n" msg)
-             (run-proc-within-transaction db))
-            (_
-             (simple-format (current-error-port)
-                            "exception starting transaction\n")
-             (raise-exception exn))))
-      (lambda ()
-        (sqlite-exec db (if immediate?
-                            "BEGIN IMMEDIATE TRANSACTION;"
-                            "BEGIN TRANSACTION;"))
+    (if (with-exception-handler
+            (lambda (exn)
+              (match (exception-args exn)
+                (('sqlite-exec 5 msg)
+                 (simple-format (current-error-port) "warning: sqlite error: ~A\n" msg)
+                 #f)
+                (_
+                 (simple-format (current-error-port)
+                                "exception starting transaction\n")
+                 (raise-exception exn))))
+          (lambda ()
+            (sqlite-exec db (if immediate?
+                                "BEGIN IMMEDIATE TRANSACTION;"
+                                "BEGIN TRANSACTION;"))
+            #t)
+          #:unwind? #t)
+
         (with-exception-handler
             (lambda (exn)
               (if (transaction-rollback-exception? exn)
@@ -444,7 +447,8 @@ PRAGMA optimize;")))))
                     (transaction-rollback-exception-return-value exn))
                   (begin
                     (simple-format (current-error-port)
-                                   "error: sqlite rolling back transaction\n")
+                                   "error: sqlite rolling back transaction (~A)\n"
+                                   exn)
                     (sqlite-exec db "ROLLBACK TRANSACTION;")
                     (raise-exception exn))))
           (lambda ()
@@ -455,8 +459,10 @@ PRAGMA optimize;")))))
               (lambda vals
                 (sqlite-exec db "COMMIT TRANSACTION;")
                 (apply values vals))))
-          #:unwind? #t))
-      #:unwind? #t))
+          #:unwind? #t)
+
+        ;; Database is busy, so retry
+        (run-proc-within-transaction db)))
 
   (define (proc-with-duration-timing db)
     (let ((start-time (get-internal-real-time)))
