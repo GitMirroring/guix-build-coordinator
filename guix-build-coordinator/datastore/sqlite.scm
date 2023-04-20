@@ -268,17 +268,17 @@ PRAGMA optimize;")))))
 
 (define-method (datastore-optimize
                 (datastore <sqlite-datastore>))
-  (retry-on-error
-   (lambda ()
-     (call-with-worker-thread
-      (slot-ref datastore 'worker-writer-thread-channel)
-      (lambda (db)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-writer-thread-channel)
+   (lambda (db)
+     (retry-on-error
+      (lambda ()
         (db-optimize
          db
          (slot-ref datastore 'database-file)
-         (slot-ref datastore 'metrics-registry)))))
-   #:times 10
-   #:delay 0))
+         (slot-ref datastore 'metrics-registry)))
+      #:times 10
+      #:delay 0))))
 
 (define-method (datastore-spawn-fibers
                 (datastore <sqlite-datastore>))
