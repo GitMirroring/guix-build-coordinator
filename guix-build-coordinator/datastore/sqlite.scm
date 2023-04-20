@@ -140,7 +140,7 @@
       (lambda ()
         (let ((db
                (db-open database-file)))
-          (sqlite-exec db "PRAGMA busy_timeout = 10;")
+          (sqlite-exec db "PRAGMA busy_timeout = 1000;")
           (sqlite-exec db "PRAGMA synchronous = NORMAL;")
           (sqlite-exec db "PRAGMA temp_store = MEMORY;")
           (sqlite-exec db "PRAGMA foreign_keys = ON;")
