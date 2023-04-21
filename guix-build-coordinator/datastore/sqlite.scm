@@ -427,7 +427,10 @@ PRAGMA optimize;")))))
           (lambda (exn)
             (match (exception-args exn)
               (('sqlite-exec 5 msg)
-               (simple-format (current-error-port) "warning: sqlite error: ~A\n" msg)
+               (simple-format
+                (current-error-port)
+                "warning: issue starting transaction (code: 5, proc: ~A): ~A\n"
+                proc msg)
                #f)
               (_
                (simple-format (current-error-port)
@@ -445,7 +448,10 @@ PRAGMA optimize;")))))
           (lambda (exn)
             (match (exception-args exn)
               (('sqlite-exec 5 msg)
-               (simple-format (current-error-port) "warning: sqlite error: ~A\n" msg)
+               (simple-format
+                (current-error-port)
+                "warning: attempt commit (code: 5, proc: ~A): ~A\n"
+                proc msg)
                #f)
               (_
                (simple-format (current-error-port)
