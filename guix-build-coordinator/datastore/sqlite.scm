@@ -281,7 +281,7 @@ PRAGMA optimize;")))))
          (slot-ref datastore 'database-file)
          (slot-ref datastore 'metrics-registry)))))
    #:times 10
-   #:delay 0))
+   #:delay 9))
 
 (define-method (datastore-spawn-fibers
                 (datastore <sqlite-datastore>))
