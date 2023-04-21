@@ -1350,7 +1350,7 @@
       (builds . ,(list->vector
                   (map (lambda (build)
                          `(,@build
-                           (submit_outputs . ,submit-outputs?)))
+                           (submit_outputs . ,(submit-outputs? build))))
                        allocated-builds))))))
 
 (define (build-data-location build-id )
