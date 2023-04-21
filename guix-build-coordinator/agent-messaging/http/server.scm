@@ -254,11 +254,15 @@ port. Also, the port used can be changed by passing the --port option.\n"
                     (1min-load-average (and=> (assoc-ref json-body "load_average")
                                               (lambda (load-average)
                                                 (assoc-ref load-average "1"))))
-                    (processor-count (assoc-ref json-body "processor_count")))
+                    (processor-count (assoc-ref json-body "processor_count"))
+                    (initial-status-update
+                     (eq? #t (assoc-ref json-body "initial_status_update"))))
 
                (update-agent-status build-coordinator uuid
                                     status 1min-load-average
-                                    processor-count))
+                                    processor-count
+                                    #:initial-status-update?
+                                    initial-status-update))
 
              (render-json
               (agent-details build-coordinator uuid)))

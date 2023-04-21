@@ -825,11 +825,30 @@
                               active?)
   (trigger-build-allocation coordinator))
 
-(define (update-agent-status coordinator agent-uuid
-                             status 1min-load-average
-                             processor-count)
+(define* (update-agent-status coordinator agent-uuid
+                              status 1min-load-average
+                              processor-count
+                              #:key initial-status-update?)
+  (define datastore
+    (build-coordinator-datastore coordinator))
+
+  (when initial-status-update?
+    (datastore-call-with-transaction
+     datastore
+     (lambda _
+       (for-each
+        (lambda (build)
+          (when (assq-ref build 'canceled)
+            (datastore-remove-build-allocation
+             datastore
+             (assq-ref build 'uuid)
+             agent-uuid)))
+        (datastore-list-agent-builds
+         datastore
+         agent-uuid)))))
+
   (datastore-update-agent-status
-   (build-coordinator-datastore coordinator)
+   datastore
    agent-uuid
    status
    1min-load-average

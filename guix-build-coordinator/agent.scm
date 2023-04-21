@@ -486,6 +486,7 @@
                                   'idle
                                   #:1min-load-average
                                   (get-load-average #:period 1)
+                                  #:initial-status-update? #t
                                   #:log (build-log-procedure lgr))))
       (for-each
        (lambda (job-args)
