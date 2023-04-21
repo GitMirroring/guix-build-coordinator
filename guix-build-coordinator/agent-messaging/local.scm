@@ -54,8 +54,7 @@
                 args)
   (apply
    (lambda* (status #:key (log default-log))
-     (agent-details (build-coordinator-datastore
-                     (slot-ref interface 'build-coordinator))
+     (agent-details (slot-ref interface 'build-coordinator)
                     (slot-ref interface 'agent-id)))
    args))
 

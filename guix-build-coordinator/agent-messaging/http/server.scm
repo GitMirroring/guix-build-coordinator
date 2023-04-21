@@ -261,7 +261,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                                     processor-count))
 
              (render-json
-              (agent-details datastore uuid)))
+              (agent-details build-coordinator uuid)))
            (render-json
             '(("error" . "access denied"))
             #:code 403)))
