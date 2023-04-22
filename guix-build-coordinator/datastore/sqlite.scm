@@ -327,9 +327,9 @@ PRAGMA optimize;")
                         (retry-count 0))
                (if result
                    #t
-                   (if (< retry-count 30)
+                   (if (< retry-count 2)
                        (begin
-                         (sleep 1)
+                         (sleep 30)
                          (loop (datastore-optimize datastore)
                                (+ 1 retry-count)))
                        (error "unable to perform WAL checkpoint"))))))
