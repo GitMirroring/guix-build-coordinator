@@ -247,7 +247,7 @@
     (* 5 MiB))
 
   (define extreme-wal-size-threshold
-    (* 30 MiB))
+    (* 100 MiB))
 
   (and
    (let ((checkpoint-duration-metric-name
@@ -262,7 +262,7 @@
             (if (> (wal-size) extreme-wal-size-threshold)
                 ;; Since the WAL is really getting too big, wait for much longer
                 (sqlite-exec db "PRAGMA busy_timeout = 300000;")
-                (sqlite-exec db "PRAGMA busy_timeout = 100;"))
+                (sqlite-exec db "PRAGMA busy_timeout = 20;"))
 
             (let* ((statement
                     (sqlite-prepare
@@ -327,9 +327,9 @@ PRAGMA optimize;")
                         (retry-count 0))
                (if result
                    #t
-                   (if (< retry-count 300)
+                   (if (< retry-count 30)
                        (begin
-                         (sleep 0.1)
+                         (sleep 1)
                          (loop (datastore-optimize datastore)
                                (+ 1 retry-count)))
                        (error "unable to perform WAL checkpoint"))))))
