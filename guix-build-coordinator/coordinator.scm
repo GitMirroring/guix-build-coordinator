@@ -946,9 +946,7 @@
                     "error in build allocator thread: ~A ~A\n"
                     key
                     args)
-                   ;; TODO This seems to cause memory issues
-                   ;;(backtrace)
-                   ))
+                   (backtrace)))
                (datastore-optimize
                 (build-coordinator-datastore build-coordinator)))
              #:unwind? #t))
