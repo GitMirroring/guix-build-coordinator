@@ -247,7 +247,7 @@
     (* 5 MiB))
 
   (define extreme-wal-size-threshold
-    (* 15 MiB))
+    (* 30 MiB))
 
   (and
    (let ((checkpoint-duration-metric-name
@@ -261,7 +261,7 @@
           (lambda ()
             (when (> (wal-size) extreme-wal-size-threshold)
               ;; Since the WAL is really getting too big, wait for much longer
-              (sqlite-exec db "PRAGMA busy_timeout = 120000;"))
+              (sqlite-exec db "PRAGMA busy_timeout = 300000;"))
 
             (let* ((statement
                     (sqlite-prepare
