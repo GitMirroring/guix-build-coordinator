@@ -946,9 +946,7 @@
                     "error in build allocator thread: ~A ~A\n"
                     key
                     args)
-                   (backtrace)))
-               (datastore-optimize
-                (build-coordinator-datastore build-coordinator)))
+                   (backtrace))))
              #:unwind? #t))
          #:buckets ((@@ (prometheus) exponential-histogram-buckets) ; TODO
                     #:start 1

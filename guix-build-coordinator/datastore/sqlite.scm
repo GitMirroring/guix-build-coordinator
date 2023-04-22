@@ -314,7 +314,7 @@ PRAGMA optimize;")
   (spawn-fiber
    (lambda ()
      (while #t
-       (sleep (* 60 3))                 ; 3 minutes
+       (sleep (* 60 10))                ; 10 minutes
        (with-exception-handler
            (lambda (exn)
              (simple-format (current-error-port)
@@ -327,9 +327,9 @@ PRAGMA optimize;")
                         (retry-count 0))
                (if result
                    #t
-                   (if (< retry-count 2)
+                   (if (< retry-count 6)
                        (begin
-                         (sleep 30)
+                         (sleep 10)
                          (loop (datastore-optimize datastore)
                                (+ 1 retry-count)))
                        (error "unable to perform WAL checkpoint"))))))
