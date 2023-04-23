@@ -1099,7 +1099,7 @@ SELECT name FROM derivations WHERE id = :id"
       (match (sqlite-step-and-reset statement)
         (#(name) name))))
 
-  (call-with-worker-thread
+  (call-with-worker-thread/delay-logging
    (slot-ref datastore 'worker-reader-thread-channel)
    (lambda (db)
      (let loop ((derivation-ids (list (db-find-derivation-id db derivation)))
