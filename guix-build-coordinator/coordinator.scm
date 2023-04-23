@@ -1092,7 +1092,8 @@
                               'CRITICAL
                               "hook processing thread " event-name
                               " exception: " exn))
-                   #:unwind? #t))
+                   #:unwind? #t)
+                 (sleep 10))
              (lambda ()
                (with-throw-handler #t
                  (lambda ()
@@ -1109,7 +1110,7 @@
                    (log-msg
                     (build-coordinator-logger build-coordinator)
                     'CRITICAL
-                    "error in build allocator thread: " key " " args)
+                    "error in " event-name " hook processing thread: " key " " args)
                    (backtrace))))
              #:unwind? #t))))
       condvar))
