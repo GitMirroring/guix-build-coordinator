@@ -2641,18 +2641,21 @@ INNER JOIN systems ON derivations.system_id = systems.id
 WHERE builds.id = :build_id"
              #:cache? #t)))
 
-       (sqlite-bind-arguments
-        statement
-        #:build_id (db-find-build-id db build-uuid))
+       (let ((build-id
+              (db-find-build-id db build-uuid)))
+         (sqlite-bind-arguments
+          statement
+          #:build_id (db-find-build-id db build-uuid))
 
-       (match (sqlite-step-and-reset statement)
-         (#(system) system)
-         (#f
-          (error
-           (simple-format
-            #f
-            "no system for build ~A"
-            build-uuid))))))))
+         (match (sqlite-step-and-reset statement)
+           (#(system) system)
+           (#f
+            (error
+             (simple-format
+              #f
+              "no system for build ~A (~A)"
+              build-uuid
+              build-id)))))))))
 
 (define-method (datastore-list-builds-for-output
                 (datastore <sqlite-datastore>)
