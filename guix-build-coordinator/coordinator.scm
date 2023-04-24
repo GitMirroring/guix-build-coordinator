@@ -21,6 +21,7 @@
 (define-module (guix-build-coordinator coordinator)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
+  #:use-module (srfi srfi-9 gnu)
   #:use-module (srfi srfi-11)
   #:use-module (srfi srfi-19)
   #:use-module (srfi srfi-26)
@@ -118,6 +119,11 @@
                         set-build-coordinator-get-state-id-proc!)
   (scheduler            build-coordinator-scheduler
                         set-build-coordinator-scheduler!))
+
+(set-record-type-printer!
+ <build-coordinator>
+ (lambda (build-coordinator port)
+   (display "#<build-coordinator>" port)))
 
 (define %known-hooks
   '(build-submitted
