@@ -192,6 +192,12 @@ CREATE TABLE IF NOT EXISTS mem.build_allocation_plan (
                             "warning: database write delayed by ~1,2f seconds~%"
                             seconds-delayed))))))
 
+    ;; Make sure the worker thread has initialised, and created the in memory
+    ;; tables
+    (call-with-worker-thread
+     (slot-ref datastore 'worker-writer-thread-channel)
+     (const #t))
+
     (slot-set!
      datastore
      'worker-reader-thread-channel
