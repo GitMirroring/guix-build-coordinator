@@ -220,13 +220,13 @@
                  (+ 1 event-buffer-index)
                  buffer-size)))
 
-           (atomic-box-set! current-state-id-and-event-buffer-index-box
-                            (cons new-state-id
-                                  new-event-index))
-
            (vector-set! event-buffer
                         new-event-index
-                        (list new-state-id event-name data))))))
+                        (list new-state-id event-name data))
+
+           (atomic-box-set! current-state-id-and-event-buffer-index-box
+                            (cons new-state-id
+                                  new-event-index))))))
 
     (spawn-fiber
      (lambda ()
