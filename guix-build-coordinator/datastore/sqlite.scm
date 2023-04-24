@@ -269,7 +269,7 @@ CREATE TABLE IF NOT EXISTS mem.build_allocation_plan (
     (* 5 MiB))
 
   (define extreme-wal-size-threshold
-    (* 100 MiB))
+    (* 60 MiB))
 
   (and
    (let ((checkpoint-duration-metric-name
