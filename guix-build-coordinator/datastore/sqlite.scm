@@ -227,7 +227,7 @@ CREATE TABLE IF NOT EXISTS mem.build_allocation_plan (
       #:parallelism
       (min (max (current-processor-count)
                 2)
-           8)
+           32)
       #:delay-logger (let ((delay-metric
                             (make-histogram-metric
                              metrics-registry
