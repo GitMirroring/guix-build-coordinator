@@ -2713,7 +2713,7 @@ WHERE derivation_outputs.output_id = :output_id"
                 rest)
   (apply
    (lambda* (output system #:key include-canceled?)
-     (call-with-worker-thread
+     (call-with-worker-thread/delay-logging
       (slot-ref datastore 'worker-reader-thread-channel)
       (lambda (db)
         (let ((statement
@@ -2758,7 +2758,7 @@ WHERE derivation_outputs.output_id = :output_id
                 rest)
   (apply
    (lambda* (derivation #:key (include-canceled? #t))
-     (call-with-worker-thread
+     (call-with-worker-thread/delay-logging
       (slot-ref datastore 'worker-reader-thread-channel)
       (lambda (db)
         (let ((statement
@@ -3742,7 +3742,7 @@ WHERE name = :name"
 (define-method (datastore-find-derivation-outputs
                 (datastore <sqlite-datastore>)
                 derivation-name)
-  (call-with-worker-thread
+  (call-with-worker-thread/delay-logging
    (slot-ref datastore 'worker-reader-thread-channel)
    (lambda (db)
      (let ((statement
@@ -3895,7 +3895,7 @@ WHERE builds.id = :build_id"
 (define-method (datastore-find-derivation-system
                 (datastore <sqlite-datastore>)
                 derivation-name)
-  (call-with-worker-thread
+  (call-with-worker-thread/delay-logging
    (slot-ref datastore 'worker-reader-thread-channel)
    (lambda (db)
      (let ((statement
