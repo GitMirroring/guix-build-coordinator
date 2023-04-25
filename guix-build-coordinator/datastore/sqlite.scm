@@ -191,7 +191,15 @@ CREATE TABLE IF NOT EXISTS mem.build_allocation_plan (
                            (format
                             (current-error-port)
                             "warning: database write delayed by ~1,2f seconds~%"
-                            seconds-delayed))))))
+                            seconds-delayed))))
+      #:duration-logger
+      (lambda (duration proc)
+        (when (> duration 30)
+          (format
+           (current-error-port)
+           "warning: database write took ~1,2f seconds (~a)~%"
+           duration
+           proc)))))
 
     ;; Make sure the worker thread has initialised, and created the in memory
     ;; tables
@@ -244,7 +252,15 @@ CREATE TABLE IF NOT EXISTS mem.build_allocation_plan (
                            (format
                             (current-error-port)
                             "warning: database read delayed by ~1,2f seconds~%"
-                            seconds-delayed))))))
+                            seconds-delayed))))
+      #:duration-logger
+      (lambda (duration proc)
+        (when (> duration 30)
+          (format
+           (current-error-port)
+           "warning: database read took ~1,2f seconds (~a)~%"
+           duration
+           proc)))))
 
     datastore))
 
