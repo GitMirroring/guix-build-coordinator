@@ -413,8 +413,11 @@
                    #:limit
                    (or (and=> (assq-ref query-parameters 'limit)
                               (lambda (val)
-                                (string->number val)))
-                       1000)))))))))
+                                ;; Don't allow a high limit, as that could
+                                ;; cause the query to run for a long time
+                                (min (string->number val)
+                                     100)))
+                       100)))))))))
       (('POST "builds")
        (let ((derivation-file (assoc-ref body "derivation"))
              (substitute-urls
@@ -735,7 +738,7 @@
                               (priority-< 'unset)
                               (relationship 'unset)
                               (after-id #f)
-                              (limit 1000))
+                              (limit 100))
   (let ((query-parameters
          `(,@(if (null? tags)
                  '()
