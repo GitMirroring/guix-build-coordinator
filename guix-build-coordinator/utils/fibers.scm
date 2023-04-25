@@ -20,6 +20,7 @@
 (define* (make-worker-thread-channel initializer
                                      #:key (parallelism 1)
                                      (delay-logger (lambda _ #f))
+                                     (duration-logger (const #f))
                                      destructor
                                      lifetime
                                      (log-exception? (const #t))
@@ -77,8 +78,14 @@ arguments of the worker thread procedure."
                                            response)
 
                               (match response
-                                (('worker-thread-error rest ...) #t)
-                                (_ #f))))))))
+                                (('worker-thread-error duration _)
+                                 (when duration-logger
+                                   (duration-logger duration proc))
+                                 #t)
+                                ((duration . _)
+                                 (when duration-logger
+                                   (duration-logger duration proc))
+                                 #f))))))))
                   (unless (and expire-on-exception?
                                exception?)
                     (if (number? current-lifetime)
