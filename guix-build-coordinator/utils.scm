@@ -56,9 +56,6 @@
             request-query-parameters
 
             call-with-streaming-http-request
-            &chunked-input-ended-prematurely
-            chunked-input-ended-prematurely-error?
-            make-chunked-input-port*
 
             find-missing-substitutes-for-output
             has-substiutes-no-cache?
@@ -202,80 +199,6 @@
    #f
    #f
    close))
-
-(define &chunked-input-ended-prematurely
-  (make-exception-type '&chunked-input-error-prematurely
-                       &external-error
-                       '()))
-
-(define make-chunked-input-ended-prematurely-error
-  (record-constructor &chunked-input-ended-prematurely))
-
-(define chunked-input-ended-prematurely-error?
-  (record-predicate &chunked-input-ended-prematurely))
-
-;; Chunked Responses
-(define (read-chunk-header port)
-  "Read a chunk header from PORT and return the size in bytes of the
-upcoming chunk."
-  (match (read-line port)
-    ((? eof-object?)
-     ;; Connection closed prematurely: there's nothing left to read.
-     (raise-exception
-      (make-chunked-input-ended-prematurely-error)))
-    (str
-     (let ((extension-start (string-index str
-                                          (lambda (c)
-                                            (or (char=? c #\;)
-                                                (char=? c #\return))))))
-       (string->number (if extension-start       ; unnecessary?
-                           (substring str 0 extension-start)
-                           str)
-                       16)))))
-
-(define* (make-chunked-input-port* port #:key (keep-alive? #f))
-  (define (close)
-    (unless keep-alive?
-      (close-port port)))
-
-  (define chunk-size 0)     ;size of the current chunk
-  (define remaining 0)      ;number of bytes left from the current chunk
-  (define finished? #f)     ;did we get all the chunks?
-
-  (define (read! bv idx to-read)
-    (define (loop to-read num-read)
-      (cond ((or finished? (zero? to-read))
-             num-read)
-            ((zero? remaining)                    ;get a new chunk
-             (let ((size (read-chunk-header port)))
-               (set! chunk-size size)
-               (set! remaining size)
-               (cond
-                ((zero? size)
-                 (set! finished? #t)
-                 (get-bytevector-n port 2) ; \r\n follows the last chunk
-                 num-read)
-                (else
-                 (loop to-read num-read)))))
-            (else                           ;read from the current chunk
-             (let* ((ask-for (min to-read remaining))
-                    (read    (get-bytevector-n! port bv (+ idx num-read)
-                                                ask-for)))
-               (cond
-                ((eof-object? read)     ;premature termination
-                 (raise-exception
-                  (make-chunked-input-ended-prematurely-error)))
-                (else
-                 (let ((left (- remaining read)))
-                   (set! remaining left)
-                   (when (zero? left)
-                     ;; We're done with this chunk; read CR and LF.
-                     (get-u8 port) (get-u8 port))
-                   (loop (- to-read read)
-                         (+ num-read read)))))))))
-    (loop to-read 0))
-
-  (make-custom-binary-input-port "chunked input port" read! #f #f close))
 
 (define (request-query-parameters request)
   (define (parse-query-string query)
