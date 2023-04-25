@@ -555,7 +555,7 @@ PRAGMA optimize;")
                           (raise-exception exn))))
                 (lambda ()
                   (parameterize ((%current-transaction-proc proc))
-                    (proc-with-duration-timing db)))
+                    (proc db)))
                 #:unwind? #t))
           (lambda vals
             (let loop ((success? (attempt-commit)))
@@ -566,45 +566,30 @@ PRAGMA optimize;")
         ;; Database is busy, so retry
         (run-proc-within-transaction db)))
 
-  (define (proc-with-duration-timing db)
-    (let ((start-time (get-internal-real-time)))
-      (call-with-values
-          (lambda ()
-            (if duration-metric-name
-                (call-with-time-tracking
-                 datastore
-                 duration-metric-name
-                 (lambda ()
-                   (proc db)))
-                (proc db)))
-        (lambda vals
-          (let ((duration-seconds
-                 (/ (- (get-internal-real-time) start-time)
-                    internal-time-units-per-second)))
-            (when (and (not readonly?)
-                       (> duration-seconds 2))
-              (display
-               (format
-                #f
-                "warning: ~a:\n  took ~4f seconds in transaction\n"
-                proc
-                duration-seconds)
-               (current-error-port)))
+  (call-with-worker-thread
+   (slot-ref datastore (if readonly?
+                           'worker-reader-thread-channel
+                           'worker-writer-thread-channel))
+   (lambda (db)
+     (if (%current-transaction-proc)
+         (proc db) ; already in transaction
+         (run-proc-within-transaction db)))
+   #:duration-logger
+   (lambda (duration-seconds)
+     (when (and (not readonly?)
+                (> duration-seconds 2))
+       (display
+        (format
+         #f
+         "warning: ~a:\n  took ~4f seconds in transaction\n"
+         proc
+         duration-seconds)
+        (current-error-port))
 
-            (cons duration-seconds vals))))))
-
-  (match (call-with-worker-thread
-          (slot-ref datastore (if readonly?
-                                  'worker-reader-thread-channel
-                                  'worker-writer-thread-channel))
-          (lambda (db)
-            (if (%current-transaction-proc)
-                (proc-with-duration-timing db) ; already in transaction
-                (run-proc-within-transaction db))))
-    ((duration vals ...)
-     (log-delay proc duration)
-
-     (apply values vals))))
+       (when duration-metric-name
+         (metric-observe-duration datastore
+                                  duration-metric-name
+                                  duration-seconds))))))
 
 (define-method (datastore-find-agent
                 (datastore <sqlite-datastore>)
