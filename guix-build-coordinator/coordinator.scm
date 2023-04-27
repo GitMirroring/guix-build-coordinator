@@ -373,6 +373,13 @@
                                               (pid-file #f)
                                               (trigger-build-allocation? #t)
                                               (parallel-hooks '()))
+  ;; TODO Work around this causing problems with backtraces
+  ;; https://github.com/wingo/fibers/issues/76
+  (set-record-type-printer!
+   (@@ (fibers scheduler) <scheduler>)
+   (lambda (scheduler port)
+     (display "#<scheduler>" port)))
+
   (when update-datastore?
     (datastore-update (build-coordinator-datastore build-coordinator)))
 
