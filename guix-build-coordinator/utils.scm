@@ -88,6 +88,7 @@
             running-on-the-hurd?
 
             get-gc-metrics-updater
+            get-port-metrics-updater
             get-guix-memory-metrics-updater
 
             check-locale!
@@ -1333,6 +1334,17 @@ again."
           (let ((value (assq-ref stats name)))
             (metric-set metric value))))
        metrics))))
+
+(define (get-port-metrics-updater registry)
+  (let ((count-metric
+         (make-gauge-metric registry "guile_ports_total")))
+    (lambda ()
+      (let ((count 0))
+        (port-for-each
+         (lambda _
+           (set! count (+ 1 count))))
+
+        (metric-set count-metric count)))))
 
 (define (get-guix-memory-metrics-updater registry)
   (define %memoization-tables
