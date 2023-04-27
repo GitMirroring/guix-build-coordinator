@@ -36,6 +36,7 @@
   #:use-module (ice-9 threads)
   #:use-module (ice-9 exceptions)
   #:use-module (web uri)
+  #:use-module (web http)
   #:use-module (oop goops)
   #:use-module (logging logger)
   #:use-module (logging port-log)
