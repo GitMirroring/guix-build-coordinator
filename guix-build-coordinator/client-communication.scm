@@ -147,7 +147,7 @@
                 (tags
                  (datastore-fetch-build-tags datastore uuid))
                 (result
-                 (datastore-find-build-result uuid)))
+                 (datastore-find-build-result datastore uuid)))
             (render-json
              `(,@(alist-delete
                   'created-at
