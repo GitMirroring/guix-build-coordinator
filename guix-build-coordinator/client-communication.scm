@@ -269,7 +269,9 @@
                                        (datastore-list-agent-builds
                                         datastore
                                         agent-id)))))))
-      (('GET "agent" agent-id "build_allocation_plan")
+      (('GET "agent" agent-id (or "build-allocation-plan"
+                                  ;; TODO Remove _ variant
+                                  "build_allocation_plan"))
        (let ((agent-details (datastore-find-agent datastore agent-id)))
          (render-json
           `((build_allocation_plan
@@ -817,7 +819,7 @@
 (define (request-agent-build-allocation-plan coordinator-uri agent-id)
   (send-request coordinator-uri
                 'GET
-                (string-append "/agent/" agent-id "/build_allocation_plan")))
+                (string-append "/agent/" agent-id "/build-allocation-plan")))
 
 (define (request-agents-list coordinator-uri)
   (send-request coordinator-uri
