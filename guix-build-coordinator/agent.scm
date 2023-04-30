@@ -40,6 +40,7 @@
   #:use-module (prometheus)
   #:use-module (lzlib)
   #:use-module (guix store)
+  #:use-module (guix progress)
   #:use-module (guix derivations)
   #:use-module (guix base32)
   #:use-module (guix serialization)
@@ -129,16 +130,13 @@
     (define last-progress-update-bytes-sent 0)
     (define last-progress-update-time 0)
 
-    (define (report-bytes-sent bytes)
-      (if (eq? bytes 'reset)
+    (define (report-bytes-sent bytes-now-sent)
+      (if (eq? bytes-now-sent 'reset)
           (begin
             (set-upload-progress-bytes-sent! upload-progress-record
                                              0)
             (set! last-progress-update-bytes-sent 0))
-          (let ((bytes-now-sent
-                 (+ (upload-progress-bytes-sent upload-progress-record)
-                    bytes)))
-
+          (begin
             (set-upload-progress-bytes-sent!
              upload-progress-record
              bytes-now-sent)
@@ -174,6 +172,12 @@
                                   1000000))
                               "MB sent")))
                  upload-slots))))))
+
+    (define reporter
+      (make-progress-reporter
+       (const #t)
+       report-bytes-sent
+       (const #t)))
 
     (define (free-slot index)
       (with-mutex uploads-mutex
@@ -211,7 +215,7 @@
 
                           (raise-exception exn))
                       (lambda ()
-                        (p report-bytes-sent))
+                        (p reporter))
                       #:unwind? #t))
                 (lambda vals
                   (free-slot free-index)

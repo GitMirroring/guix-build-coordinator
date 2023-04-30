@@ -318,8 +318,7 @@
 
 (define* (call-with-streaming-http-request uri callback
                                            #:key (headers '())
-                                           (method 'PUT)
-                                           report-bytes-sent)
+                                           (method 'PUT))
   (with-port-timeouts
    (lambda ()
      (let* ((port (open-socket-for-uri uri))
@@ -347,8 +346,7 @@
                      (make-chunked-output-port*
                       port
                       #:buffering (expt 2 12)
-                      #:keep-alive? #t
-                      #:report-bytes-sent report-bytes-sent)))
+                      #:keep-alive? #t)))
 
                (set-port-encoding! chunked-output-port "ISO-8859-1")
                (callback chunked-output-port)
