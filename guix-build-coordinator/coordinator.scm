@@ -445,6 +445,7 @@
          ;; requests, so do this in dedicated threads.
          (make-worker-thread-channel
           (const '())
+          #:name "chunked request"
           #:parallelism 16
           #:log-exception?
           (lambda (exn)
@@ -465,6 +466,7 @@
         (substitutes-channel
          (make-worker-thread-channel
           (const '())
+          #:name "substitutes"
           #:parallelism 16
           #:delay-logger
           (lambda (seconds-delayed)
