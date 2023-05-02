@@ -603,21 +603,29 @@
 
   (with-exception-handler
       (lambda (exn)
-        (render-json
-         `((error . 500))
-         #:code 500))
+        (cond
+         ((client-error? exn)
+          (render-json
+           `((error . ,(client-error-details exn)))
+           #:code 400))
+         (else
+          (render-json
+           `((error . 500))
+           #:code 500))))
     (lambda ()
       (with-throw-handler #t
         controller-thunk
         (lambda (key . args)
-          (match method-and-path-components
-            ((method path-components ...)
-             (simple-format
-              (current-error-port)
-              "error: when processing client request: /~A ~A\n  ~A ~A\n"
-              method (string-join path-components "/")
-              key args)))
-          (backtrace))))
+          (unless (and (eq? '%exception key)
+                       (client-error? (car args)))
+            (match method-and-path-components
+              ((method path-components ...)
+               (simple-format
+                (current-error-port)
+                "error: when processing client request: /~A ~A\n  ~A ~A\n"
+                method (string-join path-components "/")
+                key args)))
+            (backtrace)))))
     #:unwind? #t))
 
 (define* (render-json json #:key (extra-headers '())
