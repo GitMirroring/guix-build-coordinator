@@ -654,26 +654,31 @@ tags:
                     (lambda (report)
                       (for-each
                        (lambda (id)
-                         (send-cancel-build-request
-                          (assq-ref opts 'coordinator)
-                          id
-                          #:skip-updating-derived-priorities?
-                          (assq-ref opts 'skip-updating-derived-priorities)
-                          #:ignore-if-build-required-by-another?
-                          (assq-ref
-                           opts 'ignore-if-build-required-by-another))
+                         (let ((result
+                                (send-cancel-build-request
+                                 (assq-ref opts 'coordinator)
+                                 id
+                                 #:skip-updating-derived-priorities?
+                                 (assq-ref opts 'skip-updating-derived-priorities)
+                                 #:ignore-if-build-required-by-another?
+                                 (assq-ref
+                                  opts 'ignore-if-build-required-by-another))))
+                           (simple-format #t "~A\n"
+                                          (assoc-ref result "result")))
                          (report))
                        matching-builds)))
                   (loop (get-batch)))))))
        ((build-id)
-        (send-cancel-build-request
-         (assq-ref opts 'coordinator)
-         build-id
-         #:skip-updating-derived-priorities?
-         (assq-ref opts 'skip-updating-derived-priorities)
-         #:ignore-if-build-required-by-another?
-         (assq-ref
-          opts 'ignore-if-build-required-by-another))))))
+        (let ((result
+               (send-cancel-build-request
+                (assq-ref opts 'coordinator)
+                build-id
+                #:skip-updating-derived-priorities?
+                (assq-ref opts 'skip-updating-derived-priorities)
+                #:ignore-if-build-required-by-another?
+                (assq-ref
+                 opts 'ignore-if-build-required-by-another))))
+          (simple-format #t "~A\n" (assoc-ref result "result")))))))
   (("build" "update-priority" rest ...)
    (let ((opts (parse-options (append %client-options
                                       %base-options
