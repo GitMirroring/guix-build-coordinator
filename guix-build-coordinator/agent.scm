@@ -1077,7 +1077,7 @@ but the guix-daemon claims it's unavailable"
      lgr
      (derivation-output-path output)
      bytes
-     (lambda (report-bytes-sent)
+     (lambda (reporter)
        (log-msg lgr 'INFO
                 build-id ": submitting output "
                 (derivation-output-path output))
@@ -1085,7 +1085,7 @@ but the guix-daemon claims it's unavailable"
                       build-id output-name
                       compressed-file
                       #:log (build-log-procedure lgr build-id)
-                      #:report-bytes-sent report-bytes-sent)
+                      #:reporter reporter)
        (log-msg lgr 'INFO
                 build-id ": finished submitting output "
                 (derivation-output-path output)))))
