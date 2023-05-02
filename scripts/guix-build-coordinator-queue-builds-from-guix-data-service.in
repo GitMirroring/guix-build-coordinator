@@ -453,7 +453,8 @@
               #:guix-data-service-build-server-id
               (assq-ref opts 'guix-data-service-build-server-id)
               #:branch branch)
-             (record-revision-as-processed processed-commits-file commit)))))
+             (record-revision-as-processed processed-commits-file commit))
+           #:name "submit-builds")))
 
       (while #t
         (for-each
