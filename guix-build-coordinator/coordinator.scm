@@ -59,6 +59,9 @@
             agent-error?
             agent-error-details
 
+            client-error?
+            client-error-details
+
             make-build-coordinator
             build-coordinator-datastore
             build-coordinator-hooks
@@ -100,6 +103,11 @@
   make-agent-error
   agent-error?
   (details agent-error-details))
+
+(define-exception-type &client-error &error
+  make-client-error
+  client-error?
+  (details client-error-details))
 
 (define-record-type <build-coordinator>
   (make-build-coordinator-record datastore hooks metrics-registry
@@ -739,13 +747,11 @@
               (let ((build-details (datastore-find-build datastore uuid)))
                 (when (assq-ref build-details 'canceled)
                   (raise-exception
-                   (make-exception-with-message
-                    "cannot cancel and already canceled build")))
+                   (make-client-error 'build-already-canceled)))
 
                 (when (assq-ref build-details 'processed)
                   (raise-exception
-                   (make-exception-with-message
-                    "cannot cancel and already processed build"))))
+                   (make-client-error 'build-already-processed))))
 
               (when (and ignore-if-build-required-by-another?
                          (datastore-build-required-by-another? datastore
