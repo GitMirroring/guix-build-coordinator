@@ -985,7 +985,7 @@ References: ~a~%"
          (catch 'system-error
            (lambda ()
              (set-thread-name
-              (string-append "gbc " name " q t "
+              (string-append name " q t "
                              (number->string thread-index))))
            (const #t))
 
@@ -1147,7 +1147,7 @@ References: ~a~%"
          (catch 'system-error
            (lambda ()
              (set-thread-name
-              (string-append "gbc " name " p t "
+              (string-append name " p t "
                              (number->string thread-index))))
            (const #t))
 
