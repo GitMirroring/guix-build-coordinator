@@ -114,7 +114,8 @@
 (define* (sqlite-datastore database-uri
                            #:key
                            update-database?
-                           metrics-registry)
+                           metrics-registry
+                           worker-thread-log-exception?)
   (define database-file
     (string-drop database-uri
                  (string-length "sqlite://")))
@@ -199,7 +200,8 @@ CREATE TABLE IF NOT EXISTS mem.build_allocation_plan (
            (current-error-port)
            "warning: database write took ~1,2f seconds (~a)~%"
            duration
-           proc)))))
+           proc)))
+      #:log-exception? worker-thread-log-exception?))
 
     ;; Make sure the worker thread has initialised, and created the in memory
     ;; tables
@@ -260,7 +262,8 @@ CREATE TABLE IF NOT EXISTS mem.build_allocation_plan (
            (current-error-port)
            "warning: database read took ~1,2f seconds (~a)~%"
            duration
-           proc)))))
+           proc)))
+      #:log-exception? worker-thread-log-exception?))
 
     datastore))
 

@@ -333,7 +333,11 @@
           (datastore
            (database-uri->datastore
             database-uri-string
-            #:metrics-registry metrics-registry))
+            #:metrics-registry metrics-registry
+            #:worker-thread-log-exception?
+            (lambda (exn)
+              (and (not (agent-error? exn))
+                   (not (client-error? exn))))))
           hooks
           (allocation-strategy
            basic-build-allocation-strategy))
