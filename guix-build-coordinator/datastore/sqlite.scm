@@ -159,6 +159,7 @@ CREATE TABLE IF NOT EXISTS mem.build_allocation_plan (
 );")
 
           (list db)))
+      #:name "ds write"
       #:destructor
       (let ((writer-thread-destructor-counter
              (make-gauge-metric metrics-registry
@@ -223,6 +224,7 @@ CREATE TABLE IF NOT EXISTS mem.build_allocation_plan (
           (sqlite-exec db "ATTACH DATABASE 'file:/mem?vfs=memdb' AS mem;")
 
           (list db)))
+      #:name "ds read"
       #:destructor
       (let ((reader-thread-destructor-counter
              (make-gauge-metric metrics-registry
