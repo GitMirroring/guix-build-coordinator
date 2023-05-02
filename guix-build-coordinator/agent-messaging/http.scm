@@ -71,17 +71,9 @@
                                    agent-uuid
                                    password)
   (let* ((gnutls-ver (gnutls-version))
-         (guix-ver   %guix-version)
-         (gnutls-probably-retries-on-gc?
-          (or (version>=? gnutls-ver "3.7.3")
-              ;; guix patched gnutls to retry when interrupted by gc before
-              ;; gnutls released the change
-              (version>=? guix-ver "1.3.0-14"))))
+         (guix-ver   %guix-version))
     (simple-format (current-error-port)
-                   "gc protection ~A (gnutls version: ~A, guix version: ~A)\n"
-                   (if gnutls-probably-retries-on-gc?
-                       "disabled"
-                       "enabled")
+                   "(gnutls version: ~A, guix version: ~A)\n"
                    gnutls-ver
                    guix-ver))
 
