@@ -992,13 +992,7 @@ tags:
 
        (exit 1))
 
-     (let* ((metrics-registry (make-metrics-registry
-                               #:namespace
-                               "guixbuildcoordinator"))
-            (datastore (database-uri->datastore
-                        (assq-ref opts 'database)
-                        #:metrics-registry metrics-registry))
-            (hooks (filter-map
+     (let* ((hooks (filter-map
                     (lambda (name)
                       (and=> (assq-ref opts (symbol-append name '-hook))
                              (lambda (value)
@@ -1010,9 +1004,8 @@ tags:
                            ((name . _) (assq-ref hooks name)))
                          %default-hooks)))
             (build-coordinator (make-build-coordinator
-                                #:datastore datastore
+                                #:database-uri-string (assq-ref opts 'database)
                                 #:hooks hooks-with-defaults
-                                #:metrics-registry metrics-registry
                                 #:allocation-strategy
                                 (assq-ref opts 'allocation-strategy))))
 

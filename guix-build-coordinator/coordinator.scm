@@ -315,12 +315,20 @@
 (define (build-coordinator-get-state-id build-coordinator)
   ((build-coordinator-get-state-id-proc build-coordinator)))
 
-(define* (make-build-coordinator #:key datastore hooks
-                                 (metrics-registry (make-metrics-registry
-                                                    #:namespace
-                                                    "guixbuildcoordinator"))
-                                 (allocation-strategy
-                                  basic-build-allocation-strategy))
+(define* (make-build-coordinator
+          #:key
+          database-uri-string
+          (metrics-registry
+           (make-metrics-registry
+            #:namespace
+            "guixbuildcoordinator"))
+          (datastore
+           (database-uri->datastore
+            database-uri-string
+            #:metrics-registry metrics-registry))
+          hooks
+          (allocation-strategy
+           basic-build-allocation-strategy))
   (and (or (list? hooks)
            (begin
              (simple-format
