@@ -517,28 +517,27 @@
                (display-info)
                (loop (get-line (current-input-port))))))))
 
-      (unless (running-on-the-hurd?)
-        (call-with-new-thread
-         (lambda ()
-           (set-thread-name "submit status")
+      (call-with-new-thread
+       (lambda ()
+         (set-thread-name "submit status")
 
-           (while #t
-             (with-exception-handler
-                 (lambda (exn)
-                   (log-msg lgr 'WARN "exception submitting status: " exn))
-               (lambda ()
-                 (submit-status coordinator-interface
-                                (if (= (+ (count-jobs)
-                                          (count-post-build-jobs))
-                                       0)
-                                    'idle
-                                    'active)
-                                #:1min-load-average
-                                (get-load-average #:period 1)
-                                #:log (build-log-procedure lgr)))
-               #:unwind? #t)
+         (while #t
+           (with-exception-handler
+               (lambda (exn)
+                 (log-msg lgr 'WARN "exception submitting status: " exn))
+             (lambda ()
+               (submit-status coordinator-interface
+                              (if (= (+ (count-jobs)
+                                        (count-post-build-jobs))
+                                     0)
+                                  'idle
+                                  'active)
+                              #:1min-load-average
+                              (get-load-average #:period 1)
+                              #:log (build-log-procedure lgr)))
+             #:unwind? #t)
 
-             (sleep 30)))))
+           (sleep 30))))
 
       (while #t
         (let ((current-threads (count-threads))
