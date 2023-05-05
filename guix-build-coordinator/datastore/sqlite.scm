@@ -827,6 +827,7 @@ WHERE agent_id = :agent_id"
                 agent-uuid
                 status
                 1min-load-average
+                system-uptime
                 processor-count)
   (call-with-worker-thread
    (slot-ref datastore 'worker-writer-thread-channel)
@@ -846,14 +847,15 @@ DELETE FROM agent_status WHERE agent_id = :uuid"
             (sqlite-prepare
              db
              "
-INSERT INTO agent_status (agent_id, status, load_average_1min, processor_count)
-  VALUES (:uuid, :status, :load, :processor_count)"
+INSERT INTO agent_status (agent_id, status, load_average_1min, system_uptime, processor_count)
+  VALUES (:uuid, :status, :load, :system_uptime, :processor_count)"
              #:cache? #t)))
 
        (sqlite-bind-arguments statement
                               #:uuid agent-uuid
                               #:status status
                               #:load 1min-load-average
+                              #:system_uptime system-uptime
                               #:processor_count processor-count)
 
        (sqlite-step-and-reset statement))))

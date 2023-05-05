@@ -44,3 +44,4 @@ build_results_counts 2022-10-28T09:36:35Z Chris <chris@felis> # Add build_result
 replace_agent_status 2023-03-22T14:17:35Z Chris <chris@felis> # Replace agent_status
 agent_status_add_processor_count 2023-03-24T09:28:47Z Chris <chris@felis> # Add agent_status.processor_count
 remove_build_allocation_plan 2023-04-23T19:50:23Z Chris <chris@felis> # Remove build_allocation_plan
+system_uptime 2023-05-05T18:18:35Z Chris <chris@felis> # Add system uptime

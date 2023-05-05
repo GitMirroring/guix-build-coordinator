@@ -490,6 +490,7 @@
                                   'idle
                                   #:1min-load-average
                                   (get-load-average #:period 1)
+                                  #:system-uptime (get-uptime)
                                   #:initial-status-update? #t
                                   #:log (build-log-procedure lgr))))
       (for-each
@@ -534,6 +535,7 @@
                                   'active)
                               #:1min-load-average
                               (get-load-average #:period 1)
+                              #:system-uptime (get-uptime)
                               #:log (build-log-procedure lgr)))
              #:unwind? #t)
 

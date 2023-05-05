@@ -861,7 +861,7 @@
 
 (define* (update-agent-status coordinator agent-uuid
                               status 1min-load-average
-                              processor-count
+                              system-uptime processor-count
                               #:key initial-status-update?)
   (define datastore
     (build-coordinator-datastore coordinator))
@@ -886,6 +886,7 @@
    agent-uuid
    status
    1min-load-average
+   system-uptime
    processor-count)
 
   (build-coordinator-send-event
@@ -895,6 +896,7 @@
      (status   . ,status)
      (load_average
       . ((1 . ,1min-load-average)))
+     (system_uptime . ,system-uptime)
      (processor_count . ,processor-count))))
 
 (define (trigger-build-allocation build-coordinator)

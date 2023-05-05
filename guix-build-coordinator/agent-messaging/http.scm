@@ -247,7 +247,8 @@
                 .
                 args)
   (apply
-   (lambda* (status #:key 1min-load-average (log default-log)
+   (lambda* (status #:key 1min-load-average system-uptime
+                    (log default-log)
                     initial-status-update?)
      (coordinator-http-request
       log
@@ -259,6 +260,9 @@
                ,@(if 1min-load-average
                      `((load_average
                         . (("1" . ,1min-load-average))))
+                     '())
+               ,@(if system-uptime
+                     `((system_uptime . ,system-uptime))
                      '())
                ,@(if initial-status-update?
                      `((initial_status_update . #t))
