@@ -84,6 +84,7 @@
             throttle
 
             get-load-average
+            get-uptime
 
             running-on-the-hurd?
 
@@ -1286,6 +1287,14 @@ again."
              ((= period 1) 1min)
              ((= period 5) 5min)
              ((= period 15) 15min))))))
+      #f))
+
+(define (get-uptime)
+  (if (file-exists? "/proc/uptime")
+      (let ((line (call-with-input-file "/proc/uptime" get-line)))
+        (match (string-split line #\space)
+          ((uptime _)
+           (string->number uptime))))
       #f))
 
 (define (running-on-the-hurd?)
