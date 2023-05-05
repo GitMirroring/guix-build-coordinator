@@ -74,7 +74,8 @@
         (or (metrics-registry-fetch-metric metrics-registry
                                            name)
             (make-gauge-metric metrics-registry
-                               name)))))
+                               name
+                               #:labels '(system))))))
 
   (define cached/list-builds-for-output
     (mlambda (output)
@@ -336,8 +337,20 @@
                    priority)))
 
     (when metrics-registry
-      (metric-set allocator-considered-builds-metric
-                  (length builds)))
+      (let ((counts
+             (hash-fold
+              (lambda (_ system result)
+                `(,@(alist-delete system result)
+                  (,system . ,(+ 1 (or (assoc-ref result system) 0)))))
+              '()
+              systems-for-builds)))
+        (for-each
+         (match-lambda
+           ((system . count)
+            (metric-set allocator-considered-builds-metric
+                        count
+                        #:label-values `((system . ,system)))))
+         counts)))
 
     ;; Go through the setup failures and look specifically at the
     ;; missing_inputs ones. Eliminate any missing_inputs failures if all the
@@ -463,7 +476,8 @@
         (or (metrics-registry-fetch-metric metrics-registry
                                            name)
             (make-gauge-metric metrics-registry
-                               name)))))
+                               name
+                               #:labels '(system))))))
 
   (let* ((agents (filter (lambda (agent)
                            (assoc-ref agent 'active))
@@ -558,8 +572,20 @@
                  #f)))))
 
       (when metrics-registry
-        (metric-set allocator-considered-builds-metric
-                    (length prioritised-builds)))
+        (let ((counts
+               (hash-fold
+                (lambda (_ system result)
+                  `(,@(alist-delete system result)
+                    (,system . ,(+ 1 (or (assoc-ref result system) 0)))))
+                '()
+                systems-for-builds)))
+          (for-each
+           (match-lambda
+             ((system . count)
+              (metric-set allocator-considered-builds-metric
+                          count
+                          #:label-values `((system . ,system)))))
+           counts)))
 
       (let ((result
              (append-map
