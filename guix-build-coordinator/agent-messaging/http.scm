@@ -379,6 +379,12 @@
                                               "")))))
 
                      (let-values (((response body)
+                                   ;; TODO This chunks the transfer, but it
+                                   ;; doesn't need to since the length of the
+                                   ;; body is known. The chunking is useful
+                                   ;; however, as it matches up with the
+                                   ;; read-request-body hack to avoid reading
+                                   ;; the entire request body in to memory.
                                    (call-with-streaming-http-request
                                     upload-uri
                                     (lambda (port)
@@ -447,6 +453,11 @@
      (retry-on-error
       (lambda ()
         (let-values (((response body)
+                      ;; TODO This chunks the transfer, but it doesn't need to
+                      ;; since the length of the body is known. The chunking
+                      ;; is useful however, as it matches up with the
+                      ;; read-request-body hack to avoid reading the entire
+                      ;; request body in to memory.
                       (call-with-streaming-http-request
                        uri
                        (lambda (request-port)
