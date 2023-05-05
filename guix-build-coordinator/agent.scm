@@ -862,9 +862,14 @@ but the guix-daemon claims it's unavailable"
                     (find-missing-inputs derivation (derivation-inputs derivation))))
                (if (null? missing-inputs)
                    '((result . success))
-                   `((result         . failure)
-                     (failure_reason . missing_inputs)
-                     (missing_inputs . ,(list->vector missing-inputs))))))
+                   (begin
+                     (log-msg lgr 'DEBUG
+                              build-id ": missing inputs: "
+                              missing-inputs)
+
+                     `((result         . failure)
+                       (failure_reason . missing_inputs)
+                       (missing_inputs . ,(list->vector missing-inputs)))))))
             (failure
              '((result         . failure)
                (failure_reason . could_not_delete_outputs)))))
