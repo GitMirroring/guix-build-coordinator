@@ -55,7 +55,7 @@
 (define (bad-request message . args)
   (throw 'bad-request message args))
 
-(define (fixed/read-request-body r)
+(define (read-request-body/patch r)
   "Reads the request body from R, as a bytevector.  Return ‘#f’
 if there was no request body."
   (cond
@@ -64,6 +64,12 @@ if there was no request body."
     (make-chunked-input-port (request-port r)
                              ;; closing the port is handled elsewhere
                              #:keep-alive? #t))
+   ;; Since the guile-fibers webserver/Guile force reading the request body as
+   ;; a bytevector, patching read-request-body in this way to detect this
+   ;; custom header allows handling some request bodies without reading it in
+   ;; to a bytevector. This is used when handling file uploads.
+   ((assq-ref (request-headers r) 'stream-body)
+    (request-port r))
    (else
     (let ((nbytes (request-content-length r)))
       (and nbytes
@@ -75,7 +81,7 @@ if there was no request body."
 
 (module-set! (resolve-module '(web request))
              'read-request-body
-             fixed/read-request-body)
+             read-request-body/patch)
 
 (define* (port-hash* algorithm port
                      #:key (reporter progress-reporter/silent))
@@ -308,6 +314,69 @@ port. Also, the port used can be changed by passing the --port option.\n"
          #:binary #t))
      #:unwind? #t)))
 
+(define* (receive-file body
+                       length
+                       output-file-name
+                       #:key append?)
+  (define body-port
+    (if (bytevector? body)
+        ;; If the Stream-Body header isn't set, then it's possible
+        ;; that the body will be a port
+        (open-bytevector-input-port body)
+        body))
+
+  (call-with-port
+      (if append?
+          (open-file output-file-name "a")
+          (open-output-file output-file-name #:binary #t))
+    (lambda (output-port)
+      (let ((start-time (current-time time-utc)))
+
+        (define output-progress
+          (rate-limited
+           (lambda (bytes-read)
+             (display
+              (simple-format
+               #f
+               "receiving ~A
+  ~AMB read so far...
+"
+               (basename output-file-name)
+               (format #f "~2,2f"
+                       (/ bytes-read
+                          1000000)))))
+           (make-time time-duration 0 20)))
+
+        (dump-port
+         body-port
+         output-port
+         length
+         #:progress
+         (lambda (bytes-transfered continue-thunk)
+           (output-progress bytes-transfered)
+           (continue-thunk)))
+
+        (let* ((end-time (current-time time-utc))
+               (elapsed (time-difference end-time
+                                         start-time))
+               (seconds-elapsed
+                (+ (time-second elapsed)
+                   (/ (time-nanosecond elapsed) 1e9))))
+          (display
+           (simple-format
+            #f
+            "received ~A
+  took ~A seconds
+  data transfered: ~AMB (~A bytes)
+  speed (MB/s): ~A
+"
+            (basename output-file-name)
+            seconds-elapsed
+            (format #f "~2,2f" (/ length 1000000))
+            length
+            (format #f "~2,2f" (/ (/ length 1000000)
+                                  seconds-elapsed)))))))))
+
 (define (controller request
                     method-and-path-components
                     body
@@ -483,19 +552,26 @@ port. Also, the port used can be changed by passing the --port option.\n"
                          (lambda (file)
                            (not (member file '("." ".."))))))
 
-               (if (bytevector? body)
-                   (call-with-output-file tmp-output-file-name
-                     (lambda (output-port)
-                       (put-bytevector output-port body)))
-                   (call-with-worker-thread
-                    chunked-request-channel
-                    (lambda ()
-                      (call-with-output-file tmp-output-file-name
-                        (lambda (output-port)
-                          (let loop ((bv (get-bytevector-some body)))
-                            (unless (eof-object? bv)
-                              (put-bytevector output-port bv)
-                              (loop (get-bytevector-some body)))))))))
+               (let ((body-port
+                      (if (bytevector? body)
+                          ;; If the Stream-Body header isn't set, then it's possible
+                          ;; that the body will be a port
+                          (open-bytevector-input-port body)
+                          body)))
+                 (call-with-output-file tmp-output-file-name
+                   (lambda (output-port)
+                     ;; Older agents may still attempt to use chunked encoding
+                     ;; for this request
+                     (if (member '(chunked) (request-transfer-encoding request))
+                         (call-with-worker-thread
+                          chunked-request-channel
+                          (lambda ()
+                            (dump-port body-port
+                                       output-port
+                                       (request-content-length request))))
+                         (dump-port body-port
+                                    output-port
+                                    (request-content-length request))))))
                (rename-file tmp-output-file-name
                             output-file-name)
                (no-content))
@@ -522,59 +598,6 @@ port. Also, the port used can be changed by passing the --port option.\n"
        (let ((agent-id-for-build
               (datastore-agent-for-build datastore uuid)))
 
-         (define (receive-file output-file-name tmp-output-file-name)
-           (call-with-worker-thread
-            chunked-request-channel
-            (lambda ()
-              (call-with-output-file tmp-output-file-name
-                (lambda (output-port)
-                  (let ((start-time (current-time time-utc)))
-                    (let loop ((bv (get-bytevector-some body))
-                               (bytes-read 0)
-                               (last-progress-update-bytes-read 0))
-                      (if (eof-object? bv)
-                          (let* ((end-time (current-time time-utc))
-                                 (elapsed (time-difference end-time
-                                                           start-time))
-                                 (seconds-elapsed
-                                  (+ (time-second elapsed)
-                                     (/ (time-nanosecond elapsed) 1e9))))
-                            (display
-                             (simple-format
-                              #f
-                              "received ~A
-  took ~A seconds
-  data transfered: ~AMB (~A bytes)
-  speed (MB/s): ~A
-"
-                              (basename output-file-name)
-                              seconds-elapsed
-                              (format #f "~2,2f" (/ bytes-read 1000000))
-                              bytes-read
-                              (format #f "~2,2f" (/ (/ bytes-read 1000000)
-                                                    seconds-elapsed)))))
-                          (begin
-                            (put-bytevector output-port bv)
-                            (loop (get-bytevector-some body)
-                                  (+ bytes-read
-                                     (bytevector-length bv))
-                                  (if (> (- bytes-read
-                                            last-progress-update-bytes-read)
-                                         50000000) ; ~50MB
-                                      (begin
-                                        (display
-                                         (simple-format
-                                          #f
-                                          "receiving ~A
-  ~AMB read so far...
-"
-                                          (basename output-file-name)
-                                          (format #f "~2,2f"
-                                                  (/ bytes-read
-                                                     1000000))))
-                                        bytes-read)
-                                      last-progress-update-bytes-read)))))))))))
-
          (if (authenticated? agent-id-for-build request)
              (let* ((output-file-name
                      (build-output-file-location datastore uuid output-name))
@@ -595,56 +618,46 @@ port. Also, the port used can be changed by passing the --port option.\n"
                           "deleting " tmp-output-file-name)
                  (delete-file tmp-output-file-name))
 
-               (if (bytevector? body)
-                   (begin
-                     (call-with-output-file tmp-output-file-name
-                       (lambda (output-port)
-                         (put-bytevector output-port body)))
+               (if (member '(chunked) (request-transfer-encoding request))
+                   ;; Older agents may use chunked encoding for this request
+                   (call-with-worker-thread
+                    chunked-request-channel
+                    (lambda ()
+                      (receive-file body
+                                    (request-content-length request)
+                                    tmp-output-file-name)))
+                   (receive-file body
+                                 (request-content-length request)
+                                 tmp-output-file-name))
 
-                     (let ((hash (compute-hash-of-uploaded-output
-                                  logger
-                                  tmp-output-file-name)))
-                       (log-msg logger
-                                'DEBUG
-                                "computed the hash of " tmp-output-file-name
-                                ", renaming")
+               (list
+                (build-response
+                 #:code 200
+                 #:headers '((content-type . (text/plain))
+                             (Transfer-Encoding . "chunked")))
+                (lambda (response-port)
+                  ;; Compute the hash of the file
+                  (let* ((reporter (progress-reporter/hash
+                                    (stat:size (stat tmp-output-file-name))
+                                    response-port))
+                         (hash
+                          (call-with-worker-thread
+                           chunked-request-channel
+                           (lambda ()
+                             (compute-hash-of-uploaded-output
+                              logger
+                              tmp-output-file-name
+                              #:reporter reporter)))))
+                    (log-msg logger
+                             'DEBUG
+                             "computed the hash of " tmp-output-file-name ", renaming")
 
-                       (rename-file tmp-output-file-name
-                                    output-file-name)
+                    (call-with-output-file (string-append output-file-name ".hash")
+                      (lambda (port)
+                        (simple-format port "~A\n" hash))))
 
-                       (call-with-output-file (string-append output-file-name ".hash")
-                         (lambda (port)
-                           (simple-format port "~A\n" hash))))
-
-                     (no-content))
-                   (begin
-                     (receive-file output-file-name
-                                   tmp-output-file-name)
-
-                     (list
-                      (build-response
-                       #:code 200
-                       #:headers '((content-type . (text/plain))
-                                   (Transfer-Encoding . "chunked")))
-                      (lambda (response-port)
-                        ;; Compute the hash of the file
-                        (let* ((reporter (progress-reporter/hash
-                                          (stat:size (stat tmp-output-file-name))
-                                          response-port))
-                               (hash (compute-hash-of-uploaded-output
-                                      logger
-                                      tmp-output-file-name
-                                      #:reporter reporter)))
-                          (log-msg logger
-                                   'DEBUG
-                                   "computed the hash of " tmp-output-file-name ", renaming")
-
-                          (call-with-output-file (string-append output-file-name ".hash")
-                            (lambda (port)
-                              (simple-format port "~A\n" hash))))
-
-                        (rename-file tmp-output-file-name
-                                     output-file-name))))))
+                  (rename-file tmp-output-file-name
+                               output-file-name))))
              (render-json
               '(("error" . "access denied"))
               #:code 403))))
@@ -670,60 +683,6 @@ port. Also, the port used can be changed by passing the --port option.\n"
        (let ((agent-id-for-build
               (datastore-agent-for-build datastore uuid)))
 
-         (define (receive-file output-file-name tmp-output-file-name)
-           (call-with-worker-thread
-            chunked-request-channel
-            (lambda ()
-              (let ((output-port (open-file tmp-output-file-name "a")))
-                (let ((start-time (current-time time-utc)))
-                  (let loop ((bv (get-bytevector-some body))
-                             (bytes-read 0)
-                             (last-progress-update-bytes-read 0))
-                    (if (eof-object? bv)
-                        (let* ((end-time (current-time time-utc))
-                               (elapsed (time-difference end-time
-                                                           start-time))
-                               (seconds-elapsed
-                                (+ (time-second elapsed)
-                                   (/ (time-nanosecond elapsed) 1e9))))
-                          (display
-                           (simple-format
-                            #f
-                            "received ~A
-  took ~A seconds
-  data transfered: ~AMB (~A bytes)
-  speed (MB/s): ~A
-"
-                            (basename output-file-name)
-                            seconds-elapsed
-                            (format #f "~2,2f"
-                                    (/ bytes-read 1000000))
-                            bytes-read
-                            (format #f "~2,2f" (/ (/ bytes-read 1000000)
-                                                  seconds-elapsed)))))
-                        (begin
-                          (put-bytevector output-port bv)
-                          (loop (get-bytevector-some body)
-                                (+ bytes-read
-                                   (bytevector-length bv))
-                                (if (> (- bytes-read
-                                          last-progress-update-bytes-read)
-                                       50000000) ; ~50MB
-                                    (begin
-                                      (display
-                                       (simple-format
-                                        #f
-                                        "receiving ~A
-  ~AMB read so far...
-"
-                                        (basename output-file-name)
-                                        (format #f "~2,2f"
-                                                (/ bytes-read
-                                                   1000000))))
-                                      bytes-read)
-                                    last-progress-update-bytes-read))))))
-                (close-port output-port)))))
-
          (if (authenticated? agent-id-for-build request)
              (let* ((output-file-name
                      (build-output-file-location datastore uuid output-name))
@@ -739,55 +698,48 @@ port. Also, the port used can be changed by passing the --port option.\n"
                           "deleting " output-file-name)
                  (delete-file output-file-name))
 
-               (if (bytevector? body)
-                   (let ((output-port (open-file tmp-output-file-name "a")))
-                     (put-bytevector output-port body)
-                     (close-port output-port)
+               (if (member '(chunked) (request-transfer-encoding request))
+                   ;; Older agents may use chunked encoding for this request
+                   (call-with-worker-thread
+                    chunked-request-channel
+                    (lambda ()
+                      (receive-file body
+                                    (request-content-length request)
+                                    tmp-output-file-name
+                                    #:append? #t)))
+                   (receive-file body
+                                 (request-content-length request)
+                                 tmp-output-file-name
+                                 #:append? #t))
 
-                     (let ((hash (compute-hash-of-uploaded-output
-                                  logger
-                                  tmp-output-file-name)))
-                       (log-msg logger
-                                'DEBUG
-                                "computed the hash of " tmp-output-file-name
-                                ", renaming")
+               (list
+                (build-response
+                 #:code 200
+                 #:headers '((content-type . (text/plain))
+                             (Transfer-Encoding . "chunked")))
+                (lambda (response-port)
+                  ;; Compute the hash of the file
+                  (let* ((reporter (progress-reporter/hash
+                                    (stat:size (stat tmp-output-file-name))
+                                    response-port))
+                         (hash
+                          (call-with-worker-thread
+                           chunked-request-channel
+                           (lambda ()
+                             (compute-hash-of-uploaded-output
+                              logger
+                              tmp-output-file-name
+                              #:reporter reporter)))))
+                    (log-msg logger
+                             'DEBUG
+                             "computed the hash of " tmp-output-file-name ", renaming")
 
-                       (rename-file tmp-output-file-name
-                                    output-file-name)
+                    (call-with-output-file (string-append output-file-name ".hash")
+                      (lambda (port)
+                        (simple-format port "~A\n" hash))))
 
-                       (call-with-output-file (string-append output-file-name ".hash")
-                         (lambda (port)
-                           (simple-format port "~A\n" hash))))
-
-                     (no-content))
-                   (begin
-                     (receive-file output-file-name
-                                   tmp-output-file-name)
-
-                     (list
-                      (build-response
-                       #:code 200
-                       #:headers '((content-type . (text/plain))
-                                   (Transfer-Encoding . "chunked")))
-                      (lambda (response-port)
-                        ;; Compute the hash of the file
-                        (let* ((reporter (progress-reporter/hash
-                                          (stat:size (stat tmp-output-file-name))
-                                          response-port))
-                               (hash (compute-hash-of-uploaded-output
-                                      logger
-                                      tmp-output-file-name
-                                      #:reporter reporter)))
-                          (log-msg logger
-                                   'DEBUG
-                                   "computed the hash of " tmp-output-file-name ", renaming")
-
-                          (call-with-output-file (string-append output-file-name ".hash")
-                            (lambda (port)
-                              (simple-format port "~A\n" hash))))
-
-                        (rename-file tmp-output-file-name
-                                     output-file-name))))))
+                  (rename-file tmp-output-file-name
+                               output-file-name))))
              (render-json
               '(("error" . "access denied"))
               #:code 403))))

@@ -304,7 +304,9 @@
     (setvbuf ret 'block buffering)
     ret))
 
-(define* (call-with-streaming-http-request uri callback
+(define* (call-with-streaming-http-request uri
+                                           content-length
+                                           callback
                                            #:key (headers '())
                                            (method 'PUT))
   (with-port-timeouts
@@ -316,8 +318,10 @@
               #:method method
               #:version '(1 . 1)
               #:headers `((connection close)
-                          (Transfer-Encoding . "chunked")
+                          (content-length . ,content-length)
                           (Content-Type . "application/octet-stream")
+                          ;; read-request-body/patch looks for this header
+                          (Stream-Body . "true")
                           ,@headers)
               #:port port)))
 
@@ -325,26 +329,19 @@
        (setvbuf port 'block (expt 2 13))
        (with-exception-handler
            (lambda (exp)
-             (simple-format #t "error: PUT ~A: ~A\n" (uri-path uri) exp)
+             (simple-format #t "error: ~A ~A: ~A\n"
+                            method (uri-path uri) exp)
              (close-port port)
              (raise-exception exp))
          (lambda ()
            (let ((request (write-request request port)))
-             (let* ((chunked-output-port
-                     (make-chunked-output-port*
-                      port
-                      #:buffering (expt 2 12)
-                      #:keep-alive? #t)))
+             (callback port)
 
-               (set-port-encoding! chunked-output-port "ISO-8859-1")
-               (callback chunked-output-port)
-               (close-port chunked-output-port)
-
-               (let ((response (read-response port)))
-                 (let ((body (read-response-body response)))
-                   (close-port port)
-                   (values response
-                           body)))))))))))
+             (let ((response (read-response port)))
+               (let ((body (read-response-body response)))
+                 (close-port port)
+                 (values response
+                         body))))))))))
 
 (define (find-missing-substitutes-for-output store substitute-urls output)
   (if (valid-path? store output)
