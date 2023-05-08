@@ -23,6 +23,7 @@
   #:use-module (srfi srfi-19)
   #:use-module (ice-9 match)
   #:use-module (ice-9 ftw)
+  #:use-module (ice-9 threads)
   #:use-module (ice-9 format)
   #:use-module (ice-9 exceptions)
   #:use-module (ice-9 textual-ports)
@@ -85,12 +86,19 @@ if there was no request body."
     (get-port-metrics-updater
      (build-coordinator-metrics-registry build-coordinator)))
 
+  (define thread-metric
+    (make-gauge-metric
+     (build-coordinator-metrics-registry build-coordinator)
+     "guile_threads_total"))
+
   (define datastore-metrics-updater
     (base-datastore-metrics-updater build-coordinator))
 
   (define (update-managed-metrics!)
     (call-with-delay-logging datastore-metrics-updater)
     (call-with-delay-logging gc-metrics-updater)
+    (metric-set thread-metric
+                (length (all-threads)))
     (call-with-delay-logging port-metrics-updater))
 
   (call-with-error-handling
