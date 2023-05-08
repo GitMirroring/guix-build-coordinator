@@ -2328,7 +2328,8 @@ WHERE uuid = :uuid"
             (end-time        . ,(if (string? end_time)
                                     (match (strptime "%F %T" end_time)
                                       ((parts . _) parts))
-                                    #f)))))))))
+                                    #f))))
+         (#f #f))))))
 
 (define-method (datastore-list-builds
                 (datastore <sqlite-datastore>)
