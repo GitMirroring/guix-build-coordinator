@@ -627,9 +627,12 @@ port. Also, the port used can be changed by passing the --port option.\n"
                       (receive-file body
                                     (request-content-length request)
                                     tmp-output-file-name)))
-                   (receive-file body
-                                 (request-content-length request)
-                                 tmp-output-file-name))
+                   (let ((content-length
+                          (request-content-length request)))
+                     (when (> content-length 0)
+                       (receive-file body
+                                     content-length
+                                     tmp-output-file-name))))
 
                (list
                 (build-response
