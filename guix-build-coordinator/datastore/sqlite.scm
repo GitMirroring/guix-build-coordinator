@@ -3586,7 +3586,7 @@ WHERE allocated_builds.agent_id = :agent_id"
                          `((uuid             . ,uuid)
                            (derivation_name  . ,derivation_name)
                            (derived_priority . ,derived_priority)
-                           (canceled         . ,canceled))))
+                           (canceled         . ,(= 1 canceled)))))
                       statement)))
          (sqlite-reset statement)
 
