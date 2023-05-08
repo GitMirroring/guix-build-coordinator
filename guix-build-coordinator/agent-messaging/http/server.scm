@@ -637,8 +637,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                (list
                 (build-response
                  #:code 200
-                 #:headers '((content-type . (text/plain))
-                             (Transfer-Encoding . "chunked")))
+                 #:headers '((content-type . (text/plain))))
                 (lambda (response-port)
                   ;; Compute the hash of the file
                   (let* ((reporter (progress-reporter/hash
@@ -719,8 +718,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                (list
                 (build-response
                  #:code 200
-                 #:headers '((content-type . (text/plain))
-                             (Transfer-Encoding . "chunked")))
+                 #:headers '((content-type . (text/plain))))
                 (lambda (response-port)
                   ;; Compute the hash of the file
                   (let* ((reporter (progress-reporter/hash
