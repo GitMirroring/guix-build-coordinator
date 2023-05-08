@@ -336,6 +336,7 @@
          (lambda ()
            (let ((request (write-request request port)))
              (callback port)
+             (force-output port)
 
              (let ((response (read-response port)))
                (let ((body (read-response-body response)))
