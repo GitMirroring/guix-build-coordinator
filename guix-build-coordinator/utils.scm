@@ -1041,28 +1041,28 @@ References: ~a~%"
     (define start-new-threads-if-necessary
       (let ((previous-thread-started-at (make-time time-monotonic 0 0)))
         (lambda (desired-count)
-            (let* ((thread-count
-                    (hash-count (const #t) running-job-args))
-                   (threads-to-start
-                    (- desired-count thread-count)))
-              (when (> threads-to-start 0)
-                (for-each
-                 (lambda (thread-index)
-                   (when (eq? (hash-ref running-job-args
-                                        thread-index
-                                        'slot-free)
-                              'slot-free)
-                     (let* ((now     (current-time time-monotonic))
-                            (elapsed (time-difference now
-                                                      previous-thread-started-at)))
-                       (when (or (eq? #f thread-start-delay)
-                                 (time>=? elapsed thread-start-delay))
-                         (set! previous-thread-started-at now)
-                         (hash-set! running-job-args
-                                    thread-index
-                                    #f)
-                         (start-thread thread-index)))))
-                 (iota desired-count)))))))
+          (let* ((thread-count
+                  (hash-count (const #t) running-job-args))
+                 (threads-to-start
+                  (- desired-count thread-count)))
+            (when (> threads-to-start 0)
+              (for-each
+               (lambda (thread-index)
+                 (when (eq? (hash-ref running-job-args
+                                      thread-index
+                                      'slot-free)
+                            'slot-free)
+                   (let* ((now     (current-time time-monotonic))
+                          (elapsed (time-difference now
+                                                    previous-thread-started-at)))
+                     (when (or (eq? #f thread-start-delay)
+                               (time>=? elapsed thread-start-delay))
+                       (set! previous-thread-started-at now)
+                       (hash-set! running-job-args
+                                  thread-index
+                                  #f)
+                       (start-thread thread-index)))))
+               (iota desired-count)))))))
 
     (if (procedure? thread-count-parameter)
         (call-with-new-thread
