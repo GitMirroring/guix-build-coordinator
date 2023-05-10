@@ -68,6 +68,7 @@
             build-coordinator-metrics-registry
             build-coordinator-allocation-strategy
             build-coordinator-logger
+            build-coordinator-scheduler
 
             build-coordinator-listen-for-events
             build-coordinator-get-state-id
@@ -476,7 +477,11 @@
               (format
                (current-error-port)
                "warning: substitutes channel delayed by ~1,2f seconds~%"
-               seconds-delayed))))))
+               seconds-delayed)))))
+
+        (output-hash-channel
+         (make-output-hash-channel
+          build-coordinator)))
 
     (let ((finished? (make-condition)))
       (call-with-sigint
@@ -521,7 +526,8 @@
                   host
                   secret-key-base
                   build-coordinator
-                  chunked-request-channel)
+                  chunked-request-channel
+                  output-hash-channel)
                  (log-msg 'INFO "listening on " host ":" port))))
 
             ;; Start the client messaging server
