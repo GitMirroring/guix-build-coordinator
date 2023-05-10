@@ -608,6 +608,10 @@
           (render-json
            `((error . ,(client-error-details exn)))
            #:code 400))
+         ((worker-thread-timeout-error? exn)
+          (render-json
+           `((error . ,(simple-format #f "~A" exn)))
+           #:code 503))
          (else
           (render-json
            `((error . 500))
@@ -617,7 +621,9 @@
         controller-thunk
         (lambda (key . args)
           (unless (and (eq? '%exception key)
-                       (client-error? (car args)))
+                       (or
+                        (worker-thread-timeout-error? (car args))
+                        (client-error? (car args))))
             (match method-and-path-components
               ((method path-components ...)
                (simple-format
