@@ -284,8 +284,8 @@
                    timeout-internal)
                 (raise-exception
                  (if (string=? mode "r")
-                     (make-port-read-timeout-error)
-                     (make-port-write-timeout-error)))
+                     (make-port-read-timeout-error port)
+                     (make-port-write-timeout-error port)))
                 (loop (port-poll port mode poll-timeout-ms)))
             poll-value))))
 
