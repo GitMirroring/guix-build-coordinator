@@ -492,7 +492,8 @@
                                   (get-load-average #:period 1)
                                   #:system-uptime (get-uptime)
                                   #:initial-status-update? #t
-                                  #:log (build-log-procedure lgr))))
+                                  #:log (build-log-procedure lgr)
+                                  #:retry-times 60)))
       (for-each
        (lambda (job-args)
          (process-job-with-queue job-args))
