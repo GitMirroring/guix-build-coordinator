@@ -311,7 +311,8 @@
                                            content-length
                                            callback
                                            #:key (headers '())
-                                           (method 'PUT))
+                                           (method 'PUT)
+                                           streaming?)
   (with-port-timeouts
    (lambda ()
      (let* ((port (open-socket-for-uri uri))
@@ -342,10 +343,13 @@
              (force-output port)
 
              (let ((response (read-response port)))
-               (let ((body (read-response-body response)))
-                 (close-port port)
-                 (values response
-                         body))))))))))
+               (if streaming?
+                   (values response
+                           (response-body-port response))
+                   (let ((body (read-response-body response)))
+                     (close-port port)
+                     (values response
+                             body)))))))))))
 
 (define (find-missing-substitutes-for-output store substitute-urls output)
   (if (valid-path? store output)
