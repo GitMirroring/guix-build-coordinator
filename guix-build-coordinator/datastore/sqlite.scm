@@ -1551,8 +1551,6 @@ ORDER BY level ASC"
 
            builds-to-consider)))))
 
-  (peek "BUILDS TO CONSIDER" (length builds-to-consider))
-
   (for-each
    (lambda (build-id)
      (datastore-call-with-transaction
