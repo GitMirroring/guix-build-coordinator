@@ -127,7 +127,7 @@
                                    path
                                    #:key method body (headers '())
                                    succeed-on-access-denied-retry?
-                                   retry-times)
+                                   (retry-times 9))
   (define auth-value
     (string-append
      "Basic "
