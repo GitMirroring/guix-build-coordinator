@@ -281,6 +281,7 @@
    (lambda* (build-id output-name file
                       #:key
                       (log default-log)
+                      reporter-set-bytes-already-sent
                       reporter
                       report-bytes-hashed)
      (define file-size
@@ -352,8 +353,11 @@
                       ", partial upload bytes: " bytes ")")
                  (begin
                    (log 'DEBUG "starting sending file from start")
-                   (set! %force-full-upload #f)
-                   (progress-reporter-report! reporter 'reset))))
+
+                   ;; Set this to enable partial uploads when retrying
+                   (set! %force-full-upload #f))))
+
+         (reporter-set-bytes-already-sent (or bytes 0))
 
          (let* ((bytes-to-send
                  (if bytes
