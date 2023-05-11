@@ -281,7 +281,8 @@
    (lambda* (build-id output-name file
                       #:key
                       (log default-log)
-                      reporter)
+                      reporter
+                      report-bytes-hashed)
      (define file-size
        (stat:size (stat file)))
 
@@ -377,7 +378,14 @@
                                         #:reporter reporter)))
                         #:binary #t)))
                   #:headers `((Authorization . ,auth-value))
-                  #:method (if bytes 'POST 'PUT))))
+                  #:method (if bytes 'POST 'PUT)
+                  #:streaming? #t)))
+
+           (let loop ((line (get-line body)))
+             (unless (eof-object? line)
+               (report-bytes-hashed
+                (string->number line))
+               (loop (get-line body))))
 
            (log 'DEBUG "perform upload " file ", response code: "
                 (response-code response))
