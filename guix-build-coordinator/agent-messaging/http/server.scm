@@ -824,7 +824,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                     chunked-request-channel
                     (lambda ()
                       (receive-file body
-                                    (request-content-length request)
+                                    #f
                                     tmp-output-file-name)))
                    (let ((content-length
                           (request-content-length request)))
@@ -894,7 +894,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
                     chunked-request-channel
                     (lambda ()
                       (receive-file body
-                                    (request-content-length request)
+                                    #f
                                     tmp-output-file-name
                                     #:append? #t)))
                    (receive-file body
