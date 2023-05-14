@@ -380,7 +380,7 @@ port. Also, the port used can be changed by passing the --port option.\n"
        (while #t
          (with-exception-handler
              (lambda (exn)
-               (log-msg 'ERROR "exception in output hash thread: " exn))
+               (log-msg logger 'ERROR "exception in output hash thread: " exn))
            (lambda ()
              (display-info)
 
