@@ -367,6 +367,10 @@ port. Also, the port used can be changed by passing the --port option.\n"
     (define display-info
       (rate-limited
        (lambda ()
+         (log-msg logger 'DEBUG "currently hashing "
+                  (hash-count (const #t)
+                              hash-progress-by-filename)
+                  " files")
          (hash-for-each
           (lambda (filename progress)
             (match progress
