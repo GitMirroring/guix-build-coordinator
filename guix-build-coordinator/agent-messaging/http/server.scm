@@ -377,6 +377,8 @@ port. Also, the port used can be changed by passing the --port option.\n"
 
     (call-with-new-thread
      (lambda ()
+       (set-thread-name "hash thread")
+
        (while #t
          (with-exception-handler
              (lambda (exn)
