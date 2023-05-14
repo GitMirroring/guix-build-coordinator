@@ -390,6 +390,8 @@ port. Also, the port used can be changed by passing the --port option.\n"
                      (hash-ref update-channels-by-filename
                                filename)
                      (lambda (existing-channels)
+                       (log-msg logger 'DEBUG build-uuid
+                                ": adding channel to list for " filename)
                        (hash-set! update-channels-by-filename
                                   filename
                                   (cons update-channel
@@ -406,6 +408,9 @@ port. Also, the port used can be changed by passing the --port option.\n"
                                   filename
                                   (stat:size (stat filename))
                                   0))
+
+                      (log-msg logger 'DEBUG build-uuid
+                               ": starting thread to compute hash for " filename)
 
                       (call-with-new-thread
                        (lambda ()
