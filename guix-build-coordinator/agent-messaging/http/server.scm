@@ -382,7 +382,12 @@ port. Also, the port used can be changed by passing the --port option.\n"
        (while #t
          (with-exception-handler
              (lambda (exn)
-               (log-msg logger 'ERROR "exception in output hash thread: " exn))
+               (with-exception-handler
+                   ;; Don't stop the thread, even if the logging fails
+                   (const #t)
+                 (lambda ()
+                   (log-msg logger 'ERROR "exception in output hash thread: " exn))
+                 #:unwind? #t))
            (lambda ()
              (display-info)
 
