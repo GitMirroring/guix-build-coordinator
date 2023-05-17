@@ -951,8 +951,8 @@ References: ~a~%"
       (with-exception-handler
           (lambda (exn)
             (simple-format (current-error-port)
-                           "~A work queue, job raised exception: ~A\n"
-                           name job-args))
+                           "~A work queue, job raised exception ~A: ~A\n"
+                           name job-args exn))
         (lambda ()
           (with-throw-handler #t
             (lambda ()
@@ -1120,8 +1120,8 @@ References: ~a~%"
               (lambda ()
                 ;; Logging may raise an exception, so try and just keep going.
                 (simple-format (current-error-port)
-                               "~A thread pool, job raised exception: ~A\n"
-                               name job-args))
+                               "~A thread pool, job raised exception ~A: ~A\n"
+                               name job-args exn))
               #:unwind? #t))
         (lambda ()
           (apply proc job-args))
