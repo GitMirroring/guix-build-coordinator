@@ -414,18 +414,20 @@ port. Also, the port used can be changed by passing the --port option.\n"
                     (begin
                       (log-msg/safe logger 'DEBUG build-uuid
                                     ": starting thread to compute hash for " filename)
+                      (let ((size
+                             ;; This call could fail
+                             (stat:size (stat filename))))
+                        (hash-set! hash-progress-by-filename
+                                   filename
+                                   (make-hash-progress
+                                    build-uuid
+                                    filename
+                                    size
+                                    0))
 
-                      (hash-set! update-channels-by-filename
-                                 filename
-                                 (list update-channel))
-
-                      (hash-set! hash-progress-by-filename
-                                 filename
-                                 (make-hash-progress
-                                  build-uuid
-                                  filename
-                                  (stat:size (stat filename))
-                                  0))
+                        (hash-set! update-channels-by-filename
+                                   filename
+                                   (list update-channel)))
 
                       (call-with-new-thread
                        (lambda ()
