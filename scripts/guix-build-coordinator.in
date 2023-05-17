@@ -663,8 +663,10 @@ tags:
                                  #:ignore-if-build-required-by-another?
                                  (assq-ref
                                   opts 'ignore-if-build-required-by-another))))
-                           (simple-format #t "~A\n"
-                                          (assoc-ref result "result")))
+                           (unless (string=? (assoc-ref result "result")
+                                             "build-canceled")
+                             (simple-format #t "~A\n"
+                                            (assoc-ref result "result"))))
                          (report))
                        matching-builds)))
                   (loop (get-batch)))))))
