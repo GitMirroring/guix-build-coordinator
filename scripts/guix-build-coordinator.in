@@ -573,8 +573,7 @@ tags:
                             "\n")))
           (vector->list (assoc-ref response "builds")))
 
-         (when (= (vector-length (assoc-ref response "builds"))
-                  (assq-ref opts 'limit))
+         (unless (= (vector-length (assoc-ref response "builds")) 0)
            (loop
             (assoc-ref (vector-ref
                         (assoc-ref response "builds")
