@@ -180,7 +180,7 @@
 
       (when (or (> bytes-now-sent
                    (+ last-progress-update-bytes-sent 10000000))
-                (and (> (- (time-second (current-time)))
+                (and (> (time-second (current-time))
                         (+ last-progress-update-time 15))))
         (set! last-progress-update-bytes-sent
               bytes-now-sent)
@@ -205,7 +205,7 @@
                                          bytes-now-hashed)
       (when (or (> bytes-now-hashed
                    (+ last-progress-update-bytes-hashed 10000000))
-                (and (> (- (time-second (current-time)))
+                (and (> (time-second (current-time))
                         (+ last-progress-update-time 15))))
         (set! last-progress-update-bytes-hashed
               bytes-now-hashed)
