@@ -376,14 +376,14 @@
                             (seek file-port bytes SEEK_SET)
                             (log 'INFO "resuming upload from byte " bytes))
 
-                          (with-time-logging
-                              (simple-format #f "sending ~A" file)
-                            (dump-port* file-port port
-                                        #:reporter reporter)))
+                          (dump-port* file-port port
+                                      #:reporter reporter))
                         #:binary #t)))
                   #:headers `((Authorization . ,auth-value))
                   #:method (if bytes 'POST 'PUT)
                   #:streaming? #t)))
+
+           (log 'DEBUG "finished sending " file)
 
            (let loop ((line (get-line body)))
              (unless (eof-object? line)
