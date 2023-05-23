@@ -408,7 +408,11 @@
               (get-completed-upload-bytes)
               (lambda (uploaded-bytes)
                 (= uploaded-bytes file-size)))
-       (retry-on-error perform-upload
+       (retry-on-error (lambda ()
+                         (with-throw-handler #t
+                           perform-upload
+                           (lambda _
+                             (backtrace))))
                        #:times 100
                        #:delay 60
                        #:error-hook
