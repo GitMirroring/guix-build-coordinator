@@ -387,8 +387,11 @@
 
            (let loop ((line (get-line body)))
              (unless (eof-object? line)
-               (report-bytes-hashed
-                (string->number line))
+               (let ((bytes (string->number line)))
+                 (if (number? bytes)
+                     (report-bytes-hashed bytes)
+                     (log 'DEBUG "error parsing submit-output response line: "
+                          line)))
                (loop (get-line body))))
 
            (log 'DEBUG "perform upload " file ", response code: "
