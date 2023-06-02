@@ -34,6 +34,11 @@
              (guix-build-coordinator agent-messaging)
              (guix-build-coordinator agent-messaging http))
 
+(unless (getenv "GC_RETRY_SIGNALS")
+  (begin
+    (setenv "GC_RETRY_SIGNALS" "0")
+    (apply execlp (car (command-line)) (command-line))))
+
 (install-suspendable-ports!)
 
 (define %options
