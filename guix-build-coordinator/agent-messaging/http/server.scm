@@ -1040,8 +1040,19 @@ port. Also, the port used can be changed by passing the --port option.\n"
               ((method path-components ...)
                (simple-format
                 (current-error-port)
-                "error: when processing: /~A ~A\n  ~A ~A"
+                "error: when processing: /~A ~A\n  ~A ~A\n"
                 method (string-join path-components "/")
                 key args)))
-            (backtrace)))))
+
+            (let* ((stack (make-stack #t 4))
+                   (backtrace
+                    (call-with-output-string
+                      (lambda (port)
+                        (display "\nBacktrace:\n" port)
+                        (display-backtrace stack port)
+                        (newline port)
+                        (newline port)))))
+              (display
+               backtrace
+               (current-error-port)))))))
     #:unwind? #t))
