@@ -52,7 +52,7 @@
   (inputs
    (list guix
          guile-json-4
-         guile-fibers-next
+         guile-fibers-1.3
          guile-gcrypt
          guile-readline
          guile-lib
