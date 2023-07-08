@@ -122,6 +122,13 @@
                       (basename (assq-ref input 'output)))
                     derivation-inputs))))
 
+        (unless (null? potential-referenced-source-files)
+          (simple-format
+           #f
+           "build-success-publish-hook (~A): looking at potential referenced source files: ~A\n"
+           build-id
+           potential-referenced-source-files))
+
         (if (null? potential-referenced-source-files)
             '()
             (with-store store
