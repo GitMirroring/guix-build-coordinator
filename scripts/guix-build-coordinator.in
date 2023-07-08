@@ -642,14 +642,18 @@ tags:
                       (for-each
                        (lambda (id)
                          (let ((result
-                                (send-cancel-build-request
-                                 (assq-ref opts 'coordinator)
-                                 id
-                                 #:skip-updating-derived-priorities?
-                                 (assq-ref opts 'skip-updating-derived-priorities)
-                                 #:ignore-if-build-required-by-another?
-                                 (assq-ref
-                                  opts 'ignore-if-build-required-by-another))))
+                                (retry-on-error
+                                 (lambda ()
+                                   (send-cancel-build-request
+                                    (assq-ref opts 'coordinator)
+                                    id
+                                    #:skip-updating-derived-priorities?
+                                    (assq-ref opts 'skip-updating-derived-priorities)
+                                    #:ignore-if-build-required-by-another?
+                                    (assq-ref
+                                     opts 'ignore-if-build-required-by-another)))
+                                 #:times 6
+                                 #:delay 5)))
                            (unless (string=? (assoc-ref result "result")
                                              "build-canceled")
                              (simple-format #t "~A\n"
@@ -714,11 +718,15 @@ tags:
                                         (current-error-port))
             (lambda (report)
               (for-each (lambda (id)
-                          (send-update-build-priority-request
-                           (assq-ref opts 'coordinator)
-                           id
-                           (assq-ref opts 'new-priority))
-                          (report))
+                          (retry-on-error
+                           (lambda ()
+                             (send-update-build-priority-request
+                              (assq-ref opts 'coordinator)
+                              id
+                              (assq-ref opts 'new-priority))
+                             (report))
+                           #:times 6
+                           #:delay 5))
                         matching-builds)))))
        ((build-id)
         (send-update-build-priority-request (assq-ref opts 'coordinator)
