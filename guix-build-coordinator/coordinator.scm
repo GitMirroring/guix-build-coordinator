@@ -539,7 +539,8 @@
              substitutes-channel)
 
             (wait finished?))
-          #:hz 10))
+          #:hz 10
+          #:parallelism 4))
        finished?))))
 
 (define* (submit-build build-coordinator derivation-file
