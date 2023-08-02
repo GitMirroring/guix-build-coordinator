@@ -619,7 +619,7 @@ tags:
                          #:not-systems (assq-ref opts 'not-systems)
                          #:processed #f
                          #:canceled #f
-                         #:relationship (assq-ref opts 'relationship)))
+                         #:relationship (assq-ref opts 'relationship))))
 
          (stream->list
           (stream-map
