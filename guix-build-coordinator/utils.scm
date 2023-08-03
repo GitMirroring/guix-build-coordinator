@@ -476,6 +476,7 @@
                      (call-with-input-file file
                        get-string-all)
                    (lambda (port)
+                     (set-port-filename! port file)
                      (read-derivation port read-derivation-from-file*)))))
             (hash-set! %derivation-cache file drv)
             drv)))))
