@@ -66,6 +66,8 @@
             find-missing-substitutes-for-output
             has-substiutes-no-cache?
 
+            read-derivation-from-file*
+
             substitute-derivation
             read-derivation-through-substitutes
 
@@ -461,6 +463,23 @@
                 (error (simple-format #f "could not substitute ~A\n"
                                       derivation-name)))))))))
 
+(define read-derivation-from-file*
+  (let ((%derivation-cache
+         (@@ (guix derivations) %derivation-cache)))
+    (lambda (file)
+      (or (and file (hash-ref %derivation-cache file))
+          (let ((drv
+                 ;; read-derivation can call read-derivation-from-file, so to
+                 ;; avoid having many open files when reading a derivation with
+                 ;; inputs, read it in to a string first.
+                 (call-with-input-string
+                     (call-with-input-file file
+                       get-string-all)
+                   (lambda (port)
+                     (read-derivation port read-derivation-from-file*)))))
+            (hash-set! %derivation-cache file drv)
+            drv)))))
+
 (define %derivation-cache
   (make-doubly-weak-hash-table))
 
@@ -551,13 +570,13 @@
           (error "could not fetch narinfo"))))
 
   (with-store store
-    (define (read-derivation-from-file* derivation-name)
+    (define (read-derivation-from-file/custom derivation-name)
       (or (hash-ref %derivation-cache derivation-name)
 
           ;; Try the local store
           (and (file-exists? derivation-name)
                (valid-path? store derivation-name)
-               (read-derivation-from-file derivation-name))
+               (read-derivation-from-file* derivation-name))
 
           ;; Otherwise try the network
           (let ((drv
@@ -566,7 +585,7 @@
                   (lambda (port)
                     (set-port-filename! port derivation-name)
                     (read-derivation port
-                                     read-derivation-from-file*)))))
+                                     read-derivation-from-file/custom)))))
 
             (hash-set! %derivation-cache
                        derivation-name
@@ -574,7 +593,7 @@
 
             drv)))
 
-    (read-derivation-from-file* derivation-name)))
+    (read-derivation-from-file/custom derivation-name)))
 
 (define* (narinfo-string store-path hash size references
                          compressed-files

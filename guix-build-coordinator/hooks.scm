@@ -141,7 +141,7 @@
                                        derivation-substitute-urls)
                 (add-temp-root store drv-name))
 
-              (let* ((drv (read-derivation-from-file drv-name))
+              (let* ((drv (read-derivation-from-file* drv-name))
                      (drv-sources
                       (derivation-sources drv))
                      (referenced-source-files

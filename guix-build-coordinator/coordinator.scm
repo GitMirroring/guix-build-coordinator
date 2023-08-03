@@ -552,7 +552,7 @@
                        (ensure-all-related-derivation-outputs-have-builds? #f)
                        (tags '())
                        defer-until
-                       (read-drv read-derivation-from-file))
+                       (read-drv read-derivation-from-file*))
   (define datastore (build-coordinator-datastore build-coordinator))
 
   (define (build-for-derivation-exists?)
