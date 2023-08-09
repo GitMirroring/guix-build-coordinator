@@ -998,6 +998,11 @@
 
   (call-with-new-thread
    (lambda ()
+     (catch 'system-error
+       (lambda ()
+         (set-thread-name "allocator"))
+       (const #t))
+
      (with-exception-handler
          (lambda (exn)
            (simple-format (current-error-port)
@@ -1120,6 +1125,12 @@
           (condvar (make-condition-variable)))
       (call-with-new-thread
        (lambda ()
+         (catch 'system-error
+           (lambda ()
+             (set-thread-name
+              (symbol->string event-name)))
+           (const #t))
+
          (lock-mutex mtx)
          (while #t
            (with-exception-handler

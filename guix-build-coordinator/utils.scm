@@ -1076,6 +1076,12 @@ References: ~a~%"
     (if (procedure? thread-count-parameter)
         (call-with-new-thread
          (lambda ()
+           (catch 'system-error
+             (lambda ()
+               (set-thread-name
+                (string-append name " q t")))
+             (const #t))
+
            (while #t
              (sleep 15)
              (with-mutex queue-mutex
@@ -1229,6 +1235,12 @@ References: ~a~%"
     (if (procedure? thread-count-parameter)
         (call-with-new-thread
          (lambda ()
+           (catch 'system-error
+             (lambda ()
+               (set-thread-name
+                (string-append name " p t ")))
+             (const #t))
+
            (lock-mutex pool-mutex)
            (while #t
              (with-exception-handler

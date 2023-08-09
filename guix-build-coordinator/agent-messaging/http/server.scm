@@ -431,6 +431,11 @@ port. Also, the port used can be changed by passing the --port option.\n"
 
                       (call-with-new-thread
                        (lambda ()
+                         (catch 'system-error
+                           (lambda ()
+                             (set-thread-name "compute hash"))
+                           (const #t))
+
                          (with-exception-handler
                              (lambda (exn)
                                (put-message channel
