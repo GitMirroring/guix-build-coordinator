@@ -465,22 +465,6 @@
                "warning: chunked request channel delayed by ~1,2f seconds~%"
                seconds-delayed)))))
 
-
-        (substitutes-channel
-         (make-worker-thread-channel
-          (const '())
-          #:name "substitutes"
-          #:parallelism 16
-          #:delay-logger
-          (lambda (seconds-delayed)
-            (log-delay "substitute channel"
-                       seconds-delayed)
-            (when (> seconds-delayed 0.1)
-              (format
-               (current-error-port)
-               "warning: substitutes channel delayed by ~1,2f seconds~%"
-               seconds-delayed)))))
-
         (output-hash-channel
          (make-output-hash-channel
           build-coordinator)))
@@ -553,8 +537,7 @@
              secret-key-base
              (uri-host client-communication-uri)
              (uri-port client-communication-uri)
-             build-coordinator
-             substitutes-channel)
+             build-coordinator)
 
             (wait finished?))
           #:hz 10

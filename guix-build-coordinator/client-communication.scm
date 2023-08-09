@@ -64,8 +64,7 @@
 (define (start-client-request-server secret-key-base
                                      host
                                      port
-                                     build-coordinator
-                                     substitutes-channel)
+                                     build-coordinator)
   (run-server/patched
    (lambda (request body)
      (log-msg (build-coordinator-logger build-coordinator)
@@ -80,8 +79,7 @@
                                (uri-path (request-uri request))))
                         body
                         secret-key-base
-                        build-coordinator
-                        substitutes-channel)))
+                        build-coordinator)))
    #:host host
    #:port port))
 
@@ -89,8 +87,7 @@
                     method-and-path-components
                     raw-body
                     secret-key-base
-                    build-coordinator
-                    substitutes-channel)
+                    build-coordinator)
   (define datastore
     (build-coordinator-datastore build-coordinator))
 
@@ -443,11 +440,8 @@
          (define (read-drv/substitute derivation-file)
            (unless (with-store store
                      (valid-path? store derivation-file))
-             (call-with-worker-thread
-              substitutes-channel
-              (lambda ()
-                (substitute-derivation derivation-file
-                                       #:substitute-urls substitute-urls))))
+             (substitute-derivation derivation-file
+                                    #:substitute-urls substitute-urls))
            (read-derivation-from-file* derivation-file))
 
          (let ((submit-build-result
@@ -469,12 +463,9 @@
                             (if (null? (or substitute-urls '()))
                                 ;; Try again
                                 (read-drv/substitute derivation-file)
-                                (call-with-worker-thread
-                                 substitutes-channel
-                                 (lambda ()
-                                   (read-derivation-through-substitutes
-                                    derivation-file
-                                    substitute-urls)))))
+                                (read-derivation-through-substitutes
+                                 derivation-file
+                                 substitute-urls)))
                         (lambda ()
                           (read-drv/substitute derivation-file))
                         #:unwind? #t))
