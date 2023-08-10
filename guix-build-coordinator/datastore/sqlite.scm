@@ -3896,10 +3896,12 @@ WHERE builds.id = :build_id"
                     (output     . ,output)
                     (hash       . ,hash)
                     (size       . ,size)
-                    (references . ,(and store_references
-                                        (list->vector
-                                         (string-split store_references
-                                                       #\space)))))))
+                    (references . ,(if (and store_references
+                                            (not (string-null? store_references)))
+                                       (list->vector
+                                        (string-split store_references
+                                                      #\space))
+                                       #())))))
                statement)))
          (sqlite-reset statement)
 
