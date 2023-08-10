@@ -74,6 +74,7 @@
             datastore-find-derivation
             datastore-find-derivation-system
             datastore-find-derivation-inputs
+            datastore-find-recursive-derivation-input-outputs
             datastore-find-derivation-for-output
             datastore-find-derivation-outputs
             datastore-find-derivation-output-details
@@ -3967,6 +3968,47 @@ WHERE derivations.id = :derivation_id"
                   `((derivation  . ,derivation)
                     (output_name . ,output-name)
                     (output      . ,output))))
+               statement)))
+         (sqlite-reset statement)
+
+         result)))))
+
+(define-method (datastore-find-recursive-derivation-input-outputs
+                (datastore <sqlite-datastore>)
+                derivation-name)
+  (call-with-worker-thread
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+WITH RECURSIVE related_derivations(id) AS (
+  VALUES(:derivation_id)
+UNION
+  SELECT derivation_outputs.derivation_id
+  FROM related_derivations
+  INNER JOIN derivation_inputs
+    ON related_derivations.id = derivation_inputs.derivation_id
+  INNER JOIN derivation_outputs
+    ON derivation_inputs.derivation_output_id = derivation_outputs.id
+)
+SELECT outputs.output
+FROM related_derivations
+INNER JOIN derivation_outputs
+  ON related_derivations.id = derivation_outputs.derivation_id
+INNER JOIN outputs
+  ON derivation_outputs.output_id = outputs.id"
+             #:cache? #t)))
+
+       (sqlite-bind-arguments
+        statement
+        #:derivation_id (db-find-derivation-id db derivation-name))
+
+       (let ((result
+              (sqlite-map
+               (match-lambda
+                 (#(output) output))
                statement)))
          (sqlite-reset statement)
 

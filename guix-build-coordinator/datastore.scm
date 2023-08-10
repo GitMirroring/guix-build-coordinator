@@ -80,6 +80,7 @@
 (re-export datastore-find-derivation-output-details)
 (re-export datastore-find-derivation-system)
 (re-export datastore-find-derivation-inputs)
+(re-export datastore-find-recursive-derivation-input-outputs)
 (re-export datastore-find-derivation-for-output)
 (re-export datastore-list-builds-for-output)
 (re-export datastore-list-builds-for-output-and-system)
