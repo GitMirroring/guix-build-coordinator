@@ -123,11 +123,13 @@
                     derivation-inputs))))
 
         (unless (null? potential-referenced-source-files)
-          (simple-format
-           #f
-           "build-success-publish-hook (~A): looking at potential referenced source files: ~A\n"
-           build-id
-           potential-referenced-source-files))
+          (display
+           (simple-format
+            #f
+            "build-success-publish-hook (~A): looking at potential referenced source files: ~A\n"
+            build-id
+            potential-referenced-source-files)
+           (current-error-port)))
 
         (if (null? potential-referenced-source-files)
             '()
