@@ -120,7 +120,11 @@
                 string=?)
                (map (lambda (input)
                       (basename (assq-ref input 'output)))
-                    derivation-inputs))))
+                    derivation-inputs)
+               ;; Ignore references to outputs of this build
+               (map (lambda (output)
+                      (basename (assq-ref output 'output)))
+                    build-outputs))))
 
         (unless (null? potential-referenced-source-files)
           (display
