@@ -236,11 +236,11 @@ CREATE TABLE IF NOT EXISTS mem.build_allocation_plan (
       #:lifetime 50000
       #:expire-on-exception? #t
 
-      ;; Use a minimum of 2 and a maximum of 8 threads
+      ;; Use a minimum of 8 and a maximum of 16 threads
       #:parallelism
       (min (max (current-processor-count)
-                2)
-           32)
+                8)
+           16)
       #:delay-logger (let ((delay-metric
                             (make-histogram-metric
                              metrics-registry
