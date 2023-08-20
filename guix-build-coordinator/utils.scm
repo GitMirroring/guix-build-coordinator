@@ -1321,15 +1321,27 @@ again."
        metrics))))
 
 (define (get-port-metrics-updater registry)
-  (let ((count-metric
-         (make-gauge-metric registry "guile_ports_total")))
+  (let ((ports-metric
+         (make-gauge-metric registry "guile_ports_total"))
+        (fds-metric
+         (make-gauge-metric registry "file_descriptors_total")))
     (lambda ()
       (let ((count 0))
         (port-for-each
          (lambda _
            (set! count (+ 1 count))))
 
-        (metric-set count-metric count)))))
+        (metric-set ports-metric count))
+
+      (metric-set
+       fds-metric
+       (length
+        ;; In theory 'scandir' cannot return #f, but in practice,
+        ;; we've seen it before.
+        (or (scandir "/proc/self/fd"
+                     (lambda (file)
+                       (not (member file '("." "..")))))
+            '()))))))
 
 (define (get-guix-memory-metrics-updater registry)
   (define %memoization-tables
