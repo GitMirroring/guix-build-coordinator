@@ -397,6 +397,13 @@
                                               (pid-file #f)
                                               (trigger-build-allocation? #t)
                                               (parallel-hooks '()))
+  (with-exception-handler
+      (lambda (exn)
+        (simple-format #t "failed enabling core dumps: ~A\n" exn))
+    (lambda ()
+      (setrlimit 'core #f #f))
+    #:unwind? #t)
+
   ;; TODO Work around this causing problems with backtraces
   ;; https://github.com/wingo/fibers/issues/76
   (set-record-type-printer!
