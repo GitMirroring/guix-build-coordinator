@@ -878,7 +878,8 @@ but the guix-daemon claims it's unavailable"
                            build-id ": substituting derivation")
                   (retry-on-error
                    (lambda ()
-                     (substitute-derivation derivation-name
+                     (substitute-derivation store
+                                            derivation-name
                                             #:substitute-urls
                                             derivation-substitute-urls)
                      (add-temp-root store derivation-name))

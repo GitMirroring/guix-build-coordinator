@@ -68,6 +68,8 @@
 
             read-derivation-from-file*
 
+            with-store/non-blocking
+
             substitute-derivation
             read-derivation-through-substitutes
 
@@ -429,32 +431,32 @@ context."
     (let ()
       exp ...)))
 
-(define* (substitute-derivation derivation-name
+(define* (substitute-derivation store
+                                derivation-name
                                 #:key substitute-urls)
   (let ((log-port (open-output-string)))
-    (with-store/non-blocking store
-      (apply set-build-options
-             store
-             `(,@(if substitute-urls
-                     `(#:substitute-urls ,substitute-urls)
-                     '())
-               #:max-silent-time 60
-               #:timeout ,(* 10 60)))
+    (apply set-build-options
+           store
+           `(,@(if substitute-urls
+                   `(#:substitute-urls ,substitute-urls)
+                   '())
+             #:max-silent-time 60
+             #:timeout ,(* 10 60)))
 
-      (with-exception-handler
-          (lambda (exn)
-            (let ((log-string
-                   (get-output-string log-port)))
-              (close-output-port log-port)
-              (simple-format
-               (current-error-port)
-               "exception when substituting derivation: ~A:\n  ~A\n"
-               exn log-string)
-              (raise-exception exn)))
-        (lambda ()
-          (parameterize ((current-build-output-port log-port))
-            (ensure-path store derivation-name)))
-        #:unwind? #t))))
+    (with-exception-handler
+        (lambda (exn)
+          (let ((log-string
+                 (get-output-string log-port)))
+            (close-output-port log-port)
+            (simple-format
+             (current-error-port)
+             "exception when substituting derivation: ~A:\n  ~A\n"
+             exn log-string)
+            (raise-exception exn)))
+      (lambda ()
+        (parameterize ((current-build-output-port log-port))
+          (ensure-path store derivation-name)))
+      #:unwind? #t)))
 
 (define read-derivation-from-file*
   (let ((%derivation-cache

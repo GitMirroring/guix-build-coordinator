@@ -438,10 +438,11 @@
                             derivation))))
 
          (define (read-drv/substitute derivation-file)
-           (unless (with-store store
-                     (valid-path? store derivation-file))
-             (substitute-derivation derivation-file
-                                    #:substitute-urls substitute-urls))
+           (with-store/non-blocking store
+             (unless (valid-path? store derivation-file)
+               (substitute-derivation store
+                                      derivation-file
+                                      #:substitute-urls substitute-urls)))
            (read-derivation-from-file* derivation-file))
 
          (let ((submit-build-result

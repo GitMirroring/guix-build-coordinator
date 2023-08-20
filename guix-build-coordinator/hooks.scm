@@ -134,10 +134,9 @@
             '()
             (with-store store
               (unless (valid-path? store drv-name)
-                (set-store-connection-timeout store #:timeout 20)
-
                 ;; TODO This isn't ideal as it can be blocked by GC
-                (substitute-derivation drv-name
+                (substitute-derivation store
+                                       drv-name
                                        #:substitute-urls
                                        derivation-substitute-urls)
                 (add-temp-root store drv-name))
