@@ -404,6 +404,13 @@
       (setrlimit 'core #f #f))
     #:unwind? #t)
 
+  (with-exception-handler
+      (lambda (exn)
+        (simple-format #t "failed increasing open file limit: ~A\n" exn))
+    (lambda ()
+      (setrlimit 'nofile 4096 4096))
+    #:unwind? #t)
+
   ;; TODO Work around this causing problems with backtraces
   ;; https://github.com/wingo/fibers/issues/76
   (set-record-type-printer!
