@@ -1108,6 +1108,10 @@
             (core-guile-sleep 10)
             (cancel #f))
         (lambda ()
+          (log-msg (build-coordinator-logger build-coordinator)
+                   'DEBUG
+                   "running " event " handler (id: " id
+                   ", arguments: " arguments ")")
           (call-with-duration-metric
            (build-coordinator-metrics-registry build-coordinator)
            "hook_duration_seconds"
@@ -1119,7 +1123,7 @@
            #:label-values `((event . ,event)))))
       (log-msg (build-coordinator-logger build-coordinator)
                'DEBUG
-               event " handler finished")
+               event " (" id ") handler finished")
       (datastore-delete-unprocessed-hook-event datastore id)
 
       ;; If this is the hook for a successful build, once the hook
