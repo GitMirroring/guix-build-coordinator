@@ -703,17 +703,19 @@
             (set-port-encoding! body "UTF-8")
 
             (values
-             (let ((parsed-body
-                    (if (equal? '(application/json-seq)
-                                (response-content-type response))
-                        (json-seq->scm
-                         body
-                         ;; TODO I would like to use 'throw, but it always raises an
-                         ;; exception, so this needs fixing upstream first
-                         #:handle-truncate 'replace)
-                        (json->scm body))))
-               (close-port body)
-               parsed-body)
+             (if (equal? '(application/json-seq)
+                         (response-content-type response))
+                 ;; TODO There's no mechanism to close the port after the
+                 ;; stream/sequence has finished
+                 (json-seq->scm
+                  body
+                  ;; TODO I would like to use 'throw, but it always raises an
+                  ;; exception, so this needs fixing upstream first
+                  #:handle-truncate 'replace)
+                 (let ((parsed-body
+                        (json->scm body)))
+                   (close-port body)
+                   parsed-body))
              response))))))
 
 (define* (send-submit-build-request
