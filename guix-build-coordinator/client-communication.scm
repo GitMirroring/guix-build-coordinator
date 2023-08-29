@@ -48,8 +48,8 @@
             send-submit-build-request
             send-cancel-build-request
             send-update-build-priority-request
+            fold-builds
             request-build-details
-            request-builds-list
             request-output-details
             request-agent-details
             request-agent-build-allocation-plan
@@ -786,19 +786,21 @@
                 'GET
                 (string-append "/build/" uuid)))
 
-(define* (request-builds-list coordinator-uri
-                              #:key
-                              (tags '())
-                              (not-tags '())
-                              (systems '())
-                              (not-systems '())
-                              (processed 'unset)
-                              (canceled 'unset)
-                              (priority-> 'unset)
-                              (priority-< 'unset)
-                              (relationship 'unset)
-                              (after-id #f)
-                              (limit #f))
+(define* (fold-builds coordinator-uri
+                      proc
+                      init
+                      #:key
+                      (tags '())
+                      (not-tags '())
+                      (systems '())
+                      (not-systems '())
+                      (processed 'unset)
+                      (canceled 'unset)
+                      (priority-> 'unset)
+                      (priority-< 'unset)
+                      (relationship 'unset)
+                      (after-id #f)
+                      (limit #f))
   (let ((query-parameters
          `(,@(if (null? tags)
                  '()
@@ -853,15 +855,27 @@
            ,@(if limit
                  (list (simple-format #f "limit=~A" limit))
                  '()))))
-    (send-request coordinator-uri
-                  'GET
-                  (string-append
-                   "/builds"
-                   (if (null? query-parameters)
-                       ""
-                       (string-append
-                        "?"
-                        (string-join query-parameters "&")))))))
+        (let ((builds-stream
+               response
+               (send-request coordinator-uri
+                             'GET
+                             (string-append
+                              "/builds"
+                              (if (null? query-parameters)
+                                  ""
+                                  (string-append
+                                   "?"
+                                   (string-join query-parameters "&")))))))
+          (with-exception-handler
+              (lambda (exn)
+                (close-port
+                 (response-port response))
+                (raise-exception exn))
+            (lambda ()
+              (stream-fold proc init builds-stream)
+              (close-port
+               (response-port response))))
+          #:unwind? #t)))
 
 (define (request-output-details coordinator-uri
                                 output)
