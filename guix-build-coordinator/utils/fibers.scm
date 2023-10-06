@@ -110,7 +110,9 @@ arguments of the worker thread procedure."
                                 (lambda ()
                                   (call-with-values
                                       (lambda ()
-                                        (apply proc args))
+                                        (start-stack
+                                         'worker-thread
+                                         (apply proc args)))
                                     (lambda vals
                                       (cons (/ (- (get-internal-real-time)
                                                   start-time)
