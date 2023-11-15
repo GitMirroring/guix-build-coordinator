@@ -1150,7 +1150,7 @@ References: ~a~%"
                            (if (wait-condition-variable
                                 job-available
                                 pool-mutex
-                                (+ 9 (time-second (current-time))))
+                                (+ 60 (time-second (current-time))))
                                (get-job running-jobs)
                                #f))))
                  (if job-args
@@ -1228,7 +1228,7 @@ References: ~a~%"
                  (wait-condition-variable
                   job-available
                   pool-mutex
-                  (+ 15 (time-second (current-time)))))
+                  (+ 60 (time-second (current-time)))))
                #:unwind? #t))))
 
         (start-new-threads-if-necessary (get-thread-count)))
