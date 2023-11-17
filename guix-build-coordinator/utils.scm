@@ -474,8 +474,12 @@ context."
                  ;; avoid having many open files when reading a derivation with
                  ;; inputs, read it in to a string first.
                  (call-with-input-string
-                     (call-with-input-file file
-                       get-string-all)
+                     ;; Avoid calling scm_i_relativize_path in
+                     ;; fport_canonicalize_filename since this leads to lots
+                     ;; of readlink calls
+                     (with-fluids ((%file-port-name-canonicalization 'none))
+                       (call-with-input-file file
+                         get-string-all))
                    (lambda (port)
                      (set-port-filename! port file)
                      (read-derivation port read-derivation-from-file*)))))
