@@ -997,21 +997,25 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
               '(("error" . "access denied"))
               #:code 403))))
       (('GET "metrics")
-       (with-fibers-timeout
+       (call-with-duration-metric
+        (build-coordinator-metrics-registry build-coordinator)
+        "metrics_duration_seconds"
         (lambda ()
-          (call-with-delay-logging update-managed-metrics!
-                                   #:threshold 0.5))
-        #:timeout 8
-        #:on-timeout (const #f))
+          (with-fibers-timeout
+           (lambda ()
+             (call-with-delay-logging update-managed-metrics!
+                                      #:threshold 0.5))
+           #:timeout 8
+           #:on-timeout (const #f))
 
-       (list (build-response
-              #:code 200
-              #:headers '((content-type . (text/plain))
-                          (vary . (accept))))
-             (lambda (port)
-               (write-metrics (build-coordinator-metrics-registry
-                               build-coordinator)
-                              port))))
+          (list (build-response
+                 #:code 200
+                 #:headers '((content-type . (text/plain))
+                             (vary . (accept))))
+                (lambda (port)
+                  (write-metrics (build-coordinator-metrics-registry
+                                  build-coordinator)
+                                 port))))))
       (_
        (render-json
         "not-found"
