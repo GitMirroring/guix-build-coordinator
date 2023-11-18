@@ -554,7 +554,7 @@
              build-coordinator)
 
             (wait finished?))
-          #:hz 0
+          #:hz 10
           #:parallelism 2))
        finished?))))
 
