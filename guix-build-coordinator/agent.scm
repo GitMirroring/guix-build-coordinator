@@ -712,12 +712,12 @@ unable to query substitute servers without caching"))
                               (if (list? non-derivation-substitute-urls)
                                   (retry-on-error
                                    (lambda ()
-                                     (with-timeout 60 ; seconds
-                                       (raise-exception
-                                        (make-exception-with-message "timeout checking for substitutes (no cache)"))
-                                       (has-substiutes-no-cache?
-                                        non-derivation-substitute-urls
-                                        file)))
+                                     (with-port-timeouts
+                                      (lambda ()
+                                        (has-substiutes-no-cache?
+                                         non-derivation-substitute-urls
+                                         file))
+                                      #:timeout (* 60 1000)))
                                    #:times 20
                                    #:delay (random 15))
                                   #f)))
