@@ -877,10 +877,13 @@ but the guix-daemon claims it's unavailable"
                            build-id ": substituting derivation")
                   (retry-on-error
                    (lambda ()
-                     (substitute-derivation store
-                                            derivation-name
-                                            #:substitute-urls
-                                            derivation-substitute-urls)
+                     (with-store/non-blocking fetch-substitute-store
+                       ;; substitute-derivation uses set-build-options, so use
+                       ;; a temporary store connection
+                       (substitute-derivation store
+                                              derivation-name
+                                              #:substitute-urls
+                                              derivation-substitute-urls))
                      (add-temp-root store derivation-name))
                    #:times 20
                    #:delay (random 15))
