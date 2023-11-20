@@ -330,7 +330,7 @@
                build-id
                ": setting up to build: "
                derivation-name)
-      (with-store store
+      (with-store/non-blocking store
         (let ((pre-build-status
                (call-with-duration-metric
                 metrics-registry
@@ -690,7 +690,7 @@
                     output-paths))
            (path-substitutes
             (begin
-              (with-store substitute-store
+              (with-store/non-blocking substitute-store
                 (apply set-build-options
                        substitute-store
                        `(,@(if non-derivation-substitute-urls
@@ -759,7 +759,7 @@ but the guix-daemon claims it's unavailable"
                          " missing paths")
                 (retry-on-error
                  (lambda ()
-                   (with-store fetch-substitute-store
+                   (with-store/non-blocking fetch-substitute-store
                      ;; Download the substitutes
                      (apply set-build-options
                             fetch-substitute-store
