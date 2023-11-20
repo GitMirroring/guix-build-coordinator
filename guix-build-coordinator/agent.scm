@@ -829,7 +829,7 @@ but the guix-daemon claims it's unavailable"
                               missing-files
                               unavailable-outputs))))))))))
 
-  (define (delete-outputs derivation)
+  (define (delete-outputs store derivation)
     (let* ((outputs (derivation-outputs derivation))
            (output-file-names
             (map derivation-output-path (map cdr outputs))))
@@ -845,10 +845,9 @@ but the guix-daemon claims it's unavailable"
                 ;; There can be issues deleting links when collecting garbage
                 ;; from multiple threads
                 (monitor
-                 (with-store store
-                   ;; TODO Do something with the logged output
-                   (parameterize ((current-build-output-port log-port))
-                     (delete-paths store output-file-names))))
+                 ;; TODO Do something with the logged output
+                 (parameterize ((current-build-output-port log-port))
+                   (delete-paths store output-file-names)))
                 #t)
               (lambda (key args)
                 (display (get-output-string log-port))
@@ -892,7 +891,7 @@ but the guix-daemon claims it's unavailable"
         (begin
           (log-msg lgr 'DEBUG
                    build-id ": derivation read from file")
-          (match (delete-outputs derivation)
+          (match (delete-outputs store derivation)
             (#t
              (let ((missing-inputs
                     (find-missing-inputs derivation (derivation-inputs derivation))))
