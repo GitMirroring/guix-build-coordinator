@@ -878,7 +878,7 @@ but the guix-daemon claims it's unavailable"
                      (with-store/non-blocking fetch-substitute-store
                        ;; substitute-derivation uses set-build-options, so use
                        ;; a temporary store connection
-                       (substitute-derivation store
+                       (substitute-derivation fetch-substitute-store
                                               derivation-name
                                               #:substitute-urls
                                               derivation-substitute-urls))
