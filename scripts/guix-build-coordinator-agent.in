@@ -193,15 +193,16 @@
          (else
           (error "unknown coordinator interface")))))
 
-    (run-agent uuid
-               coordinator-interface
-               (delete-duplicates (assq-ref opts 'systems))
-               (assq-ref opts 'max-parallel-builds)
-               (assq-ref opts 'max-allocated-builds)
-               (assq-ref opts 'max-parallel-uploads)
-               (or (assq-ref opts 'derivation-substitute-urls)
-                   (assq-ref opts 'substitute-urls))
-               (or (assq-ref opts 'non-derivation-substitute-urls)
-                   (assq-ref opts 'substitute-urls))
-               (assq-ref opts 'metrics-file)
-               (assq-ref opts 'max-1min-load-average))))
+    (with-fluids ((%file-port-name-canonicalization 'none))
+      (run-agent uuid
+                 coordinator-interface
+                 (delete-duplicates (assq-ref opts 'systems))
+                 (assq-ref opts 'max-parallel-builds)
+                 (assq-ref opts 'max-allocated-builds)
+                 (assq-ref opts 'max-parallel-uploads)
+                 (or (assq-ref opts 'derivation-substitute-urls)
+                     (assq-ref opts 'substitute-urls))
+                 (or (assq-ref opts 'non-derivation-substitute-urls)
+                     (assq-ref opts 'substitute-urls))
+                 (assq-ref opts 'metrics-file)
+                 (assq-ref opts 'max-1min-load-average)))))
