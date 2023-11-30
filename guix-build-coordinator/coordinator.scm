@@ -449,13 +449,13 @@
                                   (client-communication-uri %default-client-uri)
                                   secret-key-base
                                   (parallel-hooks '()))
-  (perform-coordinator-service-startup
-   build-coordinator
-   #:update-datastore? update-datastore?
-   #:pid-file pid-file
-   #:parallel-hooks parallel-hooks)
-
   (with-fluids ((%file-port-name-canonicalization 'none))
+    (perform-coordinator-service-startup
+     build-coordinator
+     #:update-datastore? update-datastore?
+     #:pid-file pid-file
+     #:parallel-hooks parallel-hooks)
+
     ;; Create some worker thread channels, which need to be created prior
     ;; to run-fibers being called.
     (let ((chunked-request-channel
