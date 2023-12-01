@@ -969,8 +969,7 @@ References: ~a~%"
                           ;; #f from wait-condition-variable indicates a timeout
                           (if (wait-condition-variable
                                job-available
-                               queue-mutex
-                               (+ 9 (time-second (current-time))))
+                               queue-mutex)
                               ;; Another thread could have taken
                               ;; the job in the mean time
                               (if (q-empty? queue)
@@ -1142,8 +1141,7 @@ References: ~a~%"
                            ;; #f from wait-condition-variable indicates a timeout
                            (if (wait-condition-variable
                                 job-available
-                                pool-mutex
-                                (+ 60 (time-second (current-time))))
+                                pool-mutex)
                                (get-job running-jobs)
                                #f))))
                  (if job-args
@@ -1218,10 +1216,12 @@ References: ~a~%"
                    (when (= 0 idle-threads)
                      (start-new-threads-if-necessary (get-thread-count))))
 
+                 ;; Wake a worker thread to check if a job is available
+                 (signal-condition-variable job-available)
+
                  (wait-condition-variable
                   job-available
-                  pool-mutex
-                  (+ 60 (time-second (current-time)))))
+                  pool-mutex))
                #:unwind? #t))))
 
         (start-new-threads-if-necessary (get-thread-count)))

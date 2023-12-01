@@ -1069,8 +1069,6 @@
    #:parallel? #t))
 
 (define (start-hook-processing-threads build-coordinator parallel-hooks)
-  (define wait-timeout-seconds (* 60 5))
-
   (define datastore
     (build-coordinator-datastore build-coordinator))
 
@@ -1174,10 +1172,7 @@
                    (while #t
                      (match (datastore-list-unprocessed-hook-events datastore event-name 1)
                        (()
-                        (wait-condition-variable condvar
-                                                 mtx
-                                                 (+ (time-second (current-time))
-                                                    wait-timeout-seconds)))
+                        (wait-condition-variable condvar mtx))
                        (((id event arguments))
                         (process-event id event arguments handler)))))
                  (lambda (key . args)

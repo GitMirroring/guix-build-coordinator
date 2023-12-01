@@ -261,8 +261,7 @@
             (begin
               (wait-condition-variable
                uploads-condition-variable
-               uploads-mutex
-               (+ 240 (time-second (current-time))))
+               uploads-mutex)
 
               (loop))))))
 
