@@ -1066,7 +1066,20 @@ References: ~a~%"
        ((number? thread-count-parameter)
         (const thread-count-parameter))
        (else
-        thread-count-parameter)))
+        (lambda ()
+          (with-exception-handler
+              (lambda (exn)
+                (count-threads))
+            thread-count-parameter
+            #:unwind? #t)))))
+
+    (define (get-job/safe running-jobs)
+      (with-exception-handler
+          (lambda (exn)
+            #f)
+        (lambda ()
+          (get-job running-jobs))
+        #:unwind? #t))
 
     (define (count-threads)
       (hash-count (const #t) running-job-args))
@@ -1137,12 +1150,12 @@ References: ~a~%"
                       #f)
 
            (let ((job-args
-                  (or (get-job (list-jobs))
+                  (or (get-job/safe (list-jobs))
                       ;; #f from wait-condition-variable indicates a timeout
                       (if (wait-condition-variable
                            job-available
                            pool-mutex)
-                          (get-job (list-jobs))
+                          (get-job/safe (list-jobs))
                           #f))))
              (if job-args
                  (begin
