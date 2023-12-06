@@ -197,7 +197,7 @@ CREATE TABLE IF NOT EXISTS mem.build_allocation_plan (
                             seconds-delayed))))
       #:duration-logger
       (lambda (duration proc)
-        (when (> duration 30)
+        (when (> duration 10)
           (format
            (current-error-port)
            "warning: database write took ~1,2f seconds (~a)~%"
