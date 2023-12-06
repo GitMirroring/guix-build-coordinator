@@ -1132,6 +1132,10 @@ References: ~a~%"
          (let loop ((last-job-finished-at (current-time time-monotonic)))
            (lock-mutex pool-mutex)
 
+           (hash-set! running-job-args
+                      thread-index
+                      #f)
+
            (if (too-many-threads?)
                (stop-thread)
                (let ((job-args
@@ -1150,11 +1154,6 @@ References: ~a~%"
 
                        (unlock-mutex pool-mutex)
                        (thread-process-job job-args)
-
-                       (with-mutex pool-mutex
-                         (hash-set! running-job-args
-                                    thread-index
-                                    #f))
 
                        (loop (current-time time-monotonic)))
                      (if (thread-idle-for-too-long? last-job-finished-at)
