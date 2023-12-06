@@ -561,7 +561,7 @@ PRAGMA optimize;")
                           (raise-exception exn))))
                 (lambda ()
                   (parameterize ((%current-transaction-proc proc))
-                    (proc db)))
+                    (call-with-delay-logging proc #:args (list db))))
                 #:unwind? #t))
           (lambda vals
             (let loop ((success? (attempt-commit)))
@@ -578,7 +578,7 @@ PRAGMA optimize;")
                            'worker-writer-thread-channel))
    (lambda (db)
      (if (%current-transaction-proc)
-         (proc db) ; already in transaction
+         (call-with-delay-logging proc #:args (list db)) ; already in transaction
          (run-proc-within-transaction db)))
    #:duration-logger
    (lambda (duration-seconds)
