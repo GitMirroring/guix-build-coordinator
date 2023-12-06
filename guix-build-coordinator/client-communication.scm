@@ -872,10 +872,14 @@
                  (response-port response))
                 (raise-exception exn))
             (lambda ()
-              (stream-fold proc init builds-stream)
-              (close-port
-               (response-port response))))
-          #:unwind? #t)))
+              (call-with-values
+                  (lambda ()
+                    (stream-fold proc init builds-stream))
+                (lambda vals
+                  (close-port
+                   (response-port response))
+                  (apply values vals))))
+            #:unwind? #t))))
 
 (define (request-output-details coordinator-uri
                                 output)
