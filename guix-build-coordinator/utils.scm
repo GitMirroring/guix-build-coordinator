@@ -1134,16 +1134,14 @@ References: ~a~%"
 
            (if (too-many-threads?)
                (stop-thread)
-               (let* ((running-jobs
-                       (list-jobs))
-                      (job-args
-                       (or (get-job running-jobs)
-                           ;; #f from wait-condition-variable indicates a timeout
-                           (if (wait-condition-variable
-                                job-available
-                                pool-mutex)
-                               (get-job running-jobs)
-                               #f))))
+               (let ((job-args
+                      (or (get-job (list-jobs))
+                          ;; #f from wait-condition-variable indicates a timeout
+                          (if (wait-condition-variable
+                               job-available
+                               pool-mutex)
+                              (get-job (list-jobs))
+                              #f))))
                  (if job-args
                      (begin
                        (hash-set! running-job-args
