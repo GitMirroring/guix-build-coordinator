@@ -132,13 +132,15 @@
 
         (if (null? potential-referenced-source-files)
             '()
-            (with-store store
+            (with-store/non-blocking store
               (unless (valid-path? store drv-name)
                 ;; TODO This isn't ideal as it can be blocked by GC
-                (substitute-derivation store
-                                       drv-name
-                                       #:substitute-urls
-                                       derivation-substitute-urls)
+                (with-port-timeouts
+                 (lambda ()
+                   (substitute-derivation store
+                                          drv-name
+                                          #:substitute-urls
+                                          derivation-substitute-urls)))
                 (add-temp-root store drv-name))
 
               (let* ((drv (read-derivation-from-file* drv-name))
