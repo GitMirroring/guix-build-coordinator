@@ -30,11 +30,13 @@
   #:use-module (ice-9 vlist)
   #:use-module (ice-9 match)
   #:use-module (ice-9 rdelim)
+  #:use-module (ice-9 binary-ports)
   #:use-module (ice-9 format)
   #:use-module (ice-9 atomic)
   #:use-module (ice-9 control)
   #:use-module (ice-9 threads)
   #:use-module (ice-9 exceptions)
+  #:use-module (rnrs bytevectors)
   #:use-module (web uri)
   #:use-module (web http)
   #:use-module (oop goops)
@@ -136,6 +138,23 @@
  <build-coordinator>
  (lambda (build-coordinator port)
    (display "#<build-coordinator>" port)))
+
+(define-class <custom-port-log> (<log-handler>)
+  (port  #:init-value #f   #:accessor port #:init-keyword #:port))
+
+(define-method (emit-log (self <custom-port-log>) str)
+  (if (port self)
+      (put-bytevector (port self)
+                      (string->utf8 str))))
+
+(define-method (flush-log (self <custom-port-log>))
+  (if (port self)
+      (force-output (port self))))
+
+(define-method (close-log! (self <custom-port-log>))
+  (if (port self)
+      (close-port (port self)))
+  (set! (port self) #f))
 
 (define %known-hooks
   '(build-submitted
@@ -371,7 +390,7 @@
         hooks))
 
   (let* ((lgr      (make <logger>))
-         (port-log (make <port-log>
+         (port-log (make <custom-port-log>
                      #:port (current-output-port)
                      #:formatter
                      (lambda (lvl time str)
@@ -397,6 +416,9 @@
                                               (pid-file #f)
                                               (trigger-build-allocation? #t)
                                               (parallel-hooks '()))
+  ;; The logger assumes this
+  (set-port-encoding! (current-output-port) "UTF-8")
+
   (with-exception-handler
       (lambda (exn)
         (simple-format #t "failed enabling core dumps: ~A\n" exn))
