@@ -850,7 +850,9 @@
             (perform-operation)))
       (perform-operation)))
 
-(define (update-build-priority build-coordinator uuid new-priority)
+(define* (update-build-priority build-coordinator uuid new-priority
+                                #:key skip-updating-derived-priorities?
+                                override-derived-priority)
   (define datastore (build-coordinator-datastore build-coordinator))
 
   (datastore-call-with-transaction
@@ -865,9 +867,13 @@
          (raise-exception
           (make-client-error 'build-already-processed))))
 
-     (datastore-update-build-priority datastore
-                                      uuid
-                                      new-priority)))
+     (datastore-update-build-priority
+      datastore
+      uuid
+      new-priority
+      #:skip-updating-derived-priorities?
+      skip-updating-derived-priorities?
+      #:override-derived-priority override-derived-priority)))
 
   (trigger-build-allocation build-coordinator)
 
