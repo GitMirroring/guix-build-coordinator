@@ -705,10 +705,9 @@ tags:
         (simple-format (current-error-port)
                        "requesting matching builds")
         (force-output (current-error-port))
-        (let ((matching-builds
-               count
-               (stream->list&length
-                (find-matching-builds))))
+        (let* ((matching-builds
+                (find-matching-builds))
+               (count (length matching-builds)))
           (simple-format (current-error-port)
                          "\nfound ~A builds matching criteria\n"
                          count)
