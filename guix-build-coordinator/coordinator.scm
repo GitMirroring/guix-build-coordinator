@@ -859,13 +859,11 @@
      (let ((build-details (datastore-find-build datastore uuid)))
        (when (assq-ref build-details 'canceled)
          (raise-exception
-          (make-exception-with-message
-           "cannot update an already canceled build")))
+          (make-client-error 'build-already-canceled)))
 
        (when (assq-ref build-details 'processed)
          (raise-exception
-          (make-exception-with-message
-           "cannot update an already processed build"))))
+          (make-client-error 'build-already-processed))))
 
      (datastore-update-build-priority datastore
                                       uuid
