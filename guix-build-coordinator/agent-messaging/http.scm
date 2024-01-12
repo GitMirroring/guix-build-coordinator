@@ -199,7 +199,7 @@
                     (with-port-timeouts make-request))
                   #:times retry-times
                   #:delay 10
-                  #:ignore agent-error-from-coordinator?))
+                  #:no-retry agent-error-from-coordinator?))
 
 (define* (fetch-session-credentials coordinator
                                     name

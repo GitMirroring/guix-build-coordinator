@@ -634,21 +634,31 @@ References: ~a~%"
                                           compressed-size)))
                  compressed-files))))
 
-(define* (retry-on-error f #:key times delay ignore error-hook)
+(define* (retry-on-error f #:key times delay ignore no-retry error-hook)
   (let loop ((attempt 1))
     (match (with-exception-handler
                (lambda (exn)
-                 (when (cond
-                        ((list? ignore)
-                         (any (lambda (test)
-                                (test exn))
-                              ignore))
-                        ((procedure? ignore)
-                         (ignore exn))
-                        (else #f))
-                   (raise-exception exn))
+                 (if (cond
+                      ((list? ignore)
+                       (any (lambda (test)
+                              (test exn))
+                            ignore))
+                      ((procedure? ignore)
+                       (ignore exn))
+                      (else #f))
+                     `(#t . (,exn))
+                     (begin
+                       (when (cond
+                              ((list? no-retry)
+                               (any (lambda (test)
+                                      (test exn))
+                                    no-retry))
+                              ((procedure? no-retry)
+                               (no-retry exn))
+                              (else #f))
+                         (raise-exception exn))
 
-                 (cons #f exn))
+                       (cons #f exn))))
              (lambda ()
                (call-with-values f
                  (lambda vals
