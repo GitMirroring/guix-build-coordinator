@@ -143,17 +143,18 @@
   (port  #:init-value #f   #:accessor port #:init-keyword #:port))
 
 (define-method (emit-log (self <custom-port-log>) str)
-  (if (port self)
-      (put-bytevector (port self)
-                      (string->utf8 str))))
+  (when (port self)
+    (put-bytevector (port self)
+                    (string->utf8 str))
+    ;; Even though the port is line buffered, writing to it with
+    ;; put-bytevector doesn't cause the buffer to be flushed.
+    (force-output (port self))))
 
 (define-method (flush-log (self <custom-port-log>))
-  (if (port self)
-      (force-output (port self))))
+  (and=> (port self) force-output))
 
 (define-method (close-log! (self <custom-port-log>))
-  (if (port self)
-      (close-port (port self)))
+  (and=> (port self) close-port)
   (set! (port self) #f))
 
 (define %known-hooks
