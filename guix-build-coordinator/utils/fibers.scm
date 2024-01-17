@@ -69,7 +69,7 @@ arguments of the worker thread procedure."
                   (current-error-port)
                   "exception running destructor in worker thread (~A): ~A:\n  ~A\n"
                   name
-                  initializer
+                  destructor
                   exn)
                  #f)
              (lambda ()
