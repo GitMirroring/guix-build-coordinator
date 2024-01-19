@@ -577,6 +577,13 @@
                (uri-port client-communication-uri)
                build-coordinator)
 
+              ;; Guile seems to just stop listening on ports, so try to
+              ;; monitor that internally and just quit if it happens
+              (spawn-port-monitoring-fiber (uri-port agent-communication-uri)
+                                           finished?)
+              (spawn-port-monitoring-fiber (uri-port client-communication-uri)
+                                           finished?)
+
               (wait finished?))
             #:hz 10
             #:parallelism 2))
