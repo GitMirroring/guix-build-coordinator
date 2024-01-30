@@ -39,6 +39,7 @@
             datastore-for-each-build
             datastore-find-build
             datastore-fold-builds
+            datastore-find-unprocessed-build-entry
             datastore-insert-build-tags
             datastore-fetch-build-tags
             datastore-find-build-result
@@ -1285,6 +1286,35 @@ INNER JOIN related_derivations
          (sqlite-reset statement)
 
          result)))))
+
+(define-method (datastore-find-unprocessed-build-entry
+                (datastore <sqlite-datastore>)
+                uuid)
+  (call-with-worker-thread/delay-logging
+   (slot-ref datastore 'worker-reader-thread-channel)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT derived_priority, all_inputs_built
+FROM unprocessed_builds_with_derived_priorities
+WHERE build_id = :build_id"
+             #:cache? #t)))
+
+       (sqlite-bind-arguments
+        statement
+        #:build_id (db-find-build-id db uuid))
+
+       (match (sqlite-step-and-reset statement)
+         (#(derived-priority all-inputs-built)
+          `((derived-priority . ,derived-priority)
+            (all-inputs-build . ,(cond
+                                  ((= 0 all-inputs-built) #f)
+                                  ((= 1 all-inputs-built) #t)
+                                  (else
+                                   (error "unknown processed value"))))))
+         (#f #f))))))
 
 (define-method (datastore-insert-build-tags
                 (datastore <sqlite-datastore>)

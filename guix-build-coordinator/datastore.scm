@@ -60,6 +60,7 @@
 (re-export datastore-for-each-build)
 (re-export datastore-find-build)
 (re-export datastore-fold-builds)
+(re-export datastore-find-unprocessed-build-entry)
 (re-export datastore-insert-build-tags)
 (re-export datastore-fetch-build-tags)
 (re-export datastore-find-build-result)

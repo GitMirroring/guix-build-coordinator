@@ -150,6 +150,9 @@
                   (alist-delete
                    'end-time
                    build-details))
+               ,@(if (assq-ref build-details 'processed)
+                     '()
+                    (datastore-find-unprocessed-build-entry datastore uuid))
                (created-at        . ,(or (and=>
                                           (assq-ref build-details 'created-at)
                                           (lambda (time)

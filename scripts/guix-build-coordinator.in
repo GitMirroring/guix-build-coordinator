@@ -463,12 +463,16 @@
                               rest)))
      (define (display-build build-details)
        (simple-format #t "derivation name: ~A
-priority:        ~A
-processed?:      ~A
-canceled?:       ~A
+priority:         ~A
+processed?:       ~A
+canceled?:        ~A
 "
                       (assoc-ref build-details "derivation-name")
-                      (assoc-ref build-details "priority")
+                      (if (assoc-ref build-details "processed")
+                          (assoc-ref build-details "priority")
+                          (simple-format #f "~A\nderived priority: ~A"
+                                         (assoc-ref build-details "priority")
+                                         (assoc-ref build-details "derived-priority")))
                       (if (assoc-ref build-details "processed")
                           "yes"
                           "no")
