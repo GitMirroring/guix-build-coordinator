@@ -491,6 +491,18 @@ canceled?:        ~A
                           "yes"
                           "no"))
 
+       (simple-format
+        #t
+        "tags:\n~A"
+        (string-join
+         (map (lambda (tag)
+                (let ((key (assoc-ref tag "key"))
+                      (val (assoc-ref tag "value")))
+                  (string-append "  " key ": " val)))
+              (vector->list
+               (assoc-ref build-details "tags")))
+         "\n"))
+
        (let ((derivation-inputs
               (vector->list
                (assoc-ref build-details "derivation-inputs"))))
