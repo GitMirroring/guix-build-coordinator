@@ -268,7 +268,7 @@
                                            streaming?)
   (with-port-timeouts
    (lambda ()
-     (let* ((port (open-socket-for-uri uri))
+     (let* ((port (open-socket-for-uri* uri))
             (request
              (build-request
               uri
@@ -1436,13 +1436,18 @@ again."
          #:fragment (uri-fragment uri))
         uri))
 
-  (let ((s (open-socket-for-uri plain-uri)))
-    (values
-     (if https?
-         (tls-wrap s (uri-host uri)
-                   #:verify-certificate? verify-certificate?)
-         s)
-     s)))
+  (let* ((s (open-socket-for-uri plain-uri))
+         (port
+          (if https?
+              (tls-wrap s (uri-host uri)
+                        #:verify-certificate? verify-certificate?)
+              s)))
+    (values port
+            (if non-blocking?
+                ;; Guile/guile-gnutls don't handle the handshake happening on
+                ;; a non blocking socket, so change the behavior here.
+                (non-blocking-port s)
+                s))))
 
 (define (check-locale!)
   (with-exception-handler

@@ -683,10 +683,6 @@
          (port
           socket
           (open-socket-for-uri* uri)))
-    ;; Guile/guile-gnutls don't handle the handshake happening on a non
-    ;; blocking socket, so change the behavior here.
-    (let ((flags (fcntl socket F_GETFL)))
-      (fcntl socket F_SETFL (logior O_NONBLOCK flags)))
 
     (let ((response
            body
