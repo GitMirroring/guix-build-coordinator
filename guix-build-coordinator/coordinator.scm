@@ -1202,7 +1202,7 @@
                        ;; the hook processing thread crashing, also raises
                        ;; an exception, so just try and sleep and hope
                        ;; things go better next time
-                       (core-guile-sleep 10))
+                       (sleep 10))
                    (lambda ()
                      (log-msg (build-coordinator-logger build-coordinator)
                               'CRITICAL

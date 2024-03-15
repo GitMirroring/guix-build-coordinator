@@ -102,9 +102,7 @@
 
             open-socket-for-uri*
 
-            check-locale!
-
-            core-guile-sleep))
+            check-locale!))
 
 (eval-when (eval load compile)
   (begin
@@ -1476,6 +1474,3 @@ falling back to en_US.utf8\n"
     (lambda _
       (setlocale LC_ALL ""))
     #:unwind? #t))
-
-(define core-guile-sleep
-  sleep)
