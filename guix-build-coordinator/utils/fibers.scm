@@ -532,4 +532,4 @@ If already in the worker thread, call PROC immediately."
    (@ (guix-build-coordinator utils) retry-on-error)
    (append
     args
-    (list #:sleep sleep))))
+    (list #:sleep-impl sleep))))

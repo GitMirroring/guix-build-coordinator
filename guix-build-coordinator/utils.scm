@@ -633,7 +633,7 @@ References: ~a~%"
                  compressed-files))))
 
 (define* (retry-on-error f #:key times delay ignore no-retry error-hook
-                         sleep-impl)
+                         (sleep-impl sleep))
   (let loop ((attempt 1))
     (match (with-exception-handler
                (lambda (exn)
