@@ -49,10 +49,6 @@ else
     [scripts/guix-build-coordinator],
     [chmod +x scripts/guix-build-coordinator]
   )
-  AC_CONFIG_FILES(
-    [scripts/guix-build-coordinator-queue-builds-from-guix-data-service],
-    [chmod +x scripts/guix-build-coordinator-queue-builds-from-guix-data-service]
-  )
 fi
 AC_SUBST([CONFSOURCES])
 
