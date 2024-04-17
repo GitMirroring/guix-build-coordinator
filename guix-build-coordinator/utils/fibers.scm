@@ -298,7 +298,11 @@ If already in the worker thread, call PROC immediately."
              (simple-format (current-error-port)
                             "port monitoring fiber failed to connect to ~A: ~A\n"
                             port exn)
-             (signal-condition! error-condition))
+             (signal-condition! error-condition)
+             (sleep 10)
+             (simple-format (current-error-port)
+                            "port monitoring fiber error-condition unresponsive")
+             (primitive-exit 1))
          (lambda ()
            (with-fibers-port-timeouts
             (lambda ()
