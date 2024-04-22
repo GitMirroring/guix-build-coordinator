@@ -123,7 +123,11 @@
                  (string-length "sqlite://")))
 
   (when update-database?
-    (run-sqitch database-file))
+    (retry-on-error
+     (lambda ()
+       (run-sqitch database-file))
+     #:times 2
+     #:delay 5))
 
   (let ((db (db-open database-file)))
     (sqlite-exec db "PRAGMA journal_mode=WAL;")
@@ -3704,11 +3708,12 @@ WHERE build_results.build_id = :build_id"
 
     (simple-format #t "running command: ~A\n"
                    (string-join command))
-    (unless (zero? (apply system* command))
-      (simple-format
-       (current-error-port)
-       "error: sqitch command failed\n")
-      (exit 1))))
+    (let ((pid (spawn (%config 'sqitch) command)))
+      (unless (zero? (cdr (waitpid pid)))
+        (simple-format
+         (current-error-port)
+         "error: sqitch command failed\n")
+        (exit 1)))))
 
 (define (changes-count db)
   (let ((statement
