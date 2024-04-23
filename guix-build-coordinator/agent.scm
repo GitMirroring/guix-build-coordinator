@@ -82,11 +82,14 @@
   (define port-log (make <port-log>
                      #:port (current-output-port)
                      #:formatter
-                     (lambda (lvl time str)
+                     ;; In guile-lib v0.2.8 onwards, the formatter is
+                     ;; called with more arguments
+                     (lambda args      ; lvl, time, str
                        (format #f "~a (~5a): ~a~%"
-                               (strftime "%F %H:%M:%S" (localtime time))
-                               lvl
-                               str))))
+                               (strftime "%F %H:%M:%S" (localtime
+                                                        (second args)))
+                               (first args)
+                               (third args)))))
 
   (define metrics-enabled?
     (and (not (string-null? metrics-file))
