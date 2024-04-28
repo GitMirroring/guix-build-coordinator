@@ -63,6 +63,7 @@
 
             read-derivation-from-file*
 
+            non-blocking-port
             with-store/non-blocking
 
             substitute-derivation

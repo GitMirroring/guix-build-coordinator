@@ -306,7 +306,9 @@ If already in the worker thread, call PROC immediately."
          (lambda ()
            (with-fibers-port-timeouts
             (lambda ()
-              (let ((sock (socket PF_INET SOCK_STREAM 0)))
+              (let ((sock
+                     (non-blocking-port
+                      (socket PF_INET SOCK_STREAM 0))))
                 (connect sock AF_INET INADDR_LOOPBACK port)
                 (close-port sock)))
             #:timeout 20))
