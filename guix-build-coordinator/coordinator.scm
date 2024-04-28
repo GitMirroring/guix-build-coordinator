@@ -622,9 +622,12 @@
            (derivation
             (if derivation-exists-in-database?
                 #f                      ; unnecessary to fetch derivation
-                (call-with-delay-logging read-drv
-                                         #:threshold 10
-                                         #:args (list derivation-file))))
+                (with-fibers-port-timeouts
+                 (lambda ()
+                   (call-with-delay-logging read-drv
+                                            #:threshold 10
+                                            #:args (list derivation-file)))
+                 #:timeout 30)))
 
            (system
             (or system-from-database
@@ -743,9 +746,12 @@
         (unless (datastore-find-derivation datastore derivation-file)
           (datastore-store-derivation
            datastore
-           (call-with-delay-logging read-drv
-                                    #:threshold 10
-                                    #:args (list derivation-file))))
+           (with-fibers-port-timeouts
+            (lambda ()
+              (call-with-delay-logging read-drv
+                                       #:threshold 10
+                                       #:args (list derivation-file)))
+            #:timeout 30)))
 
         (let ((related-derivations-lacking-builds
                (if ensure-all-related-derivation-outputs-have-builds?
