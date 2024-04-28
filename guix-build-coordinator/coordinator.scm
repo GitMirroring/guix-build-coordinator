@@ -444,13 +444,13 @@
    (lambda (scheduler port)
      (display "#<scheduler>" port)))
 
-  (when update-datastore?
-    (datastore-update (build-coordinator-datastore build-coordinator)))
-
   (when pid-file
     (call-with-output-file pid-file
       (lambda (port)
         (simple-format port "~A\n" (getpid)))))
+
+  (when update-datastore?
+    (datastore-update (build-coordinator-datastore build-coordinator)))
 
   (set-build-coordinator-allocator-thread!
    build-coordinator
