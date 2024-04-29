@@ -502,6 +502,7 @@ canceled?:        ~A
               (vector->list
                (assoc-ref build-details "tags")))
          "\n"))
+       (newline)
 
        (let ((derivation-inputs
               (vector->list
