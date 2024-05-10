@@ -491,7 +491,11 @@
                                  derivation-file
                                  substitute-urls)))
                         (lambda ()
-                          (read-drv/substitute derivation-file))
+                          (with-throw-handler #t
+                            (lambda ()
+                              (read-drv/substitute derivation-file))
+                            (lambda args
+                              (backtrace))))
                         #:unwind? #t))
                    ,@(let ((priority (assoc-ref body "priority")))
                        (if priority
