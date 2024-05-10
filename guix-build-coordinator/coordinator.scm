@@ -627,7 +627,7 @@
                    (call-with-delay-logging read-drv
                                             #:threshold 10
                                             #:args (list derivation-file)))
-                 #:timeout 30)))
+                 #:timeout 240)))
 
            (system
             (or system-from-database
