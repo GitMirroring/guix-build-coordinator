@@ -85,9 +85,6 @@
             create-work-queue
             create-thread-pool
 
-            with-timeout
-            reset-timeout
-
             throttle
 
             get-load-average
@@ -1265,27 +1262,6 @@ References: ~a~%"
         (start-new-threads-if-necessary (get-thread-count)))
 
     (values pool-mutex job-available count-threads list-jobs)))
-
-;; copied from (guix scripts substitute)
-(define-syntax-rule (with-timeout duration handler body ...)
-  "Run BODY; when DURATION seconds have expired, call HANDLER, and run BODY
-again."
-  (begin
-    (sigaction SIGALRM
-      (lambda (signum)
-        (sigaction SIGALRM SIG_DFL)
-        handler))
-    (alarm duration)
-    (call-with-values
-        (lambda ()
-          body ...)
-      (lambda result
-        (alarm 0)
-        (sigaction SIGALRM SIG_DFL)
-        (apply values result)))))
-
-(define (reset-timeout duration)
-  (alarm duration))
 
 (define (throttle min-duration thunk)
   (let ((next-min-runtime 0))
