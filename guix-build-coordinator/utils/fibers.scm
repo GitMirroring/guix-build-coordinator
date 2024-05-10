@@ -403,7 +403,7 @@ If already in the worker thread, call PROC immediately."
 (define &port-timeout
   (make-exception-type '&port-timeout
                        &external-error
-                       '(port)))
+                       '(thunk port)))
 
 (define make-port-timeout-error
   (record-constructor &port-timeout))
@@ -480,7 +480,7 @@ If already in the worker thread, call PROC immediately."
                                     #:key timeout
                                     (read-timeout timeout)
                                     (write-timeout timeout))
-  (define (no-fibers-wait port mode timeout)
+  (define (no-fibers-wait thunk port mode timeout)
     (define poll-timeout-ms 200)
 
     ;; When the GC runs, it restarts the poll syscall, but the timeout
@@ -500,8 +500,8 @@ If already in the worker thread, call PROC immediately."
                    timeout-internal)
                 (raise-exception
                  (if (string=? mode "r")
-                     (make-port-read-timeout-error port)
-                     (make-port-write-timeout-error port)))
+                     (make-port-read-timeout-error thunk port)
+                     (make-port-write-timeout-error thunk port)))
                 (loop (port-poll port mode poll-timeout-ms)))
             poll-value))))
 
@@ -517,7 +517,7 @@ If already in the worker thread, call PROC immediately."
                  (lambda ()
                    (raise-exception
                     (make-port-read-timeout-error thunk port))))))
-              (no-fibers-wait port "r" read-timeout))))
+              (no-fibers-wait thunk port "r" read-timeout))))
        (current-write-waiter
         (lambda (port)
           (if (current-scheduler)
@@ -529,7 +529,7 @@ If already in the worker thread, call PROC immediately."
                  (lambda ()
                    (raise-exception
                     (make-port-write-timeout-error thunk port))))))
-              (no-fibers-wait port "w" write-timeout)))))
+              (no-fibers-wait thunk port "w" write-timeout)))))
     (thunk)))
 
 ;; Use the fibers sleep
