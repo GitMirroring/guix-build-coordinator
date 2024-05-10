@@ -461,7 +461,8 @@
                             derivation))))
 
          (define (read-drv/substitute derivation-file)
-           (with-store/non-blocking store
+           (with-store store
+             (ensure-non-blocking-store-connection store)
              (unless (valid-path? store derivation-file)
                (substitute-derivation store
                                       derivation-file
