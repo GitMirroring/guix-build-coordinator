@@ -15,6 +15,7 @@
                 #:select (set-thread-name))
   #:use-module (guix-build-coordinator utils)
   #:export (make-worker-thread-channel
+            %worker-thread-default-timeout
             call-with-worker-thread
             worker-thread-timeout-error?
 
@@ -202,8 +203,11 @@ arguments of the worker thread procedure."
 (define worker-thread-timeout-error?
   (record-predicate &worker-thread-timeout))
 
+(define %worker-thread-default-timeout
+  (make-parameter 30))
+
 (define* (call-with-worker-thread channel proc #:key duration-logger
-                                  (timeout 30))
+                                  (timeout (%worker-thread-default-timeout)))
   "Send PROC to the worker thread through CHANNEL.  Return the result of PROC.
 If already in the worker thread, call PROC immediately."
   (let ((args (%worker-thread-args)))
