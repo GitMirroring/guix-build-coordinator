@@ -46,7 +46,7 @@
   #:use-module (guix base32)
   #:use-module (guix serialization)
   #:use-module ((guix build syscalls)
-                #:select (set-thread-name))
+                #:select (set-thread-name free-disk-space))
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator agent-messaging)
   #:use-module (guix-build-coordinator agent-messaging abstract)
@@ -516,12 +516,21 @@
 
                             '())
                         (lambda ()
-                          (fetch-builds-for-agent
-                           coordinator-interface
-                           systems
-                           (+ (max current-threads 1)
-                              (count-post-build-jobs))
-                           #:log (build-log-procedure lgr)))
+                          (let ((free-space (free-disk-space "/gnu/store")))
+                            (if (< free-space (* 2 (expt 2 30))) ; 2G
+                                (begin
+                                  (log-msg
+                                   lgr 'WARN
+                                   "low space on /gnu/store, "
+                                   "not fetching new builds")
+                                  (sleep 30)
+                                  '())
+                                (fetch-builds-for-agent
+                                 coordinator-interface
+                                 systems
+                                 (+ (max current-threads 1)
+                                    (count-post-build-jobs))
+                                 #:log (build-log-procedure lgr)))))
                         #:unwind? #t))
                      (new-builds
                       (remove (lambda (build)
