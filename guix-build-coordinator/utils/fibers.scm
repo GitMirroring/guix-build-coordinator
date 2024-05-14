@@ -495,8 +495,7 @@ If already in the worker thread, call PROC immediately."
     ;; timed out overall.
     (let ((timeout-internal
            (+ (get-internal-real-time)
-              (* internal-time-units-per-second
-                 (/ timeout 1000)))))
+              (* internal-time-units-per-second timeout))))
       (let loop ((poll-value
                   (port-poll port mode poll-timeout-ms)))
         (if (= poll-value 0)
