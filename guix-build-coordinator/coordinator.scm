@@ -50,6 +50,7 @@
   #:use-module (prometheus)
   #:use-module ((guix build syscalls)
                 #:select (set-thread-name))
+  #:use-module (guix store)
   #:use-module (guix derivations)
   #:use-module (guix build utils)
   #:use-module (guix-build-coordinator utils)
@@ -422,6 +423,11 @@
                                               (parallel-hooks '()))
   ;; The logger assumes this
   (set-port-encoding! (current-output-port) "UTF-8")
+
+  ;; Work around my broken with-store/non-blocking in Guix
+  (let ((socket-file (%daemon-socket-uri)))
+    (%daemon-socket-uri
+     (string-append "file://" socket-file)))
 
   (with-exception-handler
       (lambda (exn)
