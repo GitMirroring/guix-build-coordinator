@@ -588,8 +588,8 @@
                                            finished?)
 
               (wait finished?))
-            #:hz 10
-            #:parallelism 2))
+            #:hz 0
+            #:parallelism 1))
          finished?)))))
 
 (define* (submit-build build-coordinator derivation-file
