@@ -628,12 +628,19 @@
            (derivation
             (if derivation-exists-in-database?
                 #f                      ; unnecessary to fetch derivation
-                (with-fibers-port-timeouts
-                 (lambda ()
-                   (call-with-delay-logging read-drv
-                                            #:threshold 10
-                                            #:args (list derivation-file)))
-                 #:timeout 240)))
+                ;; Bit of a hack, but offload reading the derivation to a
+                ;; thread so that it doesn't block the fibers thread, since
+                ;; local I/O doesn't cooperate with fibers
+                (datastore-call-with-transaction
+                 datastore
+                 (lambda _
+                   (with-fibers-port-timeouts
+                    (lambda ()
+                      (call-with-delay-logging read-drv
+                                               #:threshold 10
+                                               #:args (list derivation-file)))
+                    #:timeout 240))
+                 #:readonly? #t)))
 
            (system
             (or system-from-database
