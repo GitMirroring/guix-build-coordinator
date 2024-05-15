@@ -27,6 +27,9 @@
 
             letpar&
 
+            port-timeout-error?
+            port-read-timeout-error?
+            port-write-timeout-error?
             with-fibers-timeout
             with-fibers-port-timeouts)
   #:replace (retry-on-error))
