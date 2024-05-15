@@ -358,6 +358,14 @@ PRAGMA optimize;")
 
 (define-method (datastore-spawn-fibers
                 (datastore <sqlite-datastore>))
+  ;; Queue messages to the writer thread, so that they're handled in a first
+  ;; come first served manor
+  (slot-set!
+   datastore
+   'worker-writer-thread-channel
+   (make-queueing-channel
+    (slot-ref datastore 'worker-writer-thread-channel)))
+
   (spawn-fiber
    (lambda ()
      (while #t
