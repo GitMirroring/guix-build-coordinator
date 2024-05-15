@@ -151,7 +151,8 @@
                   (alist-delete
                    'end-time
                    build-details))
-               ,@(if (assq-ref build-details 'processed)
+               ,@(if (or (assq-ref build-details 'processed)
+                         (assq-ref build-details 'canceled))
                      '()
                     (datastore-find-unprocessed-build-entry datastore uuid))
                (created-at        . ,(or (and=>
