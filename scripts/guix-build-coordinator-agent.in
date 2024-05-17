@@ -139,6 +139,10 @@
      . ,(max (ceiling
               (* 3 (/ (total-processor-count) 4)))
              1))
+    ,@(let ((env (getenv "GUIX_BUILD_COORDINATOR_AGENT_NAME")))
+      (if env
+        `((name . ,env))
+        '()))
     (dynamic-auth-token
      . ,(getenv "GUIX_BUILD_COORDINATOR_DYNAMIC_AUTH_TOKEN"))))
 
