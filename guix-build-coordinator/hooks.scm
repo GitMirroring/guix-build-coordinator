@@ -280,10 +280,15 @@
                              (if (pair? compression)
                                  (car compression)
                                  compression))
+                            ;; TODO This logic should sit elsewhere
                             (nar-destination
                              (string-append
                               publish-directory "/"
-                              "nar/" (symbol->string target-compression) "/"
+                              "nar/"
+                              (if (eq? compression 'none)
+                                  ""
+                                  (string-append
+                                   (symbol->string target-compression) "/"))
                               (basename output-filename)))
                             (temporary-destination
                              (string-append nar-destination ".tmp")))
@@ -336,9 +341,14 @@
                                       (if (pair? compression-details)
                                           (car compression-details)
                                           compression-details))
+                                      ;; TODO This logic should sit elsewhere
                                       (file (string-append
                                              publish-directory "/"
-                                             "nar/" (symbol->string compression) "/"
+                                             "nar/"
+                                             (if (eq? compression 'none)
+                                                 ""
+                                                 (string-append
+                                                  (symbol->string compression) "/"))
                                              (basename output-filename))))
                                  (list compression (stat:size (stat file #f)))))
                              compressions)

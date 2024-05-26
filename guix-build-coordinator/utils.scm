@@ -567,9 +567,9 @@
   (define* (store-item->recutils compression file-size)
     (let ((url (encode-and-join-uri-path
                 `(,@(split-and-decode-uri-path nar-path)
-                  ,@(if compression
-                        (list (symbol->string compression))
-                        '())
+                  ,@(if (eq? compression 'none)
+                        '()
+                        (list (symbol->string compression)))
                   ,(basename store-path)))))
       (format #f "URL: ~a~%Compression: ~a~%~@[FileSize: ~a~%~]"
               url
