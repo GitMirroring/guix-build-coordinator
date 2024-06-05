@@ -34,7 +34,7 @@
   #:use-module (guix serialization)
   #:use-module ((guix utils) #:select (default-keyword-arguments
                                         call-with-decompressed-port))
-  #:use-module (guix build utils)
+  #:use-module ((guix build utils) #:select (dump-port mkdir-p))
   #:use-module (guix-build-coordinator config)
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator datastore)
