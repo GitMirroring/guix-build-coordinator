@@ -310,7 +310,8 @@
                                          (@ (zstd) call-with-zstd-output-port))
                                         ('none
                                          (lambda (port proc)
-                                           (proc port))))))
+                                           (proc port)
+                                           (close-port port))))))
                                  (when (file-exists? temporary-destination)
                                    (delete-file temporary-destination))
                                  (apply
