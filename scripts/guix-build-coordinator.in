@@ -795,7 +795,8 @@ tags:
         (let ((response
                (send-submit-build-request
                 (assq-ref opts 'coordinator)
-                derivation-file
+                ;; Whitespace like \r can creep in here, so strip it
+                (string-trim-both derivation-file)
                 (assq-ref opts 'derivation-substitute-urls)
                 #f                 ; TODO requested uuid
                 (assq-ref opts 'priority)
