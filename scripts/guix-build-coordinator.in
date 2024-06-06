@@ -414,7 +414,12 @@
                            "error: ~A is not a known allocation strategy\n"
                            arg)
                           (exit 1)))
-                    result))))
+                    result)))
+         (option '("timestamp-log-output") #t #f
+                 (lambda (opt name arg result)
+                   (alist-cons 'timestamp-log-output?
+                               (string=? arg "true")
+                               result))))
    (append-map
     (lambda (hook)
       (list
@@ -1085,7 +1090,9 @@ tags:
                                 #:database-uri-string (assq-ref opts 'database)
                                 #:hooks hooks-with-defaults
                                 #:allocation-strategy
-                                (assq-ref opts 'allocation-strategy))))
+                                (assq-ref opts 'allocation-strategy)
+                                #:timestamp-log-output?
+                                (assq-ref opts 'timestamp-log-output?))))
 
        (parameterize ((%show-error-details
                        (assoc-ref opts 'show-error-details)))

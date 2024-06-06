@@ -77,7 +77,8 @@
                    derivation-substitute-urls
                    non-derivation-substitute-urls
                    metrics-file
-                   max-1min-load-average)
+                   max-1min-load-average
+                   timestamp-log-output?)
   (define lgr (make <logger>))
   (define port-log (make <port-log>
                      #:port (current-output-port)
@@ -85,9 +86,11 @@
                      ;; In guile-lib v0.2.8 onwards, the formatter is
                      ;; called with more arguments
                      (lambda args      ; lvl, time, str
-                       (format #f "~a (~5a): ~a~%"
-                               (strftime "%F %H:%M:%S" (localtime
-                                                        (second args)))
+                       (format #f "~a(~5a): ~a~%"
+                               (if timestamp-log-output?
+                                   (strftime "%F %H:%M:%S " (localtime
+                                                             (second args)))
+                                   "")
                                (first args)
                                (third args)))))
 

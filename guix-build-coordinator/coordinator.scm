@@ -364,7 +364,8 @@
                    (not (client-error? exn))))))
           hooks
           (allocation-strategy
-           basic-build-allocation-strategy))
+           basic-build-allocation-strategy)
+          (timestamp-log-output? #t))
   (and (or (list? hooks)
            (begin
              (simple-format
@@ -398,9 +399,11 @@
                      ;; In guile-lib v0.2.8 onwards, the formatter is
                      ;; called with more arguments
                      (lambda args      ; lvl, time, str
-                       (format #f "~a (~5a): ~a~%"
-                               (strftime "%F %H:%M:%S" (localtime
-                                                        (second args)))
+                       (format #f "~a(~5a): ~a~%"
+                               (if timestamp-log-output?
+                                   (strftime "%F %H:%M:%S " (localtime
+                                                             (second args)))
+                                   "")
                                (first args)
                                (third args)))))
          (build-coordinator
