@@ -759,12 +759,19 @@
         (unless (datastore-find-derivation datastore derivation-file)
           (datastore-store-derivation
            datastore
-           (with-fibers-port-timeouts
-            (lambda ()
-              (call-with-delay-logging read-drv
-                                       #:threshold 10
-                                       #:args (list derivation-file)))
-            #:timeout 30)))
+           ;; Bit of a hack, but offload reading the derivation to a thread so
+           ;; that it doesn't block the fibers thread, since local I/O doesn't
+           ;; cooperate with fibers
+           (datastore-call-with-transaction
+            datastore
+            (lambda _
+              (with-fibers-port-timeouts
+               (lambda ()
+                 (call-with-delay-logging read-drv
+                                          #:threshold 10
+                                          #:args (list derivation-file)))
+               #:timeout 30))
+            #:readonly? #t)))
 
         (let ((related-derivations-lacking-builds
                (if ensure-all-related-derivation-outputs-have-builds?
