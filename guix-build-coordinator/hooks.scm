@@ -636,8 +636,14 @@
                      output-log-file)
         (delete-file source-log-file)))))
 
-(define (default-build-missing-inputs-hook build-coordinator
-                                           build-id missing-inputs)
+(define* (default-build-missing-inputs-hook
+           build-coordinator
+           build-id missing-inputs
+           #:key (submit-build? (lambda* (missing-input
+                                          #:key successful-builds
+                                          pending-builds)
+                                  (and (null? successful-builds)
+                                       (null? pending-builds)))))
   (define datastore
     (build-coordinator-datastore build-coordinator))
 
@@ -671,8 +677,9 @@
                                          (not (assq-ref build-details 'processed))
                                          (not (assq-ref build-details 'canceled))))
                                       builds-for-output)))
-                        (if (and (null? successful-builds)
-                                 (null? pending-builds))
+                        (if (submit-build? missing-input
+                                           #:successful-builds successful-builds
+                                           #:pending-builds pending-builds)
                             (begin
                               (simple-format #t
                                              "submitting build for ~A\n"
@@ -682,8 +689,7 @@
                                             #:tags (datastore-fetch-build-tags
                                                     datastore
                                                     build-id)))
-                            (simple-format #t "~A builds exist for ~A, skipping\n"
-                                           (length builds-for-output)
+                            (simple-format #t "skipping submitting build for ~A\n"
                                            missing-input)))
                       (begin
                         (simple-format (current-error-port)
