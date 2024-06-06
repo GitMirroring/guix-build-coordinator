@@ -484,17 +484,15 @@
                              'WARN
                              "exception substituting derivation " derivation-file
                              ": " exn)
-
-                            (if (null? (or substitute-urls '()))
-                                ;; Try again
-                                (read-drv/substitute derivation-file)
-                                (read-derivation-through-substitutes
-                                 derivation-file
-                                 substitute-urls)))
+                            (raise-exception exn))
                         (lambda ()
                           (with-throw-handler #t
                             (lambda ()
-                              (read-drv/substitute derivation-file))
+                              (retry-on-error
+                               (lambda ()
+                                 (read-drv/substitute derivation-file))
+                               #:times 5
+                               #:delay 5))
                             (lambda args
                               (backtrace))))
                         #:unwind? #t))
