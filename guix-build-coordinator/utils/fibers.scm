@@ -447,20 +447,16 @@ If already in the worker thread, call PROC immediately."
 
 (define (readable? port)
   "Test if PORT is writable."
-  (match (select (vector port) #() #() 0)
-    ((#() #() #()) #f)
-    ((#(_) #() #()) #t)))
+  (= 1 (port-poll port "r" 0)))
 
 (define (writable? port)
   "Test if PORT is writable."
-  (match (select #() (vector port) #() 0)
-    ((#() #() #()) #f)
-    ((#() #(_) #()) #t)))
+  (= 1 (port-poll port "w" 0)))
 
 (define (make-wait-operation ready? schedule-when-ready port port-ready-fd this-procedure)
   (make-base-operation #f
                        (lambda _
-                         (and (ready? (port-ready-fd port)) values))
+                         (and (ready? port) values))
                        (lambda (flag sched resume)
                          (define (commit)
                            (match (atomic-box-compare-and-swap! flag 'W 'S)
