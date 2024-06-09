@@ -755,6 +755,19 @@
    (build-coordinator-metrics-registry build-coordinator)
    "coordinator_submit_build_duration_seconds"
    (lambda ()
+     (unless (derivation-path? derivation-file)
+       (raise-exception
+        (make-client-error 'invalid-derivation-file)))
+
+     (string-for-each
+      (lambda (c)
+        (unless (or (char-alphabetic? c)
+                    (char-numeric? c)
+                    (member c '(#\+ #\- #\. #\_ #\? #\=)))
+          (raise-exception
+           (make-client-error 'invalid-character-in-derivation-file))))
+      (store-path-base derivation-file))
+
      (match (check-whether-to-store-build)
        ('continue
         ;; Store the derivation first, so that listing related derivations

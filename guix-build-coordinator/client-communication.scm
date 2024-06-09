@@ -461,6 +461,22 @@
              (simple-format #f "derivation must be a string: ~A\n"
                             derivation))))
 
+         (unless (derivation-path? derivation-file)
+           (raise-exception
+            (make-exception-with-message
+             "invalid derivation path")))
+
+         (string-for-each
+          (lambda (c)
+            (unless (or (char-alphabetic? c)
+                        (char-numeric? c)
+                        (member c '(#\+ #\- #\. #\_ #\? #\=)))
+              (raise-exception
+               (make-exception-with-message
+                (simple-format #f "invalid character in derivation name: ~A"
+                               c)))))
+          (store-path-base derivation-file))
+
          (define (read-drv/substitute derivation-file)
            (with-store/non-blocking store
              (unless (valid-path? store derivation-file)
