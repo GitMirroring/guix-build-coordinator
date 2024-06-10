@@ -701,7 +701,14 @@ tags:
                                     (assq-ref
                                      opts 'ignore-if-build-required-by-another)))
                                  #:times 6
-                                 #:delay 5)))
+                                 #:delay 5
+                                 #:ignore
+                                 (lambda (exn)
+                                   (and (exception-with-message? exn)
+                                        (string=?
+                                         "build-already-canceled"
+                                         (assoc-ref (exception-message exn)
+                                                    "error")))))))
                            (unless (string=? (assoc-ref result "result")
                                              "build-canceled")
                              (simple-format #t "~A\n"
