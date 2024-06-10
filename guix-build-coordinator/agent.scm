@@ -645,7 +645,7 @@ unable to query substitute servers without caching"))
                                         (has-substiutes-no-cache?
                                          non-derivation-substitute-urls
                                          file))
-                                      #:timeout (* 60 1000)))
+                                      #:timeout 60))
                                    #:times 20
                                    #:delay (random 15))
                                   #f)))
@@ -707,7 +707,7 @@ but the guix-daemon claims it's unavailable"
                                   ((current-build-output-port log-port))
                                 (build-things fetch-substitute-store
                                               missing-paths)))
-                            #:timeout (* 60 10 1000)))
+                            #:timeout (* 60 10)))
                          (lambda (key . args)
                            (log-msg lgr 'ERROR
                                     "exception when fetching missing paths "

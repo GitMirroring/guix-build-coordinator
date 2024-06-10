@@ -215,7 +215,7 @@
 (define port-write-timeout-error?
   (record-predicate &port-write-timeout))
 
-(define* (with-port-timeouts thunk #:key (timeout (* 120 1000)))
+(define* (with-port-timeouts thunk #:key (timeout 120))
 
   ;; When the GC runs, it restarts the poll syscall, but the timeout remains
   ;; unchanged! When the timeout is longer than the time between the syscall
@@ -227,8 +227,7 @@
   (define (wait port mode)
     (let ((timeout-internal
            (+ (get-internal-real-time)
-              (* internal-time-units-per-second
-                 (/ timeout 1000)))))
+              (* internal-time-units-per-second timeout))))
       (let loop ((poll-value
                   (port-poll port mode poll-timeout-ms)))
         (if (= poll-value 0)
