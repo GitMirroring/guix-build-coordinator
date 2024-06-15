@@ -92,7 +92,7 @@
       (let* ((compression-proportion
               (/ source-size nar-size)))
     (if (or (> compression-proportion 0.95)
-            (< nar-size (* 0.5 MiB)))
+            (< nar-size (* 0.05 MiB)))
         '(none)
         (list source-compression)))))
 
