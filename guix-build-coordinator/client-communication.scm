@@ -292,8 +292,8 @@
          (render-json
           `((build_allocation_plan
              . ,(list->vector
-                 (datastore-list-allocation-plan-builds
-                  datastore
+                 (build-coordinator-list-allocation-plan-builds
+                  build-coordinator
                   agent-id)))))))
       (('POST "agent" agent-id "passwords")
        (let ((password (new-agent-password
@@ -549,8 +549,7 @@
          datastore
          (lambda (_)
            (let ((allocation-plan-counts
-                  (datastore-count-build-allocation-plan-entries
-                   datastore)))
+                  (build-coordinator-allocation-plan-stats build-coordinator)))
              `((state_id . ,(build-coordinator-get-state-id build-coordinator))
                (agents   . ,(list->vector
                              (map

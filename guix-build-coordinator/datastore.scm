@@ -68,7 +68,7 @@
 (re-export datastore-count-builds-for-derivation)
 (re-export datastore-list-processed-builds)
 (re-export datastore-list-unprocessed-builds)
-(re-export datastore-find-first-unallocated-deferred-build)
+(re-export datastore-find-deferred-build)
 (re-export datastore-fetch-prioritised-unprocessed-builds)
 (re-export datastore-insert-unprocessed-hook-event)
 (re-export datastore-count-unprocessed-hook-events)
@@ -86,16 +86,12 @@
 (re-export datastore-list-builds-for-output)
 (re-export datastore-list-builds-for-output-and-system)
 (re-export datastore-agent-for-build)
-(re-export datastore-count-build-allocation-plan-entries)
-(re-export datastore-replace-build-allocation-plan)
-(re-export datastore-remove-build-from-allocation-plan)
 (re-export datastore-count-allocated-builds)
 (re-export datastore-agent-requested-systems)
 (re-export datastore-update-agent-requested-systems)
 (re-export datastore-fetch-build-to-allocate)
+(re-export datastore-check-if-derivation-conflicts?)
 (re-export datastore-insert-to-allocated-builds)
-(re-export datastore-remove-builds-from-plan)
-(re-export datastore-list-allocation-plan-builds)
 
 (define* (database-uri->datastore database
                                   #:key

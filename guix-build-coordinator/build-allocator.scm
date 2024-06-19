@@ -418,31 +418,28 @@
       setup-failures-hash))
 
     (let ((result
-           (append-map
+           (map
             (lambda (agent-id)
               (log "considering builds for" agent-id)
               (let ((builds-sorted-by-derived-priority
                      (sort-list (filter (filter-builds-for-agent agent-id)
                                         builds)
                                 (build-sorting-function-for-agent agent-id))))
-                (if (null? builds-sorted-by-derived-priority)
-                    '()
-                    (let ((final-ordered-builds
-                           (concatenate
-                            (map sort-priority-sublist
-                                 (limit-processed-sublists
-                                  (break-builds-in-to-priority-sublists
-                                   builds-sorted-by-derived-priority))))))
-                      (let ((builds-for-agent
-                             (limit-planned-builds final-ordered-builds)))
-                        (map (lambda (build-id ordering)
-                               (list build-id
-                                     agent-id
-                                     ordering))
-                             (map (lambda (build)
-                                    (assq-ref build 'uuid))
-                                  builds-for-agent)
-                             (iota (length builds-for-agent))))))))
+                (cons
+                 agent-id
+                 (if (null? builds-sorted-by-derived-priority)
+                     '()
+                     (let ((final-ordered-builds
+                            (concatenate
+                             (map sort-priority-sublist
+                                  (limit-processed-sublists
+                                   (break-builds-in-to-priority-sublists
+                                    builds-sorted-by-derived-priority))))))
+                       (let ((builds-for-agent
+                              (limit-planned-builds final-ordered-builds)))
+                         (map (lambda (build)
+                                (assq-ref build 'uuid))
+                              builds-for-agent)))))))
             (map (lambda (agent)
                    (assq-ref agent 'uuid))
                  agents))))
@@ -584,7 +581,7 @@
            counts)))
 
       (let ((result
-             (append-map
+             (map
               (lambda (agent-id)
                 (log "considering builds for" agent-id)
                 (let* ((filter-proc
@@ -606,18 +603,7 @@
                                     (loop count
                                           build-ids
                                           (cdr potential-build-ids))))))))
-                  (if (null? build-ids)
-                      '()
-                      (let ((build-ids-count
-                             (length build-ids)))
-                        (map (lambda (build-id ordering)
-                               (list build-id
-                                     agent-id
-                                     ordering))
-                             build-ids
-                             (iota build-ids-count
-                                   build-ids-count
-                                   -1))))))
+                  (cons agent-id build-ids)))
               (map (lambda (agent)
                      (assq-ref agent 'uuid))
                    agents))))
