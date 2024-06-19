@@ -1471,12 +1471,18 @@
                              (datastore-list-unprocessed-hook-events
                               datastore
                               event-name
-                              (+ 1 (length in-progress-ids)))))
-                       (find
-                        (match-lambda
-                          ((id rest ...)
-                           (not (member id in-progress-ids))))
-                        potential-jobs)))
+                              (+ 1 (length in-progress-ids))))
+                            (job
+                             (find
+                              (match-lambda
+                                ((id rest ...)
+                                 (not (member id in-progress-ids))))
+                              potential-jobs)))
+                       (log-msg
+                        (build-coordinator-logger build-coordinator)
+                        'DEBUG
+                        event-name " work queue, got job " job)
+                       job))
                    (lambda (id event arguments)
                      (process-event id event arguments handler))
                    #:name (symbol->string event-name))))
