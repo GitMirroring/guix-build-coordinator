@@ -212,8 +212,6 @@
           (sqlite-exec db "PRAGMA busy_timeout = 4000;")
           (sqlite-exec db "PRAGMA cache_size = -16000;")
 
-          (sqlite-exec db "ATTACH DATABASE 'file:/mem?vfs=memdb' AS mem;")
-
           (list db)))
       #:name "ds read"
       #:destructor
