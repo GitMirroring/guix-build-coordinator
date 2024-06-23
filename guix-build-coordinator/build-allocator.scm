@@ -593,7 +593,8 @@
                           (if (or (and planned-builds-for-agent-limit
                                        (>= count planned-builds-for-agent-limit))
                                   (null? potential-build-ids))
-                              build-ids ;; highest priority last
+                              (reverse build-ids) ;; highest priority last, so
+                                                  ;; reverse
                               (let ((potential-build (first potential-build-ids)))
                                 (if (filter-proc potential-build)
                                     (loop (+ 1 count)
