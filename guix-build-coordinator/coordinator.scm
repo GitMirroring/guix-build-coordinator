@@ -502,29 +502,7 @@
 
     ;; Create some worker thread channels, which need to be created prior
     ;; to run-fibers being called.
-    (let ((chunked-request-channel
-           ;; There are fibers issues when trying to read the chunked
-           ;; requests, so do this in dedicated threads.
-           (make-worker-thread-channel
-            (const '())
-            #:name "chunked request"
-            #:parallelism 16
-            #:log-exception?
-            (lambda (exn)
-              (not
-               (chunked-input-ended-prematurely-error?
-                exn)))
-            #:delay-logger
-            (lambda (seconds-delayed)
-              (log-delay "chunked request channel"
-                         seconds-delayed)
-              (when (> seconds-delayed 0.1)
-                (format
-                 (current-error-port)
-                 "warning: chunked request channel delayed by ~1,2f seconds~%"
-                 seconds-delayed)))))
-
-          (output-hash-channel
+    (let ((output-hash-channel
            (make-output-hash-channel
             build-coordinator)))
 
@@ -589,7 +567,6 @@
                     host
                     secret-key-base
                     build-coordinator
-                    chunked-request-channel
                     output-hash-channel)
                    (log-msg 'INFO "listening on " host ":" port))))
 

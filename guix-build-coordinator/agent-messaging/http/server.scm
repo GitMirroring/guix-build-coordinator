@@ -135,7 +135,6 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
 
 (define (http-agent-messaging-start-server port host secret-key-base
                                            build-coordinator
-                                           chunked-request-channel
                                            output-hash-channel)
   (define plain-metrics-registry
     (make-metrics-registry))
@@ -183,7 +182,6 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
                            body
                            secret-key-base
                            build-coordinator
-                           chunked-request-channel
                            output-hash-channel
                            update-managed-metrics!
                            plain-metrics-registry)))
@@ -614,7 +612,6 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
                     body
                     secret-key-base
                     build-coordinator
-                    chunked-request-channel
                     output-hash-channel
                     update-managed-metrics!
                     plain-metrics-registry)
@@ -794,18 +791,9 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
                           body)))
                  (call-with-output-file tmp-output-file-name
                    (lambda (output-port)
-                     ;; Older agents may still attempt to use chunked encoding
-                     ;; for this request
-                     (if (member '(chunked) (request-transfer-encoding request))
-                         (call-with-worker-thread
-                          chunked-request-channel
-                          (lambda ()
-                            (dump-port body-port
-                                       output-port
-                                       (request-content-length request))))
-                         (dump-port body-port
-                                    output-port
-                                    (request-content-length request))))))
+                     (dump-port body-port
+                                output-port
+                                (request-content-length request)))))
                (rename-file tmp-output-file-name
                             output-file-name)
                (no-content))
@@ -852,20 +840,12 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
                           "deleting " tmp-output-file-name)
                  (delete-file tmp-output-file-name))
 
-               (if (member '(chunked) (request-transfer-encoding request))
-                   ;; Older agents may use chunked encoding for this request
-                   (call-with-worker-thread
-                    chunked-request-channel
-                    (lambda ()
-                      (receive-file body
-                                    #f
-                                    tmp-output-file-name)))
-                   (let ((content-length
-                          (request-content-length request)))
-                     (when (> content-length 0)
-                       (receive-file body
-                                     content-length
-                                     tmp-output-file-name))))
+               (let ((content-length
+                      (request-content-length request)))
+                 (when (> content-length 0)
+                   (receive-file body
+                                 content-length
+                                 tmp-output-file-name)))
 
                (if (file-exists? output-file-name)
                    (render-json
@@ -945,19 +925,10 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
                             "deleting " output-file-name)
                    (delete-file output-file-name))
 
-                 (if (member '(chunked) (request-transfer-encoding request))
-                     ;; Older agents may use chunked encoding for this request
-                     (call-with-worker-thread
-                      chunked-request-channel
-                      (lambda ()
-                        (receive-file body
-                                      #f
-                                      tmp-output-file-name
-                                      #:append? #t)))
-                     (receive-file body
-                                   (request-content-length request)
-                                   tmp-output-file-name
-                                   #:append? #t)))
+                 (receive-file body
+                               content-length
+                               tmp-output-file-name
+                               #:append? #t))
 
                (if (file-exists? output-file-name)
                    (render-json
