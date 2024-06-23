@@ -1250,7 +1250,7 @@
              (log-msg (build-coordinator-logger coordinator)
                       'DEBUG
                       agent-id ": ignoring " (first planned-builds))
-             #f)
+             (loop (cdr planned-builds)))
             (#(uuid derivation-id derivation-name derived_priority)
 
              (if (datastore-check-if-derivation-conflicts?
