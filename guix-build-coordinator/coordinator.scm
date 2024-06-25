@@ -612,6 +612,7 @@
                        (ignore-if-build-for-derivation-exists? #f)
                        (ignore-if-build-for-outputs-exists? #f)
                        (ensure-all-related-derivation-outputs-have-builds? #f)
+                       skip-updating-derived-priorities?
                        (tags '())
                        defer-until
                        (read-drv read-derivation-from-file*))
@@ -715,7 +716,9 @@
          (store-build derivation-file
                       build-id
                       priority
-                      tags)
+                      tags
+                      #:skip-updating-other-build-derived-priorities
+                      skip-updating-derived-priorities?)
 
          (for-each
           (match-lambda

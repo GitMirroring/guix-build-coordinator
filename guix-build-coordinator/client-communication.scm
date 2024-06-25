@@ -533,6 +533,10 @@
                           body "ensure-all-related-derivation-outputs-have-builds")
                          '(#:ensure-all-related-derivation-outputs-have-builds? #t)
                          '())
+                   ,@(if (assoc-ref
+                          body "skip-updating-derived-priorities")
+                         '(#:skip-updating-derived-priorities? #t)
+                         '())
                    ,@(if (assoc-ref body "tags")
                          `(#:tags
                            ,(map
@@ -773,7 +777,8 @@
           ensure-all-related-derivation-outputs-have-builds?
           tags
           #:key
-          defer-until)
+          defer-until
+          skip-updating-derived-priorities?)
   (send-request coordinator-uri
                 'POST
                 "/builds"
@@ -790,6 +795,9 @@
                         '())
                   ,@(if ensure-all-related-derivation-outputs-have-builds?
                         '((ensure-all-related-derivation-outputs-have-builds . #t))
+                        '())
+                  ,@(if skip-updating-derived-priorities?
+                        '((skip-updating-derived-priorities . #t))
                         '())
                   ,@(if (null? tags)
                         '()
