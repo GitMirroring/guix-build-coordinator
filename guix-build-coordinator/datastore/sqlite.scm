@@ -195,12 +195,6 @@
            proc)))
       #:log-exception? worker-thread-log-exception?))
 
-    ;; Make sure the worker thread has initialised, and created the in memory
-    ;; tables
-    (call-with-worker-thread
-     (slot-ref datastore 'worker-writer-thread-channel)
-     (const #t))
-
     (slot-set!
      datastore
      'worker-reader-thread-channel
