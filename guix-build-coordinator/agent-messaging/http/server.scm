@@ -986,12 +986,13 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
                  #:code 200
                  #:headers '((content-type . (text/plain))
                              (vary . (accept))))
-                (lambda (port)
-                  (write-metrics (build-coordinator-metrics-registry
-                                  build-coordinator)
-                                 port)
-                  (write-metrics plain-metrics-registry
-                                 port))))))
+                (call-with-output-string
+                  (lambda (port)
+                    (write-metrics (build-coordinator-metrics-registry
+                                    build-coordinator)
+                                   port)
+                    (write-metrics plain-metrics-registry
+                                   port)))))))
       (_
        (render-json
         "not-found"
