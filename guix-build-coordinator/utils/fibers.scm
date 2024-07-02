@@ -74,7 +74,7 @@ arguments of the worker thread procedure."
           args
           ;; never give up, just keep retrying
           (begin
-            (sleep 5)
+            (sleep 1)
             (initializer/safe)))))
 
   (define (destructor/safe args)
@@ -100,7 +100,7 @@ arguments of the worker thread procedure."
       (or success?
           #t
           (begin
-            (sleep 5)
+            (sleep 1)
             (destructor/safe args)))))
 
   (define (process channel args)
