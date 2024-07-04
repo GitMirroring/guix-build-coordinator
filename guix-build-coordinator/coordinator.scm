@@ -436,11 +436,6 @@
   ;; The logger assumes this
   (set-port-encoding! (current-output-port) "UTF-8")
 
-  ;; Work around my broken with-store/non-blocking in Guix
-  (let ((socket-file (%daemon-socket-uri)))
-    (%daemon-socket-uri
-     (string-append "file://" socket-file)))
-
   (with-exception-handler
       (lambda (exn)
         (simple-format #t "failed enabling core dumps: ~A\n" exn))
