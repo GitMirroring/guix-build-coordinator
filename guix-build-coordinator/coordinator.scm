@@ -505,7 +505,7 @@
            (make-worker-thread-channel
             (const '())
             #:name "utility"
-            #:parallelism 6
+            #:parallelism 10
             #:delay-logger
             (lambda (seconds-delayed)
               (log-delay "utility thread channel"
