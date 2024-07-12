@@ -507,14 +507,19 @@
             #:name "utility"
             #:parallelism 10
             #:delay-logger
-            (lambda (seconds-delayed)
-              (log-delay "utility thread channel"
-                         seconds-delayed)
-              (when (> seconds-delayed 0.1)
-                (format
-                 (current-error-port)
-                 "warning: utility thread channel delayed by ~1,2f seconds~%"
-                 seconds-delayed))))))
+            (let ((delay-metric
+                   (make-histogram-metric
+                    (build-coordinator-metrics-registry build-coordinator)
+                    "utility_thread_pool_delay_seconds")))
+              (lambda (seconds-delayed)
+                (log-delay "utility thread channel"
+                           seconds-delayed)
+                (metric-observe delay-metric seconds-delayed)
+                (when (> seconds-delayed 0.1)
+                  (format
+                   (current-error-port)
+                   "warning: utility thread channel delayed by ~1,2f seconds~%"
+                   seconds-delayed)))))))
 
       (let ((finished? (make-condition)))
         (call-with-sigint
