@@ -44,6 +44,39 @@
              (gnu packages texinfo)
              (srfi srfi-1))
 
+(define guile-knots
+  (let ((commit "dcb56ee2c5ac3e283cb46841766e7282f3c2c52e")
+        (revision "1"))
+    (package
+    (name "guile-knots")
+    (version (git-version "0" revision commit))
+    (source (origin
+              (method git-fetch)
+              (uri (git-reference
+                    (url "https://git.cbaines.net/git/guile/knots")
+                    (commit commit)))
+              (sha256
+               (base32
+                "04z48572canx35hl0kfli3pf3g3m6184zvmnpyg1rbwla6g5z1fk"))
+              (file-name (string-append name "-" version "-checkout"))))
+    (build-system gnu-build-system)
+    (native-inputs
+     (list pkg-config
+           autoconf
+           automake
+           guile-3.0
+           guile-lib
+           guile-fibers))
+    (inputs
+     (list guile-3.0))
+    (propagated-inputs
+     (list guile-fibers))
+    (home-page "https://git.cbaines.net/guile/knots")
+    (synopsis "Patterns and functionality to use with Guile Fibers")
+    (description
+     "")
+    (license license:gpl3+))))
+
 (package
   (name "guix-build-coordinator")
   (version "0.0.0")
@@ -53,6 +86,7 @@
    (list guix
          guile-json-4
          guile-fibers-1.3
+         guile-knots
          guile-gcrypt
          guile-readline
          guile-lib

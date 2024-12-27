@@ -32,6 +32,8 @@
   #:use-module (json)
   #:use-module (logging logger)
   #:use-module (gcrypt random)
+  #:use-module (knots web-server)
+  #:use-module (knots worker-threads)
   #:use-module (prometheus)
   #:use-module (web uri)
   #:use-module (web client)
@@ -67,9 +69,9 @@
                                      host
                                      port
                                      build-coordinator
-                                     utility-thread-pool-channel)
-  (run-server/patched
-   (lambda (request body)
+                                     utility-thread-pool)
+  (run-knots-web-server
+   (lambda (request)
      (log-msg (build-coordinator-logger build-coordinator)
               'INFO
               (format #f "~4a ~a\n"
@@ -80,10 +82,10 @@
                         (cons (request-method request)
                               (split-and-decode-uri-path
                                (uri-path (request-uri request))))
-                        body
+                        (read-request-body request)
                         secret-key-base
                         build-coordinator
-                        utility-thread-pool-channel)))
+                        utility-thread-pool)))
    #:host host
    #:port port))
 
@@ -92,7 +94,7 @@
                     raw-body
                     secret-key-base
                     build-coordinator
-                    utility-thread-pool-channel)
+                    utility-thread-pool)
   (define datastore
     (build-coordinator-datastore build-coordinator))
 
@@ -497,7 +499,7 @@
                                       #:substitute-urls substitute-urls)))
            ;; Read the derivation in a thread to avoid blocking fibers
            (call-with-worker-thread
-            utility-thread-pool-channel
+            utility-thread-pool
             (lambda ()
               (read-derivation-from-file* derivation-file))))
 

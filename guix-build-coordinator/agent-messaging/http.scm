@@ -50,6 +50,7 @@
   #:use-module (guix base64)
   #:use-module (guix build utils)
   #:use-module (guix-build-coordinator utils)
+  #:use-module (guix-build-coordinator utils timeout)
   #:use-module (guix-build-coordinator agent-messaging abstract)
   #:export (make-http-agent-interface
 

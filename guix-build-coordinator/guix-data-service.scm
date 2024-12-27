@@ -27,6 +27,7 @@
   #:use-module (json)
   #:use-module (web client)
   #:use-module (web response)
+  #:use-module (knots timeout)
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator datastore)
   #:export (send-build-event-to-guix-data-service

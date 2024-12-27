@@ -48,9 +48,10 @@
   #:use-module (fibers channels)
   #:use-module (fibers scheduler)
   #:use-module (fibers conditions)
+  #:use-module (knots)
+  #:use-module (knots timeout)
+  #:use-module (knots worker-threads)
   #:use-module (prometheus)
-  #:use-module ((guix build syscalls)
-                #:select (set-thread-name))
   #:use-module (guix store)
   #:use-module (guix derivations)
   #:use-module (guix build utils)
@@ -501,8 +502,8 @@
            (make-output-hash-channel
             build-coordinator))
 
-          (utility-thread-pool-channel
-           (make-worker-thread-channel
+          (utility-thread-pool
+           (make-worker-thread-set
             (const '())
             #:name "utility"
             #:parallelism 10
@@ -591,7 +592,7 @@
                (uri-host client-communication-uri)
                (uri-port client-communication-uri)
                build-coordinator
-               utility-thread-pool-channel)
+               utility-thread-pool)
 
               ;; Guile seems to just stop listening on ports, so try to
               ;; monitor that internally and just quit if it happens
@@ -650,7 +651,7 @@
                                                     derivation-file)))
       (if (eq? #f system) ; derivation does not exist in database?
           (build-for-output-already-exists/with-derivation?
-           (with-fibers-port-timeouts
+           (with-port-timeouts
             (lambda ()
               (call-with-delay-logging read-drv
                                        #:threshold 10
@@ -780,7 +781,7 @@
                ;; derivations with no builds works
                (if (datastore-find-derivation datastore derivation-file)
                    #f
-                   (with-fibers-port-timeouts
+                   (with-port-timeouts
                     (lambda ()
                       (call-with-delay-logging read-drv
                                                #:threshold 10

@@ -46,13 +46,14 @@
   #:use-module (fibers timers)
   #:use-module (fibers channels)
   #:use-module (fibers operations)
+  #:use-module (knots timeout)
+  #:use-module (knots web-server)
+  #:use-module (knots worker-threads)
   #:use-module (prometheus)
   #:use-module (guix base32)
   #:use-module (guix base64)
   #:use-module (guix progress)
   #:use-module (guix build utils)
-  #:use-module ((guix build syscalls)
-                #:select (set-thread-name))
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator utils fibers)
   #:use-module (guix-build-coordinator datastore)
@@ -167,8 +168,8 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
          "exception when starting: ~A\n" exn)
         (primitive-exit 1))
    (lambda ()
-     (run-server/patched
-      (lambda (request body)
+     (run-knots-web-server
+      (lambda (request)
         (log-msg (build-coordinator-logger build-coordinator)
                  'INFO
                  (format #f "~4a ~a\n"
@@ -179,7 +180,6 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
                            (cons (request-method request)
                                  (split-and-decode-uri-path
                                   (uri-path (request-uri request))))
-                           body
                            secret-key-base
                            build-coordinator
                            output-hash-channel
@@ -609,7 +609,6 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
 
 (define (controller request
                     method-and-path-components
-                    body
                     secret-key-base
                     build-coordinator
                     output-hash-channel
@@ -638,6 +637,10 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
 
   (define logger
     (build-coordinator-logger build-coordinator))
+
+  ;; TODO Handle this in the controller
+  (define body
+    (read-request-body request))
 
   (define (controller-thunk)
     (match method-and-path-components

@@ -26,6 +26,7 @@
   #:use-module (gcrypt pk-crypto)
   #:use-module (zlib)
   #:use-module (lzlib)
+  #:use-module (knots timeout)
   #:use-module (guix pki)
   #:use-module (guix store)
   #:use-module (guix base32)

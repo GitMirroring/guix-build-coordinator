@@ -10,7 +10,8 @@ MINIMALSOURCES =						\
   guix-build-coordinator/agent-messaging/http.scm	\
   guix-build-coordinator/agent.scm			\
   guix-build-coordinator/config.scm			\
-  guix-build-coordinator/utils.scm
+  guix-build-coordinator/utils.scm			\
+  guix-build-coordinator/utils/timeout.scm
 
 ALLSOURCES =						\
   $(MINIMALSOURCES)					\

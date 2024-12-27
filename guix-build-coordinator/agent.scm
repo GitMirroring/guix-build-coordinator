@@ -48,6 +48,7 @@
   #:use-module ((guix build syscalls)
                 #:select (set-thread-name free-disk-space))
   #:use-module (guix-build-coordinator utils)
+  #:use-module (guix-build-coordinator utils timeout)
   #:use-module (guix-build-coordinator agent-messaging)
   #:use-module (guix-build-coordinator agent-messaging abstract)
   #:export (run-agent))
