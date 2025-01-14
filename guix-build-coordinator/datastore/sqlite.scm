@@ -347,8 +347,8 @@ PRAGMA optimize;")
 
 (define-method (datastore-optimize
                 (datastore <sqlite-datastore>))
-  (call-with-thread
-   (slot-ref datastore 'worker-writer-thread-channel)
+  (call-with-writer-thread
+   datastore
    (lambda (db)
      (db-optimize
       db
@@ -360,10 +360,11 @@ PRAGMA optimize;")
   ;; Queue messages to the writer thread, so that they're handled in a first
   ;; come first served manor
   (let ((high low (make-discrete-priority-queueing-channels
-                   (slot-ref datastore 'worker-writer-thread-channel)
+                   (thread-pool-channel
+                    (slot-ref datastore 'writer-thread-pool))
                    2)))
-    (slot-set! datastore 'worker-high-priority-writer-thread-channel high)
-    (slot-set! datastore 'worker-low-priority-writer-thread-channel low))
+    (slot-set! datastore 'high-priority-writer-thread-channel high)
+    (slot-set! datastore 'low-priority-writer-thread-channel low))
 
   (spawn-fiber
    (lambda ()
@@ -607,8 +608,8 @@ PRAGMA optimize;")
 
   (call-with-thread
    (slot-ref datastore (if readonly?
-                           'worker-reader-thread-set
-                           'worker-writer-thread-set))
+                           'reader-thread-pool
+                           'writer-thread-pool))
    (lambda (db)
      (if (%current-transaction-proc)
          (call-with-delay-logging proc #:args (list db)) ; already in transaction
@@ -639,7 +640,7 @@ PRAGMA optimize;")
                 (datastore <sqlite-datastore>)
                 uuid)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -668,7 +669,7 @@ SELECT description FROM agents WHERE id = :id"
                 (datastore <sqlite-datastore>)
                 name)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -715,7 +716,7 @@ INSERT INTO dynamic_auth_tokens (token) VALUES (:token)"
                 (datastore <sqlite-datastore>)
                 token)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -743,7 +744,7 @@ SELECT 1 FROM dynamic_auth_tokens WHERE token = :token"
                 (datastore <sqlite-datastore>)
                 agent-id)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -788,7 +789,7 @@ WHERE agent_tags.agent_id = :agent_id"
 (define-method (datastore-list-agents
                 (datastore <sqlite-datastore>))
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -837,7 +838,7 @@ UPDATE agents SET active = :active WHERE id = :uuid"
                 (datastore <sqlite-datastore>)
                 agent-id)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -919,7 +920,7 @@ INSERT INTO agent_status (agent_id, status, load_average_1min, system_uptime, pr
                 uuid
                 password)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -942,7 +943,7 @@ WHERE agent_id = :agent_id AND password = :password"
                 (datastore <sqlite-datastore>)
                 uuid)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -1047,7 +1048,7 @@ INSERT INTO agent_tags (agent_id, tag_id) VALUES (:agent_id, :tag_id)"
                 (datastore <sqlite-datastore>)
                 derivation)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -1080,7 +1081,7 @@ WHERE derivation_outputs.derivation_id = :derivation_id
                 (datastore <sqlite-datastore>)
                 uuid)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -1175,7 +1176,7 @@ SELECT name FROM derivations WHERE id = :id"
         (#(name) name))))
 
   (call-with-thread/delay-logging
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let loop ((derivation-ids (list (db-find-derivation-id db derivation)))
                 (result '()))
@@ -1201,7 +1202,7 @@ SELECT name FROM derivations WHERE id = :id"
   (apply
    (lambda* (system #:key include-cancelled?)
      (call-with-thread
-      (slot-ref datastore 'worker-reader-thread-set)
+      (slot-ref datastore 'reader-thread-pool)
       (lambda (db)
         (let ((statement
                (sqlite-prepare
@@ -1290,7 +1291,7 @@ FROM (
                 (datastore <sqlite-datastore>)
                 derivation)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -1328,7 +1329,7 @@ INNER JOIN related_derivations
                 (datastore <sqlite-datastore>)
                 uuid)
   (call-with-thread/delay-logging
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -1559,7 +1560,7 @@ WHERE build_id = :build_id"
          explicit-priority-lower-bound)
   (define builds-to-consider
     (call-with-thread/delay-logging
-     (slot-ref datastore 'worker-reader-thread-set)
+     (slot-ref datastore 'reader-thread-pool)
      (lambda (db)
        ;; Recursively find builds for all missing outputs that this build
        ;; takes as inputs. The order is important here, since we want to
@@ -1710,7 +1711,7 @@ WHERE build_id = :build_id"
      (let ((build-id
             old-priority
             (call-with-thread
-             (slot-ref datastore 'worker-reader-thread-set)
+             (slot-ref datastore 'reader-thread-pool)
              (lambda (db)
                (let ((build-id
                       (db-find-build-id db uuid)))
@@ -1770,7 +1771,7 @@ WHERE build_id = :build_id"
 (define-method (datastore-count-build-results
                 (datastore <sqlite-datastore>))
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -2099,7 +2100,7 @@ INSERT INTO build_starts (
                 (datastore <sqlite-datastore>)
                 build-uuid)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -2209,7 +2210,7 @@ INSERT INTO setup_failure_missing_inputs (
                 (datastore <sqlite-datastore>)
                 setup-failure-id)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -2256,7 +2257,7 @@ WHERE setup_failure_id = :id"
 (define-method (datastore-count-builds
                 (datastore <sqlite-datastore>))
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -2280,7 +2281,7 @@ FROM builds_counts"
                 (datastore <sqlite-datastore>)
                 proc)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -2320,7 +2321,7 @@ SELECT id FROM builds WHERE uuid = :uuid"
                 (datastore <sqlite-datastore>)
                 uuid)
   (call-with-thread/delay-logging
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -2383,7 +2384,7 @@ WHERE uuid = :uuid"
                         ;; other-builds-dependent or no-dependent-builds
                         (relationship 'unset))
     (call-with-thread
-     (slot-ref datastore 'worker-reader-thread-set)
+     (slot-ref datastore 'reader-thread-pool)
      (lambda (db)
        (define tag->expression
          (let ((statement
@@ -2614,7 +2615,7 @@ WHERE derivation_outputs.derivation_id = builds.derivation_id)"))
                 (datastore <sqlite-datastore>)
                 build-uuid)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -2649,7 +2650,7 @@ WHERE build_tags.build_id = :build_id"
                 (datastore <sqlite-datastore>)
                 build-uuid)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -2675,7 +2676,7 @@ WHERE build_id = :build_id"
                 (datastore <sqlite-datastore>)
                 build-uuid)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -2712,7 +2713,7 @@ WHERE builds.id = :build_id"
    "list_builds_for_output"
    (lambda ()
      (call-with-thread
-      (slot-ref datastore 'worker-reader-thread-set)
+      (slot-ref datastore 'reader-thread-pool)
       (lambda (db)
         (let ((statement
                (sqlite-prepare
@@ -2761,7 +2762,7 @@ WHERE derivation_outputs.output_id = :output_id"
   (apply
    (lambda* (output system #:key include-canceled?)
      (call-with-thread/delay-logging
-      (slot-ref datastore 'worker-reader-thread-set)
+      (slot-ref datastore 'reader-thread-pool)
       (lambda (db)
         (let ((statement
                (sqlite-prepare
@@ -2806,7 +2807,7 @@ WHERE derivation_outputs.output_id = :output_id
   (apply
    (lambda* (derivation #:key (include-canceled? #t))
      (call-with-thread/delay-logging
-      (slot-ref datastore 'worker-reader-thread-set)
+      (slot-ref datastore 'reader-thread-pool)
       (lambda (db)
         (let ((statement
                (sqlite-prepare
@@ -2842,7 +2843,7 @@ WHERE derivations.name = :derivation"
 (define-method (datastore-count-setup-failures
                 (datastore <sqlite-datastore>))
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -2867,7 +2868,7 @@ GROUP BY agent_id, failure_reason"
                 (datastore <sqlite-datastore>)
                 build-uuid)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -2900,7 +2901,7 @@ WHERE build_id = :build_id"
   (apply
    (lambda* (#:key agent-id)
      (call-with-thread
-      (slot-ref datastore 'worker-reader-thread-set)
+      (slot-ref datastore 'reader-thread-pool)
       (lambda (db)
         (let ((statement
                (sqlite-prepare
@@ -2952,7 +2953,7 @@ WHERE builds.processed = 0
 (define-method (datastore-list-processed-builds
                 (datastore <sqlite-datastore>))
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -2979,7 +2980,7 @@ WHERE processed = 1"
 (define-method (datastore-list-unprocessed-builds
                 (datastore <sqlite-datastore>))
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -3017,7 +3018,7 @@ ORDER BY priority DESC"
                 (datastore <sqlite-datastore>)
                 select?)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -3084,7 +3085,7 @@ WHERE all_inputs_built = 1
         result)))
 
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    fetch-prioritised-unprocessed-builds))
 
 (define-method (datastore-insert-unprocessed-hook-event
@@ -3123,7 +3124,7 @@ VALUES (:event, :arguments)"
 (define-method (datastore-count-unprocessed-hook-events
                 (datastore <sqlite-datastore>))
   (call-with-thread/delay-logging
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -3147,7 +3148,7 @@ SELECT event, COUNT(*) FROM unprocessed_hook_events GROUP BY event"
                 event
                 limit)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -3181,7 +3182,7 @@ LIMIT :limit"
                 (datastore <sqlite-datastore>)
                 id)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -3228,7 +3229,7 @@ DELETE FROM unprocessed_hook_events WHERE id = :id"
 (define-method (datastore-count-allocated-builds
                 (datastore <sqlite-datastore>))
   (call-with-thread/delay-logging
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -3251,7 +3252,7 @@ SELECT agent_id, COUNT(*) FROM allocated_builds GROUP BY agent_id"
                 (datastore <sqlite-datastore>)
                 agent-id)
   (call-with-thread/delay-logging
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -3326,7 +3327,7 @@ INSERT INTO build_allocation_agent_requested_systems (agent_id, system_id) VALUE
                 (datastore <sqlite-datastore>)
                 build-id)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -3355,7 +3356,7 @@ WHERE builds.uuid = :uuid
                 agent-id
                 derivation-id)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -3411,7 +3412,7 @@ INSERT INTO allocated_builds (build_id, agent_id) VALUES "
   (apply
    (lambda* (agent-id #:key limit)
      (call-with-thread
-      (slot-ref datastore 'worker-reader-thread-set)
+      (slot-ref datastore 'reader-thread-pool)
       (lambda (db)
         (let ((statement
                (sqlite-prepare
@@ -3475,7 +3476,7 @@ LIMIT :limit"
                 (datastore <sqlite-datastore>)
                 agent-id)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -3514,7 +3515,7 @@ WHERE allocated_builds.agent_id = :agent_id"
                 (datastore <sqlite-datastore>)
                 build-uuid)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -3671,7 +3672,7 @@ WHERE name = :name"
                 (datastore <sqlite-datastore>)
                 name)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (db-find-derivation db name))))
 
@@ -3679,7 +3680,7 @@ WHERE name = :name"
                 (datastore <sqlite-datastore>)
                 derivation-name)
   (call-with-thread/delay-logging
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -3712,7 +3713,7 @@ WHERE derivation_id = :derivation_id"
                 (datastore <sqlite-datastore>)
                 derivation-name)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -3755,7 +3756,7 @@ WHERE derivation_id = :derivation_id"
                 (datastore <sqlite-datastore>)
                 derivation-name)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -3789,7 +3790,7 @@ WHERE derivation_id = :derivation_id"
                 (datastore <sqlite-datastore>)
                 build-uuid)
   (call-with-thread/delay-logging
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -3834,7 +3835,7 @@ WHERE builds.id = :build_id"
                 (datastore <sqlite-datastore>)
                 derivation-name)
   (call-with-thread/delay-logging
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -3858,7 +3859,7 @@ WHERE name = :name"
                 (datastore <sqlite-datastore>)
                 derivation-name)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -3899,7 +3900,7 @@ WHERE derivations.id = :derivation_id"
                 (datastore <sqlite-datastore>)
                 derivation-name)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -3941,7 +3942,7 @@ INNER JOIN outputs
                 start-derivation-name
                 output)
   (call-with-thread
-   (slot-ref datastore 'worker-reader-thread-set)
+   (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
      (let ((statement
             (sqlite-prepare
@@ -4379,7 +4380,7 @@ VALUES (:build_id, :derived_priority, :all_inputs_built)"
                   #:key skip-updating-other-build-derived-priorities)
      (define system-id
        (call-with-thread
-        (slot-ref datastore 'worker-reader-thread-set)
+        (slot-ref datastore 'reader-thread-pool)
         (lambda (db)
           (db-system->system-id
            db
