@@ -50,7 +50,7 @@
   #:use-module (fibers conditions)
   #:use-module (knots)
   #:use-module (knots timeout)
-  #:use-module (knots worker-threads)
+  #:use-module (knots thread-pool)
   #:use-module (prometheus)
   #:use-module (guix store)
   #:use-module (guix derivations)
@@ -367,7 +367,7 @@
            (database-uri->datastore
             database-uri-string
             #:metrics-registry metrics-registry
-            #:worker-thread-log-exception?
+            #:thread-pool-log-exception?
             (lambda (exn)
               (and (not (agent-error? exn))
                    (not (client-error? exn))))))
@@ -503,10 +503,9 @@
             build-coordinator))
 
           (utility-thread-pool
-           (make-worker-thread-set
-            (const '())
+           (make-thread-pool
+            10
             #:name "utility"
-            #:parallelism 10
             #:delay-logger
             (let ((delay-metric
                    (make-histogram-metric

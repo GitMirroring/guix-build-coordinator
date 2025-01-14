@@ -96,15 +96,15 @@
 (define* (database-uri->datastore database
                                   #:key
                                   metrics-registry
-                                  worker-thread-log-exception?)
+                                  thread-pool-log-exception?)
   (cond
    ((string-prefix? "pg://" database)
     (postgresql-datastore database))
    ((string-prefix? "sqlite://" database)
     (sqlite-datastore database
                       #:metrics-registry metrics-registry
-                      #:worker-thread-log-exception?
-                      worker-thread-log-exception?))
+                      #:thread-pool-log-exception?
+                      thread-pool-log-exception?))
    (else
     (error
      (simple-format #f "Unknown database ~A" database)))))

@@ -45,7 +45,7 @@
              (srfi srfi-1))
 
 (define guile-knots
-  (let ((commit "dcb56ee2c5ac3e283cb46841766e7282f3c2c52e")
+  (let ((commit "d572f591a3c136bfc7b23160e16381c92588f8d9")
         (revision "1"))
     (package
     (name "guile-knots")
@@ -57,7 +57,7 @@
                     (commit commit)))
               (sha256
                (base32
-                "04z48572canx35hl0kfli3pf3g3m6184zvmnpyg1rbwla6g5z1fk"))
+                "0g85frfniblxb2cl81fg558ic3cxvla7fvml08scjgbbxn8151gv"))
               (file-name (string-append name "-" version "-checkout"))))
     (build-system gnu-build-system)
     (native-inputs

@@ -33,7 +33,7 @@
   #:use-module (logging logger)
   #:use-module (gcrypt random)
   #:use-module (knots web-server)
-  #:use-module (knots worker-threads)
+  #:use-module (knots thread-pool)
   #:use-module (prometheus)
   #:use-module (web uri)
   #:use-module (web client)
@@ -498,7 +498,7 @@
                                       derivation-file
                                       #:substitute-urls substitute-urls)))
            ;; Read the derivation in a thread to avoid blocking fibers
-           (call-with-worker-thread
+           (call-with-thread
             utility-thread-pool
             (lambda ()
               (read-derivation-from-file* derivation-file))))
@@ -669,7 +669,7 @@
           (render-json
            `((error . ,(client-error-details exn)))
            #:code 400))
-         ((worker-thread-timeout-error? exn)
+         ((thread-pool-timeout-error? exn)
           (render-json
            `((error . ,(simple-format #f "~A" exn)))
            #:code 503))
@@ -683,7 +683,7 @@
         (lambda (key . args)
           (unless (and (eq? '%exception key)
                        (or
-                        (worker-thread-timeout-error? (car args))
+                        (thread-pool-timeout-error? (car args))
                         (client-error? (car args))))
             (match method-and-path-components
               ((method path-components ...)

@@ -48,7 +48,7 @@
   #:use-module (fibers operations)
   #:use-module (knots timeout)
   #:use-module (knots web-server)
-  #:use-module (knots worker-threads)
+  #:use-module (knots thread-pool)
   #:use-module (prometheus)
   #:use-module (guix base32)
   #:use-module (guix base64)
@@ -1012,7 +1012,7 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
           (render-json
            `((error . chunked-input-ended-prematurely))
            #:code 400))
-         ((worker-thread-timeout-error? exn)
+         ((thread-pool-timeout-error? exn)
           (render-json
            `((error . ,(simple-format #f "~A" exn)))
            #:code 503))
@@ -1026,7 +1026,7 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
         (lambda (key . args)
           (unless (and (eq? '%exception key)
                        (or (agent-error? (car args))
-                           (worker-thread-timeout-error? (car args))
+                           (thread-pool-timeout-error? (car args))
                            (chunked-input-ended-prematurely-error? (car args))))
             (match method-and-path-components
               ((method path-components ...)
