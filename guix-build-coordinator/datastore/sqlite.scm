@@ -174,7 +174,7 @@
                                   (make-histogram-metric
                                    metrics-registry
                                    "datastore_write_delay_seconds")))
-                             (lambda (seconds-delayed)
+                             (lambda (seconds-delayed proc)
                                (metric-observe delay-metric
                                                ;; TODO exact->inexact to work around
                                                ;; a bug in guile-prometheus where
@@ -238,7 +238,7 @@
                                   (make-histogram-metric
                                    metrics-registry
                                    "datastore_read_delay_seconds")))
-                             (lambda (seconds-delayed)
+                             (lambda (seconds-delayed proc)
                                (metric-observe delay-metric
                                                ;; TODO exact->inexact to work around
                                                ;; a bug in guile-prometheus where

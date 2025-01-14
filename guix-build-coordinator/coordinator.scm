@@ -512,7 +512,7 @@
                    (make-histogram-metric
                     (build-coordinator-metrics-registry build-coordinator)
                     "utility_thread_pool_delay_seconds")))
-              (lambda (seconds-delayed)
+              (lambda (seconds-delayed proc)
                 (log-delay "utility thread channel"
                            seconds-delayed)
                 (metric-observe delay-metric seconds-delayed)
