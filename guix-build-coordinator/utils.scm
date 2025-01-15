@@ -213,7 +213,8 @@
                    (let ((body (read-response-body response)))
                      (close-port port)
                      (values response
-                             body)))))))))))
+                             body)))))))))
+   #:timeout 120))
 
 (define (find-missing-substitutes-for-output store substitute-urls output)
   (if (valid-path? store output)

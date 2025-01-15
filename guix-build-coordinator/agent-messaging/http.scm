@@ -205,7 +205,8 @@
          response)))))
 
   (retry-on-error (lambda ()
-                    (with-port-timeouts make-request))
+                    (with-port-timeouts make-request
+                                        #:timeout 120))
                   #:times retry-times
                   #:delay 10
                   #:no-retry agent-error-from-coordinator?))

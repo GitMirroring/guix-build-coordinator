@@ -157,7 +157,8 @@
                    (substitute-derivation store
                                           drv-name
                                           #:substitute-urls
-                                          derivation-substitute-urls)))
+                                          derivation-substitute-urls))
+                 #:timeout 120)
                 (add-temp-root store drv-name))
 
               (let* ((drv (read-derivation-from-file* drv-name))

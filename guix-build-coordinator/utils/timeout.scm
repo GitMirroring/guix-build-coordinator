@@ -45,7 +45,7 @@
 (define port-write-timeout-error?
   (record-predicate &port-write-timeout))
 
-(define* (with-port-timeouts thunk #:key (timeout 120))
+(define* (with-port-timeouts thunk #:key timeout)
 
   ;; When the GC runs, it restarts the poll syscall, but the timeout remains
   ;; unchanged! When the timeout is longer than the time between the syscall
