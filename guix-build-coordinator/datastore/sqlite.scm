@@ -4393,7 +4393,7 @@ VALUES (:build_id, :derived_priority, :all_inputs_built)"
            db
            (datastore-find-derivation-system datastore drv-name)))))
 
-     (call-with-thread/delay-logging
+     (call-with-writer-thread/delay-logging
       datastore
       (lambda (db)
         (let* ((build-id          (insert-build db drv-name uuid priority
