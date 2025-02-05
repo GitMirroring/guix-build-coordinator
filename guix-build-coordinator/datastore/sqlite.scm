@@ -495,9 +495,10 @@ PRAGMA optimize;")
             internal-time-units-per-second))
         (apply values vals)))))
 
-(define (metric-observe-duration datastore
-                                 thing
-                                 duration-seconds)
+(define* (metric-observe-duration datastore
+                                  thing
+                                  duration-seconds
+                                  #:key (buckets %default-histogram-buckets))
   (define registry (slot-ref datastore 'metrics-registry))
   (define metric-name
     (string-append "datastore_" thing "_duration_seconds"))
@@ -505,7 +506,8 @@ PRAGMA optimize;")
   (let ((metric
          (or (metrics-registry-fetch-metric registry metric-name)
              (make-histogram-metric registry
-                                    metric-name))))
+                                    metric-name
+                                    #:buckets buckets))))
     (metric-observe metric duration-seconds)))
 
 (define (call-with-thread/delay-logging thread-pool proc)
@@ -536,7 +538,9 @@ PRAGMA optimize;")
                                           #:key
                                           readonly?
                                           (immediate? (not readonly?))
-                                          duration-metric-name)
+                                          duration-metric-name
+                                          (duration-metric-buckets
+                                           %default-histogram-buckets))
   (define (run-proc-within-transaction db)
     (define (attempt-begin)
       (with-exception-handler
@@ -641,7 +645,8 @@ PRAGMA optimize;")
        (when duration-metric-name
          (metric-observe-duration datastore
                                   duration-metric-name
-                                  duration-seconds))))))
+                                  duration-seconds
+                                  #:buckets duration-metric-buckets))))))
 
 (define-method (datastore-find-agent
                 (datastore <sqlite-datastore>)

@@ -167,6 +167,9 @@
   (and=> (port self) close-port)
   (set! (port self) #f))
 
+(define %command-duration-histogram-buckets
+  (list 0.1 0.25 0.5 1 2.5 5 10 15 30 45 60 120 240 (inf)))
+
 (define %known-hooks
   '(build-submitted
     build-started
@@ -806,8 +809,8 @@
                         ;; time too.
                         (cons related-drv (random-v4-uuid)))
                       related-derivations-lacking-builds))
-                    #:duration-metric-name
-                    "store_build")
+                    #:duration-metric-name "store_build"
+                    #:duration-metric-buckets %command-duration-histogram-buckets)
               (#t                         ; build submitted
                (build-coordinator-prompt-hook-processing-for-event
                 build-coordinator
@@ -837,7 +840,8 @@
               (stop-condition
                stop-condition)))))
        (stop-condition
-        stop-condition)))))
+        stop-condition)))
+   #:buckets %command-duration-histogram-buckets))
 
 (define* (cancel-build build-coordinator uuid
                        #:key (ignore-if-build-required-by-another? #t)
@@ -876,7 +880,9 @@
               (datastore-insert-unprocessed-hook-event datastore
                                                        "build-canceled"
                                                        (list uuid))
-              'build-canceled))))
+              'build-canceled)
+            #:duration-metric-name "cancel_build"
+            #:duration-metric-buckets %command-duration-histogram-buckets)))
 
       (when (eq? val 'build-canceled)
         (unless skip-updating-derived-priorities?
@@ -941,7 +947,9 @@
       new-priority
       #:skip-updating-derived-priorities?
       skip-updating-derived-priorities?
-      #:override-derived-priority override-derived-priority)))
+      #:override-derived-priority override-derived-priority))
+   #:duration-metric-name "update_build_priority"
+   #:duration-metric-buckets %command-duration-histogram-buckets)
 
   (trigger-build-allocation build-coordinator)
 
@@ -1588,7 +1596,8 @@
              (if max-builds
                  initially-allocated-builds
                  '()))))
-     #:duration-metric-name "allocate_builds_to_agent"))
+     #:duration-metric-name "allocate_builds_to_agent"
+     #:duration-metric-buckets %command-duration-histogram-buckets))
 
   (call-with-duration-metric
    (build-coordinator-metrics-registry build-coordinator)
@@ -1870,7 +1879,8 @@
                          (assoc-ref result-json "outputs"))))
 
                      #f))))
-               #:duration-metric-name "store_build_result")))
+               #:duration-metric-name "store_build_result"
+               #:duration-metric-buckets %command-duration-histogram-buckets)))
          (when exception
            ;; Raise the exception here to avoid aborting the transaction
            (raise-exception exception)))
@@ -1896,7 +1906,8 @@
        ;; could change the allocation
        (trigger-build-allocation build-coordinator)
 
-       #t))))
+       #t))
+   #:buckets %command-duration-histogram-buckets))
 
 (define (handle-build-start-report build-coordinator
                                    agent-id
@@ -1915,7 +1926,8 @@
       build-coordinator
       'build-started
       `((build_id  . ,build-id)
-        (agent_id  . ,agent-id))))))
+        (agent_id  . ,agent-id))))
+   #:buckets  %command-duration-histogram-buckets))
 
 (define (handle-setup-failure-report build-coordinator
                                      agent-id build-id report-json)
