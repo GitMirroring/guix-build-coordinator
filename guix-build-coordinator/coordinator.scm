@@ -850,6 +850,10 @@
             datastore
             (lambda (db)
               (let ((build-details (datastore-find-build datastore uuid)))
+                (unless build-details
+                  (raise-exception
+                   (make-client-error 'build-unknown)))
+
                 (when (assq-ref build-details 'canceled)
                   (raise-exception
                    (make-client-error 'build-already-canceled)))
@@ -893,6 +897,10 @@
 
       val))
 
+  (unless (datastore-find-build datastore uuid)
+    (raise-exception
+     (make-client-error 'build-unknown)))
+
   (if ignore-if-build-required-by-another?
       (let ((build-required
              ;; Do this check here outside the transaction to avoid having to
@@ -915,6 +923,10 @@
    datastore
    (lambda (db)
      (let ((build-details (datastore-find-build datastore uuid)))
+       (unless build-details
+         (raise-exception
+          (make-client-error 'build-unknown)))
+
        (when (assq-ref build-details 'canceled)
          (raise-exception
           (make-client-error 'build-already-canceled)))
