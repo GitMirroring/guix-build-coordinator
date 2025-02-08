@@ -1,4 +1,5 @@
 (define-module (guix-build-coordinator utils fibers)
+  #:use-module (srfi srfi-9)
   #:use-module (ice-9 q)
   #:use-module (ice-9 match)
   #:use-module (ice-9 atomic)
@@ -18,7 +19,11 @@
   #:use-module (guix-build-coordinator utils)
   #:export (spawn-port-monitoring-fiber
 
-            make-discrete-priority-queueing-channels)
+            make-discrete-priority-queueing-channels
+
+            make-reusable-condition
+            signal-reusable-condition!
+            reusable-condition-wait)
   #:replace (retry-on-error))
 
 (define (spawn-port-monitoring-fiber port error-condition)
@@ -97,3 +102,39 @@
                          all-queues
                          queue-channels)))))))))))
   (apply values queue-channels))
+
+(define-record-type <reusable-condition>
+  (%make-reusable-condition atomic-box channel)
+  reusable-condition?
+  (atomic-box reusable-condition-atomic-box)
+  (channel    reusable-condition-channel))
+
+(define (make-reusable-condition)
+  (%make-reusable-condition (make-atomic-box #f)
+                            (make-channel)))
+
+(define (signal-reusable-condition! reusable-condition)
+  (match (atomic-box-compare-and-swap!
+          (reusable-condition-atomic-box reusable-condition)
+          #f
+          #t)
+    (#f
+     (spawn-fiber
+      (lambda ()
+        (put-message (reusable-condition-channel reusable-condition)
+                     #t)))
+     #t)
+    (#t #f)))
+
+(define* (reusable-condition-wait reusable-condition
+                                  #:key (timeout #f))
+  (if (atomic-box-ref (reusable-condition-atomic-box reusable-condition))
+      #t
+      ;; Not great as this is subject to race conditions, but it should
+      ;; roughly work
+      (if timeout
+          (perform-operation
+           (choice-operation
+            (get-operation (reusable-condition-channel reusable-condition))
+            (sleep-operation timeout)))
+          (get-message (reusable-condition-channel reusable-condition)))))
