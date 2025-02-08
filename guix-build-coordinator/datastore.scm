@@ -92,6 +92,9 @@
 (re-export datastore-fetch-build-to-allocate)
 (re-export datastore-check-if-derivation-conflicts?)
 (re-export datastore-insert-to-allocated-builds)
+(re-export datastore-insert-background-job)
+(re-export datastore-delete-background-job)
+(re-export datastore-select-background-jobs)
 
 (define* (database-uri->datastore database
                                   #:key

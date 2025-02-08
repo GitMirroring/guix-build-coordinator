@@ -45,11 +45,14 @@
   #:use-module (logging port-log)
   #:use-module (gcrypt random)
   #:use-module (fibers)
+  #:use-module (fibers timers)
   #:use-module (fibers channels)
   #:use-module (fibers scheduler)
   #:use-module (fibers conditions)
+  #:use-module (fibers operations)
   #:use-module (knots)
   #:use-module (knots timeout)
+  #:use-module (knots parallelism)
   #:use-module (knots thread-pool)
   #:use-module (prometheus)
   #:use-module (guix store)
@@ -130,6 +133,9 @@
   (hooks                build-coordinator-hooks)
   (hook-condvars        build-coordinator-hook-condvars
                         set-build-coordinator-hook-condvars!)
+  (background-job-conditions
+   build-coordinator-background-job-conditions
+   set-build-coordinator-background-job-conditions!)
   (metrics-registry     build-coordinator-metrics-registry)
   (allocation-strategy  build-coordinator-allocation-strategy)
   (trigger-build-allocation
@@ -555,6 +561,10 @@
 
               (datastore-spawn-fibers
                (build-coordinator-datastore build-coordinator))
+
+              (set-build-coordinator-background-job-conditions!
+               build-coordinator
+               (start-background-job-processing-fibers build-coordinator))
 
               (spawn-fiber-to-watch-for-deferred-builds build-coordinator)
 
@@ -1866,10 +1876,11 @@
                       (list build-id))
 
                      (when success?
-                       (datastore-delete-relevant-outputs-from-unbuilt-outputs
+                       (datastore-insert-background-job
                         datastore
-                        build-id)
-                       (datastore-update-unprocessed-builds-for-build-success
+                        'build-success
+                        (list build-id))
+                       (datastore-delete-relevant-outputs-from-unbuilt-outputs
                         datastore
                         build-id)
                        (datastore-store-output-metadata
@@ -1893,6 +1904,11 @@
         (if success?
             'build-success
             'build-failure))
+
+       (when success?
+         (build-coordinator-trigger-background-job-processing
+          build-coordinator
+          'build-success))
 
        (build-coordinator-send-event
         build-coordinator
@@ -1963,3 +1979,135 @@
   ;; Trigger build allocation, so that the allocator can handle this setup
   ;; failure
   (trigger-build-allocation build-coordinator))
+
+(define (build-coordinator-trigger-background-job-processing
+         build-coordinator
+         type)
+  (let ((condition
+         (assq-ref (build-coordinator-background-job-conditions
+                    build-coordinator)
+                   type)))
+    (unless condition
+      (error
+       (simple-format #f "unknown condition ~A" type)))
+    (signal-reusable-condition! condition)))
+
+(define (start-background-job-processing-fibers build-coordinator)
+  (define %background-job-duration-histogram-buckets
+    (list 0.1 0.25 0.5 1 2.5 5 10 15 30 45 60 120 240 (inf)))
+
+  (define* (start-job-fibers type proc #:key (parallelism 1))
+    (let ((coordination-channel
+           (make-channel))
+          (condition
+           (make-reusable-condition))
+          (process-in-fiber
+           (fiberize
+            (lambda args
+              (call-with-duration-metric
+               (build-coordinator-metrics-registry build-coordinator)
+               "coordinator_background_job_duration_seconds"
+               (lambda ()
+                 (apply proc args))
+               #:labels '(job)
+               #:label-values `((job . ,type))
+               #:buckets %background-job-duration-histogram-buckets))
+            #:parallelism parallelism))
+          (job-exception-counter-metric
+           (make-counter-metric
+            (build-coordinator-metrics-registry build-coordinator)
+            "coordinator_background_job_failures_total"
+            #:labels '(job))))
+
+      (define (process id . args)
+        (spawn-fiber
+         (lambda ()
+           (let loop ((retry 0))
+             (log-msg (build-coordinator-logger build-coordinator)
+                      'DEBUG
+                      "processing " type " background job (id: "
+                      id ", args: " args ", retry: " retry ")")
+             (let ((success?
+                    (with-exception-handler
+                        (lambda (exn)
+                          (log-msg (build-coordinator-logger build-coordinator)
+                                   'WARN
+                                   type " background job error (id: "
+                                   id "): " exn)
+                          #f)
+                      (lambda ()
+                        (apply process-in-fiber args))
+                      #:unwind? #t)))
+               (if success?
+                   (begin
+                     (datastore-delete-background-job
+                      (build-coordinator-datastore build-coordinator)
+                      id)
+                     (put-message coordination-channel
+                                  (list 'job-finished id)))
+                   (begin
+                     (metric-increment job-exception-counter-metric
+                                       #:label-values `((job . ,type)))
+                     (sleep 30)
+                     (loop (+ 1 retry)))))))))
+
+      (spawn-fiber
+       (lambda ()
+         (while #t
+           (let ((job-details
+                  (datastore-select-background-jobs
+                   (build-coordinator-datastore build-coordinator)
+                   type
+                   #:limit (* 2 parallelism))))
+
+             (unless (null? job-details)
+               (put-message coordination-channel
+                            (list 'process job-details)))
+
+             (reusable-condition-wait condition
+                                      #:timeout 30)))))
+
+      (spawn-fiber
+       (lambda ()
+         (let loop ((running-job-ids '()))
+           (match (get-message coordination-channel)
+             (('process jobs)
+              (let* ((job-ids (map (lambda (job)
+                                     (assq-ref job 'id))
+                                   jobs))
+                     (new-ids
+                      (lset-difference = job-ids running-job-ids))
+                     (jobs-to-start
+                      (take new-ids
+                            (min
+                             (- parallelism
+                                (length running-job-ids))
+                             (length new-ids)))))
+                (for-each (lambda (job)
+                            (apply process
+                                   (assq-ref job 'id)
+                                   (assq-ref job 'args)))
+                          (filter
+                           (lambda (job-details)
+                             (member (assq-ref job-details 'id)
+                                     jobs-to-start))
+                           jobs))
+                (loop (append running-job-ids
+                              jobs-to-start))))
+             (('job-finished id)
+              ;; Maybe not very efficient, but should work
+              (signal-reusable-condition! condition)
+              (log-msg (build-coordinator-logger build-coordinator)
+                       'DEBUG type
+                       " background job " id
+                       " finished successfully")
+              (loop (delete id running-job-ids)))))))
+
+      condition))
+
+  `((build-success . ,(start-job-fibers
+                       'build-success
+                       (lambda (build-id)
+                         (datastore-update-unprocessed-builds-for-build-success
+                          (build-coordinator-datastore build-coordinator)
+                          build-id))))))

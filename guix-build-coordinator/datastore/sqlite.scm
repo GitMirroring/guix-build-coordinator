@@ -104,7 +104,10 @@
             datastore-update-agent-requested-systems
             datastore-fetch-build-to-allocate
             datastore-check-if-derivation-conflicts?
-            datastore-insert-to-allocated-builds))
+            datastore-insert-to-allocated-builds
+            datastore-insert-background-job
+            datastore-delete-background-job
+            datastore-select-background-jobs))
 
 (define-class <sqlite-datastore> (<abstract-datastore>)
   database-file
@@ -1893,13 +1896,11 @@ LIMIT 1"
         (#f #t)
         (#(1) #f))))
 
-  (call-with-writer-thread/delay-logging
-   datastore
-   (lambda (db)
-     (let ((builds-statement
-            (sqlite-prepare
-             db
-             "
+  (define (all-build-ids db)
+    (let ((statement
+           (sqlite-prepare
+            db
+            "
 SELECT DISTINCT unprocessed_builds.id
 FROM builds
 INNER JOIN derivation_outputs
@@ -1915,32 +1916,51 @@ INNER JOIN unprocessed_builds_with_derived_priorities
   ON unprocessed_builds_with_derived_priorities.build_id = unprocessed_builds.id
  AND unprocessed_builds_with_derived_priorities.all_inputs_built = 0
 WHERE builds.id = :build_id"
-             #:cache? #t))
+            #:cache? #t)))
 
-           (update-statement
-            (sqlite-prepare
-             db
-             "
+      (sqlite-bind-arguments
+       statement
+       #:build_id (db-find-build-id db build-uuid))
+
+      (let ((result
+             (sqlite-fold
+              (lambda (row result)
+                (match row
+                  (#(build-id)
+                   (if (all-inputs-built? db build-id)
+                       (cons build-id result)
+                       result))))
+              '()
+              statement)))
+        (sqlite-reset statement)
+
+        result)))
+
+  (let ((build-ids
+         (call-with-thread
+          (slot-ref datastore 'reader-thread-pool)
+          (lambda (db)
+            (all-build-ids db)))))
+    (call-with-writer-thread/delay-logging
+     datastore
+     (lambda (db)
+       (let ((statement
+              (sqlite-prepare
+               db
+               "
 UPDATE unprocessed_builds_with_derived_priorities
 SET all_inputs_built = 1
 WHERE build_id = :build_id"
-             #:cache? #t)))
+               #:cache? #t)))
 
-       (sqlite-bind-arguments builds-statement
-                              #:build_id (db-find-build-id db build-uuid))
+         (for-each
+          (lambda (build-id)
+            (sqlite-bind-arguments statement
+                                   #:build_id build-id)
+            (sqlite-step-and-reset statement))
+          build-ids)
 
-       (sqlite-fold
-        (lambda (row result)
-          (match row
-            (#(build-id)
-             (when (all-inputs-built? db build-id)
-               (sqlite-bind-arguments update-statement
-                                      #:build_id build-id)
-               (sqlite-step-and-reset update-statement))))
-          #f)
-        #f
-        builds-statement)
-       (sqlite-reset builds-statement)))))
+         #t)))))
 
 (define-method (datastore-remove-build-allocation
                 (datastore <sqlite-datastore>)
@@ -4461,3 +4481,86 @@ VALUES (:agent_id, :password)"
      #:password password)
 
     (sqlite-step-and-reset statement)))
+
+(define-method (datastore-insert-background-job
+                (datastore <sqlite-datastore>)
+                type
+                args)
+  (call-with-writer-thread
+   datastore
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+INSERT INTO background_jobs_queue (type, args)
+VALUES (:type, :args)
+RETURNING id"
+             #:cache? #t)))
+
+       (sqlite-bind-arguments
+        statement
+        #:type (symbol->string type)
+        #:args (call-with-output-string
+                 (lambda (port)
+                   (write args port))))
+
+       (match (sqlite-step-and-reset statement)
+         (#(id) id))))))
+
+(define-method (datastore-delete-background-job
+                (datastore <sqlite-datastore>)
+                id)
+  (call-with-writer-thread
+   datastore
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+DELETE FROM background_jobs_queue WHERE id = :id"
+             #:cache? #t)))
+
+       (sqlite-bind-arguments
+        statement
+        #:id id)
+
+       (sqlite-step-and-reset statement))
+     #t)
+   #:priority? #t))
+
+(define-method (datastore-select-background-jobs
+                (datastore <sqlite-datastore>)
+                .
+                args)
+  (apply
+   (lambda* (type #:key (limit 1))
+     (call-with-thread
+      (slot-ref datastore 'reader-thread-pool)
+      (lambda (db)
+        (let ((statement
+               (sqlite-prepare
+                db
+                "
+SELECT id, args
+FROM background_jobs_queue
+WHERE type = :type
+ORDER BY id ASC
+LIMIT :limit"
+                #:cache? #t)))
+
+          (sqlite-bind-arguments
+           statement
+           #:type (symbol->string type)
+           #:limit limit)
+
+          (let ((result
+                 (sqlite-map
+                  (match-lambda
+                    (#(id args)
+                     `((id . ,id)
+                       (args . ,(call-with-input-string args read)))))
+                  statement)))
+            (sqlite-reset statement)
+            result)))))
+   args))
