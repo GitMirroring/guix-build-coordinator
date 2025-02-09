@@ -2008,7 +2008,7 @@
                (build-coordinator-metrics-registry build-coordinator)
                "coordinator_background_job_duration_seconds"
                (lambda ()
-                 (apply proc args))
+                 (call-with-delay-logging proc #:args args))
                #:labels '(job)
                #:label-values `((job . ,type))
                #:buckets %background-job-duration-histogram-buckets))
