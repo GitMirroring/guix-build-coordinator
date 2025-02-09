@@ -2110,4 +2110,5 @@
                        (lambda (build-id)
                          (datastore-update-unprocessed-builds-for-build-success
                           (build-coordinator-datastore build-coordinator)
-                          build-id))))))
+                          build-id))
+                       #:parallelism 8))))
