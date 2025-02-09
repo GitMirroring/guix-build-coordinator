@@ -2111,4 +2111,4 @@
                          (datastore-update-unprocessed-builds-for-build-success
                           (build-coordinator-datastore build-coordinator)
                           build-id))
-                       #:parallelism 8))))
+                       #:parallelism 24))))
