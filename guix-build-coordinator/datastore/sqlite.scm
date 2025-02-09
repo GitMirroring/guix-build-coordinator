@@ -425,7 +425,7 @@ PRAGMA optimize;")
         (background-jobs-inserted-total
          (make-counter-metric registry
                               "coordinator_background_job_inserted_total"
-                              #:labels '(job))))
+                              #:labels '(name))))
 
     (fibers-let ((setup-failure-counts
                   (with-time-logging "counting setup failures"
@@ -447,7 +447,7 @@ PRAGMA optimize;")
                   ((type . count)
                    (metric-increment background-jobs-inserted-total
                                      #:by count
-                                     #:label-values `((job . ,type)))))
+                                     #:label-values `((name . ,type)))))
                 background-job-counts)))
   #t)
 

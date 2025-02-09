@@ -2009,15 +2009,15 @@
                "coordinator_background_job_duration_seconds"
                (lambda ()
                  (call-with-delay-logging proc #:args args))
-               #:labels '(job)
-               #:label-values `((job . ,type))
+               #:labels '(name)
+               #:label-values `((name . ,type))
                #:buckets %background-job-duration-histogram-buckets))
             #:parallelism parallelism))
           (job-exception-counter-metric
            (make-counter-metric
             (build-coordinator-metrics-registry build-coordinator)
             "coordinator_background_job_failures_total"
-            #:labels '(job))))
+            #:labels '(name))))
 
       (define (process id . args)
         (spawn-fiber
@@ -2047,7 +2047,7 @@
                                   (list 'job-finished id)))
                    (begin
                      (metric-increment job-exception-counter-metric
-                                       #:label-values `((job . ,type)))
+                                       #:label-values `((name . ,type)))
                      (sleep 30)
                      (loop (+ 1 retry)))))))))
 
