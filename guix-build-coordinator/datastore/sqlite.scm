@@ -1923,7 +1923,7 @@ LIMIT 1"
            (sqlite-prepare
             db
             "
-SELECT DISTINCT unprocessed_builds.id
+SELECT input_builds.id
 FROM builds
 INNER JOIN derivation_outputs
   ON builds.derivation_id = derivation_outputs.derivation_id
@@ -1931,12 +1931,10 @@ INNER JOIN derivation_outputs AS all_derivation_outputs
   ON all_derivation_outputs.output_id = derivation_outputs.output_id
 INNER JOIN derivation_inputs
   ON derivation_inputs.derivation_output_id = all_derivation_outputs.id
-INNER JOIN builds AS unprocessed_builds
-  ON unprocessed_builds.processed = 0
- AND unprocessed_builds.derivation_id = derivation_inputs.derivation_id
-INNER JOIN unprocessed_builds_with_derived_priorities
-  ON unprocessed_builds_with_derived_priorities.build_id = unprocessed_builds.id
- AND unprocessed_builds_with_derived_priorities.all_inputs_built = 0
+INNER JOIN builds AS input_builds
+  ON input_builds.processed = 0
+ AND input_builds.canceled = 0
+ AND input_builds.derivation_id = derivation_inputs.derivation_id
 WHERE builds.id = :build_id"
             #:cache? #t)))
 
