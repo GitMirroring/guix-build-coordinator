@@ -109,6 +109,9 @@
             datastore-delete-background-job
             datastore-select-background-jobs))
 
+(define %transaction-duration-histogram-buckets
+  (list 0.1 0.25 0.5 1 2.5 5 10 15 30 45 60 120 240 (inf)))
+
 (define-class <sqlite-datastore> (<abstract-datastore>)
   database-file
   reader-thread-pool
@@ -177,7 +180,9 @@
             #:delay-logger (let ((delay-metric
                                   (make-histogram-metric
                                    metrics-registry
-                                   "datastore_write_delay_seconds")))
+                                   "datastore_write_delay_seconds"
+                                   #:buckets
+                                   %transaction-duration-histogram-buckets)))
                              (lambda (seconds-delayed proc)
                                (metric-observe delay-metric
                                                ;; TODO exact->inexact to work around
@@ -241,7 +246,9 @@
             #:delay-logger (let ((delay-metric
                                   (make-histogram-metric
                                    metrics-registry
-                                   "datastore_read_delay_seconds")))
+                                   "datastore_read_delay_seconds"
+                                   #:buckets
+                                   %transaction-duration-histogram-buckets)))
                              (lambda (seconds-delayed proc)
                                (metric-observe delay-metric
                                                ;; TODO exact->inexact to work around
@@ -557,7 +564,7 @@ PRAGMA optimize;")
                                           (immediate? (not readonly?))
                                           duration-metric-name
                                           (duration-metric-buckets
-                                           %default-histogram-buckets))
+                                           %transaction-duration-histogram-buckets))
   (define (run-proc-within-transaction db)
     (define (attempt-begin)
       (with-exception-handler
