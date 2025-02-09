@@ -139,7 +139,8 @@
   (let ((db (db-open database-file)))
     (sqlite-exec db "PRAGMA journal_mode=WAL;")
     (sqlite-exec db "PRAGMA optimize;")
-    (sqlite-exec db "PRAGMA wal_checkpoint(TRUNCATE);")
+    (with-time-logging "truncating the WAL"
+      (sqlite-exec db "PRAGMA wal_checkpoint(TRUNCATE);"))
     (sqlite-close db))
 
   (let ((datastore (make <sqlite-datastore>)))
