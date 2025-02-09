@@ -4531,7 +4531,8 @@ RETURNING id"
           (metric-increment
            (metrics-registry-fetch-metric
             (slot-ref datastore 'metrics-registry)
-            "coordinator_background_job_inserted_total"))
+            "coordinator_background_job_inserted_total")
+           #:label-values `((name . ,type)))
 
           id))))))
 
