@@ -114,7 +114,8 @@
   (%make-reusable-condition (make-atomic-box #f)
                             (make-channel)))
 
-(define (signal-reusable-condition! reusable-condition)
+(define* (signal-reusable-condition! reusable-condition
+                                     #:optional (scheduler (current-scheduler)))
   (match (atomic-box-compare-and-swap!
           (reusable-condition-atomic-box reusable-condition)
           #f
@@ -123,7 +124,8 @@
      (spawn-fiber
       (lambda ()
         (put-message (reusable-condition-channel reusable-condition)
-                     #t)))
+                     #t))
+      scheduler)
      #t)
     (#t #f)))
 

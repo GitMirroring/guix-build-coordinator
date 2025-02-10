@@ -1046,7 +1046,9 @@
             ((condition-variable? condvar)
              (signal-condition-variable condvar))
             ((reusable-condition? condvar)
-             (signal-reusable-condition! condvar))
+             (signal-reusable-condition!
+              condvar
+              (build-coordinator-scheduler build-coordinator)))
             (else
              (error
               (simple-format #f "unrecognised condvar ~A"
