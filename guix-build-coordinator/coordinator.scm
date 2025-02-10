@@ -546,6 +546,9 @@
                  (iota (length schedulers))
                  schedulers))
 
+              (set-build-coordinator-scheduler! build-coordinator
+                                                (current-scheduler))
+
               (log-msg (build-coordinator-logger build-coordinator)
                        'INFO
                        "initialising metrics")
@@ -569,9 +572,6 @@
               (spawn-fiber-to-watch-for-deferred-builds build-coordinator)
 
               (spawn-build-allocation-plan-management-fiber build-coordinator)
-
-              (set-build-coordinator-scheduler! build-coordinator
-                                                (current-scheduler))
 
               (let ((events-channel
                      get-state-id
