@@ -454,6 +454,16 @@
       (setrlimit 'core #f #f))
     #:unwind? #t)
 
+  (let ((core-file
+         (string-append (getcwd) "/core"))
+        (metric
+         (make-gauge-metric (build-coordinator-metrics-registry
+                             build-coordinator)
+                            "core_dump_file_last_modified_seconds")))
+    (when (file-exists? core-file)
+      (metric-set metric
+                  (stat:mtime (stat core-file)))))
+
   (with-exception-handler
       (lambda (exn)
         (simple-format #t "failed increasing open file limit: ~A\n" exn))
