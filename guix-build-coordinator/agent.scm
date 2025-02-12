@@ -883,7 +883,13 @@ but the guix-daemon claims it's unavailable"
                 (simple-format/safe (current-error-port)
                                     "exception when performing build: ~A\n"
                                     exn)
-                (backtrace))
+                (let* ((stack (make-stack #t))
+                       (backtrace
+                        (call-with-output-string
+                          (lambda (port)
+                            (display-backtrace stack port)
+                            (newline port)))))
+                  (display/safe backtrace)))
               (raise-exception exn))
           (lambda ()
             (build-things store (list (derivation-file-name derivation)))
