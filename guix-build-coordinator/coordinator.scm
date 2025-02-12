@@ -1532,7 +1532,9 @@
            ;; TODO This should be done in knots
            (call-with-default-io-waiters
             (lambda ()
-              (make-thread-pool thread-count))))
+              (make-thread-pool
+               thread-count
+               #:name (simple-format #f "~A" event-name)))))
           (reusable-condition
            (make-reusable-condition))
           (coordination-channel
