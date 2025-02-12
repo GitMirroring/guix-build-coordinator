@@ -81,7 +81,7 @@
                    max-1min-load-average
                    timestamp-log-output?)
   (define lgr (make <logger>))
-  (define port-log (make <port-log>
+  (define port-log (make <custom-port-log>
                      #:port (current-output-port)
                      #:formatter
                      ;; In guile-lib v0.2.8 onwards, the formatter is
@@ -100,13 +100,13 @@
          (let ((directory (dirname metrics-file)))
            (or (file-exists? directory)
                (begin
-                 (simple-format (current-error-port)
-                                "skipping writing metrics as ~A does not exist\n"
-                                directory)
+                 (simple-format/safe (current-error-port)
+                                     "skipping writing metrics as ~A does not exist\n"
+                                     directory)
                  #f)))
          (with-exception-handler
              (lambda (exn)
-               (simple-format
+               (simple-format/safe
                 (current-error-port)
                 "skipping writing metrics, encountered exception ~A\n"
                 exn)
@@ -382,9 +382,16 @@
           list-jobs
           (create-work-queue current-max-builds
                              (lambda (build)
-                               (process-job build
-                                            perform-post-build-actions
-                                            uploads-updater))
+                               ;; This poorly handles cases where the
+                               ;; connection to the daemon fails, or other
+                               ;; errors occur
+                               (retry-on-error
+                                (lambda ()
+                                  (process-job build
+                                               perform-post-build-actions
+                                               uploads-updater))
+                                #:times 3
+                                #:delay 10))
                              #:thread-start-delay
                              (make-time
                               time-duration
@@ -400,48 +407,47 @@
                               20)
                              #:name "job")))
     (define (display-info)
-      (display
-       (simple-format
-        #f "current threads: ~A current jobs: ~A\n~A\n"
-        (count-threads)
-        (+ (count-jobs) (count-post-build-jobs))
-        (string-append
-         (string-join
-          (map (match-lambda
-                 ((build-details)
-                  (simple-format
-                   #f " - ~A (derived priority: ~A)
+      (simple-format/safe
+       (current-error-port)
+       "current threads: ~A current jobs: ~A\n~A\n"
+       (count-threads)
+       (+ (count-jobs) (count-post-build-jobs))
+       (string-append
+        (string-join
+         (map (match-lambda
+                ((build-details)
+                 (simple-format
+                  #f " - ~A (derived priority: ~A)
      ~A"
-                   (assoc-ref build-details "uuid")
-                   (assoc-ref build-details "derived_priority")
-                   (or
-                    (assoc-ref build-details "derivation_name")
-                    (assoc-ref build-details "derivation-name")))))
-               (list-jobs))
-          "\n")
-         "\n"
-         (string-join
-          (map (match-lambda
-                 ((build-details upload-progress _)
-                  (simple-format
-                   #f " - ~A (derived priority: ~A)
+                  (assoc-ref build-details "uuid")
+                  (assoc-ref build-details "derived_priority")
+                  (or
+                   (assoc-ref build-details "derivation_name")
+                   (assoc-ref build-details "derivation-name")))))
+              (list-jobs))
+         "\n")
+        "\n"
+        (string-join
+         (map (match-lambda
+                ((build-details upload-progress _)
+                 (simple-format
+                  #f " - ~A (derived priority: ~A)
      ~A~A"
-                   (assoc-ref build-details "uuid")
-                   (assoc-ref build-details "derived_priority")
-                   (or
-                    (assoc-ref build-details "derivation_name")
-                    (assoc-ref build-details "derivation-name"))
-                   (if (upload-progress-file upload-progress)
-                       (simple-format
-                        #f "
+                  (assoc-ref build-details "uuid")
+                  (assoc-ref build-details "derived_priority")
+                  (or
+                   (assoc-ref build-details "derivation_name")
+                   (assoc-ref build-details "derivation-name"))
+                  (if (upload-progress-file upload-progress)
+                      (simple-format/safe
+                       #f "
      uploading ~A (~A/~A)"
-                        (upload-progress-file upload-progress)
-                        (upload-progress-bytes-sent upload-progress)
-                        (upload-progress-total-bytes upload-progress))
-                       ""))))
-               (list-post-build-jobs))
-          "\n")))
-       (current-error-port)))
+                       (upload-progress-file upload-progress)
+                       (upload-progress-bytes-sent upload-progress)
+                       (upload-progress-total-bytes upload-progress))
+                      ""))))
+              (list-post-build-jobs))
+         "\n"))))
 
     (let ((details (submit-status coordinator-interface
                                   'idle
@@ -713,8 +719,8 @@ but the guix-daemon claims it's unavailable"
                            (log-msg lgr 'ERROR
                                     "exception when fetching missing paths "
                                     key ": " args)
-                           (display (get-output-string log-port))
-                           (display (newline))
+                           (display/safe (get-output-string log-port))
+                           (display/safe "\n")
                            (close-output-port log-port)))))
                    (for-each (lambda (missing-path)
                                (add-temp-root store missing-path))
@@ -777,7 +783,7 @@ but the guix-daemon claims it's unavailable"
                    (delete-paths store output-file-names)))
                 #t)
               (lambda (key args)
-                (display (get-output-string log-port))
+                (display/safe (get-output-string log-port))
                 (log-msg lgr 'ERROR
                          "delete-outputs: "
                          key args)
@@ -881,9 +887,9 @@ but the guix-daemon claims it's unavailable"
                            (or (= status 1)
                                (= status 100)
                                (= status 101))))
-              (simple-format (current-error-port)
-                             "exception when performing build: ~A ~A\n"
-                             key args)
+              (simple-format/safe (current-error-port)
+                                  "exception when performing build: ~A ~A\n"
+                                  key args)
               (backtrace))))
         #t)
       #:unwind? #t)))

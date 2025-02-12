@@ -16,6 +16,9 @@
   #:use-module (ice-9 binary-ports)
   #:use-module (ice-9 exceptions)
   #:use-module (rnrs bytevectors)
+  #:use-module (oop goops)
+  #:use-module (logging logger)
+  #:use-module (logging port-log)
   #:use-module (web uri)
   #:use-module (web http)
   #:use-module (web client)
@@ -83,7 +86,12 @@
 
             open-socket-for-uri*
 
-            check-locale!))
+            check-locale!
+
+            display/safe
+            simple-format/safe
+
+            <custom-port-log>))
 
 (eval-when (eval load compile)
   (begin
@@ -197,8 +205,8 @@
        (setvbuf port 'block (expt 2 13))
        (with-exception-handler
            (lambda (exp)
-             (simple-format #t "error: ~A ~A: ~A\n"
-                            method (uri-path uri) exp)
+             (simple-format/safe #t "error: ~A ~A: ~A\n"
+                                 method (uri-path uri) exp)
              (close-port port)
              (raise-exception exp))
          (lambda ()
@@ -272,7 +280,7 @@
                    (when (file-exists? cache-file)
                      (with-exception-handler
                          (lambda (exn)
-                           (simple-format
+                           (simple-format/safe
                             (current-error-port)
                             "error: when deleting substitute cache file: ~A\n"
                             exn))
@@ -296,14 +304,14 @@
                                  '()
                                  (list substitute-url)))
                            (lambda (key . args)
-                             (simple-format
+                             (simple-format/safe
                               (current-error-port)
                               "exception in has-substiutes-no-cache? (~A) ~A: ~A\n"
                               substitute-url key args)
-                             (display (string-append
-                                       (get-output-string log-port)
-                                       "\n")
-                                      (current-error-port))
+                             (display/safe (string-append
+                                            (get-output-string log-port)
+                                            "\n")
+                                           (current-error-port))
                              (close-output-port log-port)))))
                      substitute-urls)))
     substitute-urls))
@@ -338,7 +346,7 @@
                       (take-right lines 10)
                       lines)))
             (close-output-port log-port)
-            (simple-format
+            (simple-format/safe
              (current-error-port)
              "exception when substituting derivation: ~A:\n  ~A\n"
              exn (string-join last-n-lines "\n"))
@@ -561,7 +569,7 @@ References: ~a~%"
              #:unwind? #t)
       ((#t . return-values)
        (when (> attempt 1)
-         (simple-format
+         (simple-format/safe
           (current-error-port)
           "retry success: ~A\n  on attempt ~A of ~A\n"
           f
@@ -572,7 +580,7 @@ References: ~a~%"
        (if (>= attempt
                (- times 1))
            (begin
-             (simple-format
+             (simple-format/safe
               (current-error-port)
               "error: ~A:\n  ~A,\n  attempt ~A of ~A, last retry in ~A\n"
               f
@@ -583,14 +591,14 @@ References: ~a~%"
              (when error-hook
                (error-hook attempt exn))
              (sleep-impl delay)
-             (simple-format
+             (simple-format/safe
               (current-error-port)
               "running last retry of ~A after ~A failed attempts\n"
               f
               attempt)
              (f))
            (begin
-             (simple-format
+             (simple-format/safe
               (current-error-port)
               "error: ~A:\n  ~A,\n  attempt ~A of ~A, retrying in ~A\n"
               f
@@ -818,15 +826,16 @@ References: ~a~%"
     (define (thread-process-job job-args)
       (with-exception-handler
           (lambda (exn)
-            (simple-format (current-error-port)
-                           "~A work queue, job raised exception ~A: ~A\n"
-                           name job-args exn))
+            (simple-format/safe
+             (current-error-port)
+             "~A work queue, job raised exception ~A: ~A\n"
+             name job-args exn))
         (lambda ()
           (with-throw-handler #t
             (lambda ()
               (apply proc job-args))
             (lambda (key . args)
-              (simple-format
+              (simple-format/safe
                (current-error-port)
                "~A work queue, exception when handling job: ~A ~A\n"
                name key args)
@@ -836,7 +845,7 @@ References: ~a~%"
                         (lambda (port)
                           (display-backtrace stack port)
                           (newline port)))))
-                (display
+                (display/safe
                  backtrace
                  (current-error-port))))))
         #:unwind? #t))
@@ -1008,24 +1017,16 @@ References: ~a~%"
     (define (thread-process-job job-args)
       (with-exception-handler
           (lambda (exn)
-            (with-exception-handler
-                (lambda _
-                  #f)
-              (lambda ()
-                ;; Logging may raise an exception, so try and just keep going.
-                (display
-                 (simple-format
-                  #f
-                  "~A thread pool, job raised exception ~A: ~A\n"
-                  name job-args exn)
-                 (current-error-port)))
-              #:unwind? #t))
+            (simple-format/safe
+             (current-error-port)
+             "~A thread pool, job raised exception ~A: ~A\n"
+             name job-args exn))
         (lambda ()
           (with-throw-handler #t
             (lambda ()
               (apply proc job-args))
             (lambda (key . args)
-              (simple-format
+              (simple-format/safe
                (current-error-port)
                "~A thread pool, exception when handling job: ~A ~A\n"
                name key args)
@@ -1035,7 +1036,7 @@ References: ~a~%"
                         (lambda (port)
                           (display-backtrace stack port)
                           (newline port)))))
-                (display
+                (display/safe
                  backtrace
                  (current-error-port))))))
         #:unwind? #t))
@@ -1277,22 +1278,18 @@ References: ~a~%"
 (define (check-locale!)
   (with-exception-handler
       (lambda (exn)
-        (display
-         (simple-format
-          #f
-          "exception when calling setlocale: ~A
+        (simple-format/safe
+         (current-error-port)
+         "exception when calling setlocale: ~A
 falling back to en_US.utf8\n"
-          exn)
-         (current-error-port))
+         exn)
 
         (with-exception-handler
             (lambda (exn)
-              (display
-               (simple-format
-                #f
-                "exception when calling setlocale with en_US.utf8: ~A\n"
-                exn)
-               (current-error-port))
+              (simple-format/safe
+               (current-error-port)
+               "exception when calling setlocale with en_US.utf8: ~A\n"
+               exn)
 
               (exit 1))
           (lambda _
@@ -1301,3 +1298,38 @@ falling back to en_US.utf8\n"
     (lambda _
       (setlocale LC_ALL ""))
     #:unwind? #t))
+
+(define* (display/safe obj #:optional (port (current-output-port)))
+  ;; Try to avoid the dreaded conversion to port encoding failed error #62590
+  (put-bytevector
+   port
+   (string->utf8
+    (call-with-output-string
+      (lambda (port)
+        (display obj port)))))
+  (force-output port))
+
+(define (simple-format/safe port s . args)
+  (display/safe
+   (apply simple-format #f s args)
+   (if (eq? #t port)
+       (current-output-port)
+       port)))
+
+(define-class <custom-port-log> (<log-handler>)
+  (port  #:init-value #f   #:accessor port #:init-keyword #:port))
+
+(define-method (emit-log (self <custom-port-log>) str)
+  (when (port self)
+    (put-bytevector (port self)
+                    (string->utf8 str))
+    ;; Even though the port is line buffered, writing to it with
+    ;; put-bytevector doesn't cause the buffer to be flushed.
+    (force-output (port self))))
+
+(define-method (flush-log (self <custom-port-log>))
+  (and=> (port self) force-output))
+
+(define-method (close-log! (self <custom-port-log>))
+  (and=> (port self) close-port)
+  (set! (port self) #f))

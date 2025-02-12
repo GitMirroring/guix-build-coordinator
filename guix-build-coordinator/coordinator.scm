@@ -156,24 +156,6 @@
  (lambda (build-coordinator port)
    (display "#<build-coordinator>" port)))
 
-(define-class <custom-port-log> (<log-handler>)
-  (port  #:init-value #f   #:accessor port #:init-keyword #:port))
-
-(define-method (emit-log (self <custom-port-log>) str)
-  (when (port self)
-    (put-bytevector (port self)
-                    (string->utf8 str))
-    ;; Even though the port is line buffered, writing to it with
-    ;; put-bytevector doesn't cause the buffer to be flushed.
-    (force-output (port self))))
-
-(define-method (flush-log (self <custom-port-log>))
-  (and=> (port self) force-output))
-
-(define-method (close-log! (self <custom-port-log>))
-  (and=> (port self) close-port)
-  (set! (port self) #f))
-
 (define %command-duration-histogram-buckets
   (list 0.1 0.25 0.5 1 2.5 5 10 15 30 45 60 120 240 (inf)))
 

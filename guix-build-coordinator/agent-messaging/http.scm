@@ -74,10 +74,10 @@
                                    password)
   (let* ((gnutls-ver (gnutls-version))
          (guix-ver   %guix-version))
-    (simple-format (current-error-port)
-                   "(gnutls version: ~A, guix version: ~A)\n"
-                   gnutls-ver
-                   guix-ver))
+    (simple-format/safe (current-error-port)
+                        "(gnutls version: ~A, guix version: ~A)\n"
+                        gnutls-ver
+                        guix-ver))
 
   (make <http-agent-interface>
     #:coordinator-uri coordinator-uri
