@@ -706,7 +706,15 @@ but the guix-daemon claims it's unavailable"
                               #:timeout ,(* 60 60)))
 
                      (let ((log-port (open-output-string)))
-                       (with-throw-handler #t
+                       (with-exception-handler
+                           (lambda (exn)
+                             (log-msg lgr 'ERROR
+                                      "exception when fetching missing paths: "
+                                      exn)
+                             (display/safe (get-output-string log-port))
+                             (display/safe "\n")
+                             (close-output-port log-port)
+                             (raise-exception exn))
                          (lambda ()
                            (with-port-timeouts
                             (lambda ()
@@ -714,14 +722,7 @@ but the guix-daemon claims it's unavailable"
                                   ((current-build-output-port log-port))
                                 (build-things fetch-substitute-store
                                               missing-paths)))
-                            #:timeout (* 60 10)))
-                         (lambda (key . args)
-                           (log-msg lgr 'ERROR
-                                    "exception when fetching missing paths "
-                                    key ": " args)
-                           (display/safe (get-output-string log-port))
-                           (display/safe "\n")
-                           (close-output-port log-port)))))
+                            #:timeout (* 60 10))))))
                    (for-each (lambda (missing-path)
                                (add-temp-root store missing-path))
                              missing-paths))
@@ -872,25 +873,24 @@ but the guix-daemon claims it's unavailable"
                 (raise-exception exn)))
           #f)
       (lambda ()
-        (with-throw-handler #t
+        (with-exception-handler
+            (lambda (exn)
+              (unless (and (store-protocol-error? exn)
+                           (let ((status (store-protocol-error-status exn)))
+                             (or (= status 1)
+                                 (= status 100)
+                                 (= status 101))))
+                (simple-format/safe (current-error-port)
+                                    "exception when performing build: ~A\n"
+                                    exn)
+                (backtrace))
+              (raise-exception exn))
           (lambda ()
             (build-things store (list (derivation-file-name derivation)))
             (for-each (lambda (output)
                         (add-temp-root store output))
                       (map derivation-output-path
-                           (map cdr (derivation-outputs derivation)))))
-          (lambda (key . args)
-            (unless (and (eq? key '%exception)
-                         (store-protocol-error? (car args))
-                         (let ((status (store-protocol-error-status
-                                        (car args))))
-                           (or (= status 1)
-                               (= status 100)
-                               (= status 101))))
-              (simple-format/safe (current-error-port)
-                                  "exception when performing build: ~A ~A\n"
-                                  key args)
-              (backtrace))))
+                           (map cdr (derivation-outputs derivation))))))
         #t)
       #:unwind? #t)))
 
