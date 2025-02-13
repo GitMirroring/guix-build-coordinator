@@ -459,11 +459,6 @@
    (lambda (scheduler port)
      (display "#<scheduler>" port)))
 
-  (when pid-file
-    (call-with-output-file pid-file
-      (lambda (port)
-        (simple-format port "~A\n" (getpid)))))
-
   (when update-datastore?
     (datastore-update (build-coordinator-datastore build-coordinator)))
 
@@ -597,6 +592,11 @@
                (uri-port client-communication-uri)
                build-coordinator
                utility-thread-pool)
+
+              (when pid-file
+                (call-with-output-file pid-file
+                  (lambda (port)
+                    (simple-format port "~A\n" (getpid)))))
 
               ;; Guile seems to just stop listening on ports, so try to
               ;; monitor that internally and just quit if it happens
