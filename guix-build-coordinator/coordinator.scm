@@ -203,7 +203,15 @@
 
                         #f)
                     (lambda ()
-                      (with-throw-handler #t
+                      (with-exception-handler
+                          (lambda (exn)
+                            (if (and
+                                 (exception-with-origin? exn)
+                                 (string=? (exception-origin exn)
+                                           "fport_write"))
+                                #f
+                                (backtrace))
+                            (raise-exception exn))
                         (lambda ()
                           (match (atomic-box-ref
                                   current-state-id-and-event-buffer-index-box)
@@ -227,16 +235,7 @@
                                 (iota event-count-to-send
                                       (+ 1 last-sent-state-id))))
 
-                             current-state-id)))
-                        (lambda (key . args)
-                          (if (and
-                               (eq? key 'system-error)
-                               (match args
-                                 (("fport_write" "~A" ("Broken pipe") rest ...)
-                                  #t)
-                                 (_ #f)))
-                              #f
-                              (backtrace)))))
+                             current-state-id)))))
                     #:unwind? #t)))
 
              (unless (eq? #f new-state-id)
@@ -1114,17 +1113,17 @@
                  (metric-increment failure-counter-metric)
                  (atomic-box-set! allocation-needed #t))
              (lambda ()
-               (with-throw-handler #t
+               (with-exception-handler
+                   (lambda (exn)
+                     (simple-format
+                      (current-error-port)
+                      "error in build allocator thread: ~A\n"
+                      exn)
+                     (backtrace)
+                     (raise-exception exn))
                  (lambda ()
                    (update-build-allocation-plan build-coordinator)
-                   (metric-increment success-counter-metric))
-                 (lambda (key . args)
-                   (simple-format
-                    (current-error-port)
-                    "error in build allocator thread: ~A ~A\n"
-                    key
-                    args)
-                   (backtrace))))
+                   (metric-increment success-counter-metric))))
              #:unwind? #t))
          #:buckets ((@@ (prometheus) exponential-histogram-buckets) ; TODO
                     #:start 1
@@ -1177,7 +1176,10 @@
                             "exception in allocation plan fiber: ~A\n"
                             exn))
          (lambda ()
-           (with-throw-handler #t
+           (with-exception-handler
+               (lambda (exn)
+                 (backtrace)
+                 (raise-exception exn))
              (lambda ()
                (match (get-message (build-coordinator-allocator-channel coordinator))
                  (('stats reply)
@@ -1220,9 +1222,7 @@
 
                   (update-build-allocation-plan-metrics!)
 
-                  (put-message reply #t))))
-             (lambda _
-               (backtrace))))
+                  (put-message reply #t))))))
          #:unwind? #t)))))
 
 (define (build-coordinator-allocation-plan-stats coordinator)
@@ -1492,20 +1492,21 @@
                       #:unwind? #t)
                     (sleep 10))
                 (lambda ()
-                  (with-throw-handler #t
+                  (with-exception-handler
+                      (lambda (exn)
+                        (log-msg
+                         (build-coordinator-logger build-coordinator)
+                         'CRITICAL
+                         "error in " event-name " hook processing thread: " exn)
+                        (backtrace)
+                        (raise-exception exn))
                     (lambda ()
                       (while #t
                         (match (datastore-list-unprocessed-hook-events datastore event-name 1)
                           (()
                            (wait-condition-variable condvar mtx))
                           (((id event arguments))
-                           (process-event id event arguments handler)))))
-                    (lambda (key . args)
-                      (log-msg
-                       (build-coordinator-logger build-coordinator)
-                       'CRITICAL
-                       "error in " event-name " hook processing thread: " key " " args)
-                      (backtrace))))
+                           (process-event id event arguments handler)))))))
                 #:unwind? #t))))))
       condvar))
 
@@ -1700,7 +1701,10 @@
                                   "build-submit-outputs hook raised exception: "
                                   exn))
                      (lambda ()
-                       (with-throw-handler #t
+                       (with-exception-handler
+                           (lambda (exn)
+                             (backtrace)
+                             (raise-exception exn))
                          (lambda ()
                            (let ((hook-result
                                   (call-with-delay-logging
@@ -1716,9 +1720,7 @@
                                     'CRITICAL
                                     "build-submit-outputs hook returned non boolean: "
                                     hook-result)
-                                   #t))))
-                         (lambda (key . args)
-                           (backtrace))))
+                                   #t))))))
                      #:unwind? #t))
 
                  `(,@build
@@ -1743,7 +1745,10 @@
                    "build-submit-outputs hook raised exception: "
                    exn))
       (lambda ()
-        (with-throw-handler #t
+        (with-exception-handler
+            (lambda (exn)
+              (backtrace)
+              (raise-exception exn))
           (lambda ()
             (let ((hook-result
                    (call-with-delay-logging
@@ -1759,9 +1764,7 @@
                      'CRITICAL
                      "build-submit-outputs hook returned non boolean: "
                      hook-result)
-                    #t))))
-          (lambda (key . args)
-            (backtrace))))
+                    #t))))))
       #:unwind? #t))
 
   (let ((agent (datastore-find-agent datastore agent-id))

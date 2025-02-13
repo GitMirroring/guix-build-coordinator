@@ -292,7 +292,18 @@
   (let ((substitute-urls
          (append-map (lambda (substitute-url)
                        (let ((log-port (open-output-string)))
-                         (with-throw-handler #t
+                         (with-exception-handler
+                             (lambda (exn)
+                               (simple-format/safe
+                                (current-error-port)
+                                "exception in has-substiutes-no-cache? (~A): ~A\n"
+                                substitute-url exn)
+                               (display/safe (string-append
+                                              (get-output-string log-port)
+                                              "\n")
+                                             (current-error-port))
+                               (close-output-port log-port)
+                               (raise-exception exn))
                            (lambda ()
                              (if (null?
                                   ;; I doubt the caching is thread safe, so
@@ -302,17 +313,7 @@
                                      (lookup-narinfos substitute-url
                                                       (list file)))))
                                  '()
-                                 (list substitute-url)))
-                           (lambda (key . args)
-                             (simple-format/safe
-                              (current-error-port)
-                              "exception in has-substiutes-no-cache? (~A) ~A: ~A\n"
-                              substitute-url key args)
-                             (display/safe (string-append
-                                            (get-output-string log-port)
-                                            "\n")
-                                           (current-error-port))
-                             (close-output-port log-port)))))
+                                 (list substitute-url))))))
                      substitute-urls)))
     substitute-urls))
 
@@ -831,23 +832,24 @@ References: ~a~%"
              "~A work queue, job raised exception ~A: ~A\n"
              name job-args exn))
         (lambda ()
-          (with-throw-handler #t
+          (with-exception-handler
+              (lambda (exn)
+                (simple-format/safe
+                 (current-error-port)
+                 "~A work queue, exception when handling job: ~A\n"
+                 name exn)
+                (let* ((stack (make-stack #t 3))
+                       (backtrace
+                        (call-with-output-string
+                          (lambda (port)
+                            (display-backtrace stack port)
+                            (newline port)))))
+                  (display/safe
+                   backtrace
+                   (current-error-port)))
+                (raise-exception exn))
             (lambda ()
-              (apply proc job-args))
-            (lambda (key . args)
-              (simple-format/safe
-               (current-error-port)
-               "~A work queue, exception when handling job: ~A ~A\n"
-               name key args)
-              (let* ((stack (make-stack #t 3))
-                     (backtrace
-                      (call-with-output-string
-                        (lambda (port)
-                          (display-backtrace stack port)
-                          (newline port)))))
-                (display/safe
-                 backtrace
-                 (current-error-port))))))
+              (apply proc job-args))))
         #:unwind? #t))
 
     (define (start-thread thread-index)
@@ -1022,14 +1024,12 @@ References: ~a~%"
              "~A thread pool, job raised exception ~A: ~A\n"
              name job-args exn))
         (lambda ()
-          (with-throw-handler #t
-            (lambda ()
-              (apply proc job-args))
-            (lambda (key . args)
+          (with-exception-handler
+            (lambda (exn)
               (simple-format/safe
                (current-error-port)
-               "~A thread pool, exception when handling job: ~A ~A\n"
-               name key args)
+               "~A thread pool, exception when handling job: ~A\n"
+               name exn)
               (let* ((stack (make-stack #t 3))
                      (backtrace
                       (call-with-output-string
@@ -1038,7 +1038,10 @@ References: ~a~%"
                           (newline port)))))
                 (display/safe
                  backtrace
-                 (current-error-port))))))
+                 (current-error-port)))
+              (raise-exception exn))
+            (lambda ()
+              (apply proc job-args))))
         #:unwind? #t))
 
     (define (start-thread thread-index)

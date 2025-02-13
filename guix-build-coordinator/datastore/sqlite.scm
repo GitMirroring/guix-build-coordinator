@@ -623,15 +623,14 @@ PRAGMA optimize;")
           (lambda ()
             (call-with-values
                 (lambda ()
-                  (with-throw-handler #t
+                  (with-exception-handler
+                      (lambda (exn)
+                        (unless (transaction-rollback-exception? exn)
+                          (backtrace))
+                        (raise-exception exn))
                     (lambda ()
                       (parameterize ((%current-transaction-proc proc))
-                        (call-with-delay-logging proc #:args (list db))))
-                    (lambda (key . args)
-                      (unless (and (eq? key '%exception)
-                                   (transaction-rollback-exception?
-                                    (car args)))
-                        (backtrace)))))
+                        (call-with-delay-logging proc #:args (list db))))))
               (lambda vals
                 (let loop ((success? (attempt-commit)))
                   (if success?
@@ -2445,6 +2444,8 @@ WHERE uuid = :uuid"
                  "
 SELECT id FROM tags WHERE key = :key AND value = :value"
                  #:cache? #t))
+               ;; TODO Don't do this, because the number of tags might be too
+               ;; large
                (key-statement
                 (sqlite-prepare
                  db

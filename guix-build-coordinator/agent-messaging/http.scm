@@ -422,10 +422,11 @@
               (lambda (uploaded-bytes)
                 (= uploaded-bytes file-size)))
        (retry-on-error (lambda ()
-                         (with-throw-handler #t
-                           perform-upload
-                           (lambda _
-                             (backtrace))))
+                         (with-exception-handler
+                             (lambda (exn)
+                               (backtrace)
+                               (raise-exception exn))
+                           perform-upload))
                        #:times 100
                        #:delay 60
                        #:error-hook

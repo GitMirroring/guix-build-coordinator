@@ -1021,20 +1021,18 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
            `((error . ,(simple-format #f "~A" exn)))
            #:code 500))))
     (lambda ()
-      (with-throw-handler #t
-        controller-thunk
-        (lambda (key . args)
-          (unless (and (eq? '%exception key)
-                       (or (agent-error? (car args))
-                           (thread-pool-timeout-error? (car args))
-                           (chunked-input-ended-prematurely-error? (car args))))
+      (with-exception-handler
+        (lambda (exn)
+          (unless (or (agent-error? exn)
+                      (thread-pool-timeout-error? exn)
+                      (chunked-input-ended-prematurely-error? exn))
             (match method-and-path-components
               ((method path-components ...)
                (simple-format
                 (current-error-port)
-                "error: when processing: /~A ~A\n  ~A ~A\n"
+                "error: when processing: /~A ~A\n  ~A\n"
                 method (string-join path-components "/")
-                key args)))
+                exn)))
 
             (let* ((stack (make-stack #t 4))
                    (backtrace
@@ -1046,5 +1044,7 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
                         (newline port)))))
               (display
                backtrace
-               (current-error-port)))))))
+               (current-error-port))))
+          (raise-exception exn))
+        controller-thunk))
     #:unwind? #t))

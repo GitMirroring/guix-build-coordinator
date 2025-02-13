@@ -520,7 +520,10 @@
                              ": " exn)
                             (raise-exception exn))
                         (lambda ()
-                          (with-throw-handler #t
+                          (with-exception-handler
+                              (lambda (exn)
+                                (backtrace)
+                                (raise-exception exn))
                             (lambda ()
                               (retry-on-error
                                (lambda ()
@@ -529,9 +532,7 @@
                                #:delay 3
                                #:error-hook
                                (lambda _
-                                 (metric-increment read-drv-error-count-metric))))
-                            (lambda args
-                              (backtrace))))
+                                 (metric-increment read-drv-error-count-metric))))))
                         #:unwind? #t))
                    ,@(let ((priority (assoc-ref body "priority")))
                        (if priority
@@ -678,20 +679,18 @@
            `((error . 500))
            #:code 500))))
     (lambda ()
-      (with-throw-handler #t
-        controller-thunk
-        (lambda (key . args)
-          (unless (and (eq? '%exception key)
-                       (or
-                        (thread-pool-timeout-error? (car args))
-                        (client-error? (car args))))
+      (with-exception-handler
+        (lambda (exn)
+          (unless (or
+                   (thread-pool-timeout-error? exn)
+                   (client-error? exn))
             (match method-and-path-components
               ((method path-components ...)
                (simple-format
                 (current-error-port)
-                "error: when processing client request: /~A ~A\n  ~A ~A\n"
+                "error: when processing client request: /~A ~A\n  ~A\n"
                 method (string-join path-components "/")
-                key args)))
+                exn)))
 
             (let* ((stack (make-stack #t 4))
                    (backtrace
@@ -703,7 +702,9 @@
                         (newline port)))))
               (display
                backtrace
-               (current-error-port)))))))
+               (current-error-port))))
+          (raise-exception exn))
+        controller-thunk))
     #:unwind? #t))
 
 (define* (render-json json #:key (extra-headers '())
