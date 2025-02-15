@@ -32,6 +32,7 @@
   #:use-module (ice-9 match)
   #:use-module (ice-9 rdelim)
   #:use-module (ice-9 binary-ports)
+  #:use-module (ice-9 suspendable-ports)
   #:use-module (ice-9 format)
   #:use-module (ice-9 atomic)
   #:use-module (ice-9 control)
@@ -480,6 +481,8 @@
                                   (client-communication-uri %default-client-uri)
                                   secret-key-base
                                   (parallel-hooks '()))
+  (install-suspendable-ports!)
+
   (with-fluids ((%file-port-name-canonicalization 'none))
     (perform-coordinator-service-startup
      build-coordinator

@@ -58,8 +58,6 @@
              (guix-build-coordinator build-allocator)
              (guix-build-coordinator client-communication))
 
-(install-suspendable-ports!)
-
 ;; TODO Work around this causing problems with backtraces
 ;; https://github.com/wingo/fibers/issues/76
 (set-record-type-printer!
