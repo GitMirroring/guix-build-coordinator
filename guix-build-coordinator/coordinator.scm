@@ -60,6 +60,7 @@
   #:use-module (knots thread-pool)
   #:use-module (prometheus)
   #:use-module (guix store)
+  #:use-module (guix progress)
   #:use-module (guix derivations)
   #:use-module (guix build utils)
   #:use-module (guix-build-coordinator utils)
@@ -118,7 +119,9 @@
             build-log-file-location
             handle-build-start-report
             handle-build-result
-            handle-setup-failure-report))
+            handle-setup-failure-report
+
+            build-coordinator-check-and-correct-unprocessed-builds-all-inputs-built))
 
 (define-exception-type &agent-error &error
   make-agent-error
@@ -2216,3 +2219,9 @@
                           (build-coordinator-datastore build-coordinator)
                           build-id))
                        #:parallelism 24))))
+
+(define (build-coordinator-check-and-correct-unprocessed-builds-all-inputs-built
+         build-coordinator)
+  (datastore-check-and-correct-unprocessed-builds-all-inputs-built
+   (build-coordinator-datastore build-coordinator)
+   #:progress-reporter progress-reporter/bar))

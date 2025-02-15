@@ -14,6 +14,7 @@
   #:use-module (knots thread-pool)
   #:use-module (prometheus)
   #:use-module (guix base16)
+  #:use-module (guix progress)
   #:use-module (guix derivations)
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator utils fibers)
@@ -107,7 +108,8 @@
             datastore-insert-to-allocated-builds
             datastore-insert-background-job
             datastore-delete-background-job
-            datastore-select-background-jobs))
+            datastore-select-background-jobs
+            datastore-check-and-correct-unprocessed-builds-all-inputs-built))
 
 (define %transaction-duration-histogram-buckets
   (list 0.1 0.25 0.5 1 2.5 5 10 15 30 45 60 120 240 (inf)))
@@ -4618,3 +4620,95 @@ GROUP BY type"
 
          result)))))
 
+(define-method (datastore-check-and-correct-unprocessed-builds-all-inputs-built
+                (datastore <sqlite-datastore>)
+                .
+                args)
+  (define entries-to-check
+    (call-with-thread
+     (slot-ref datastore 'reader-thread-pool)
+     (lambda (db)
+       (let ((statement
+              (sqlite-prepare
+               db
+               "
+SELECT build_id, builds.derivation_id
+FROM unprocessed_builds_with_derived_priorities
+INNER JOIN builds ON builds.id = build_id
+WHERE all_inputs_built = 0"
+               #:cache? #t)))
+         (let ((result (sqlite-map identity statement)))
+           (sqlite-reset statement)
+           result)))))
+
+  (define (all-inputs-built? derivation-id)
+    (call-with-thread
+     (slot-ref datastore 'reader-thread-pool)
+     (lambda (db)
+       (let ((statement
+              (sqlite-prepare
+               db
+               "
+SELECT 1
+FROM derivation_inputs
+INNER JOIN derivation_outputs
+  ON derivation_inputs.derivation_output_id = derivation_outputs.id
+INNER JOIN unbuilt_outputs
+  ON unbuilt_outputs.output_id = derivation_outputs.output_id
+WHERE derivation_inputs.derivation_id = :derivation_id"
+               #:cache? #t)))
+         (sqlite-bind-arguments
+          statement
+          #:derivation_id derivation-id)
+
+         (match (sqlite-step-and-reset statement)
+           (#(1) #f)
+           (#f #t))))))
+
+  (define (update build-id)
+    (call-with-writer-thread
+     datastore
+     (lambda (db)
+       (let ((statement
+              (sqlite-prepare
+               db
+               "
+UPDATE unprocessed_builds_with_derived_priorities
+SET all_inputs_built = 1
+WHERE build_id = :build_id AND all_inputs_built = 0
+RETURNING 1"
+               #:cache? #t)))
+         (sqlite-bind-arguments
+          statement
+          #:build_id build-id)
+
+         ;; This is to cope with the check not being transactional, so we
+         ;; might go to update a record which has just been changed to have
+         ;; all_inputs_built = 1
+         (match (sqlite-step-and-reset statement)
+           (#(1) #t)
+           (#f #f))))))
+
+  (apply
+   (lambda* (#:key (progress-reporter (const progress-reporter/silent)))
+     (let ((reporter
+            (progress-reporter (length entries-to-check))))
+       (start-progress-reporter! reporter)
+       (let loop ((entries entries-to-check)
+                  (updated-count 0))
+         (if (null? entries)
+             (begin
+               (stop-progress-reporter! reporter)
+               updated-count)
+             (match (car entries)
+               (#(build-id derivation-id)
+                (progress-reporter-report! reporter)
+                (if (all-inputs-built? derivation-id)
+                    (loop (cdr entries)
+                          (+ updated-count
+                             (if (update build-id)
+                                 1
+                                 0)))
+                    (loop (cdr entries)
+                          updated-count))))))))
+   args))

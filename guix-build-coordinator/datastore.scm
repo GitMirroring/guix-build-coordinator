@@ -95,6 +95,7 @@
 (re-export datastore-insert-background-job)
 (re-export datastore-delete-background-job)
 (re-export datastore-select-background-jobs)
+(re-export datastore-check-and-correct-unprocessed-builds-all-inputs-built)
 
 (define* (database-uri->datastore database
                                   #:key
