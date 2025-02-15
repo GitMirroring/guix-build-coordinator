@@ -1308,7 +1308,8 @@
 
 (define* (build-coordinator-list-allocation-plan-builds coordinator
                                                         agent-id
-                                                        #:key limit)
+                                                        #:key limit
+                                                        filter?)
   (define (take* lst i)
     (if (< (length lst) i)
         lst
@@ -1317,31 +1318,51 @@
   (define datastore
     (build-coordinator-datastore coordinator))
 
+  (define (build-data uuid
+                      derivation-name
+                      derived-priority
+                      build-details)
+    `((uuid             . ,uuid)
+      (derivation_name  . ,derivation-name)
+      (system           . ,(datastore-find-build-derivation-system
+                            datastore
+                            uuid))
+      (priority         . ,(assq-ref build-details 'priority))
+      (derived_priority . ,derived-priority)
+      (tags . ,(vector-map
+                (lambda (_ tag)
+                  (match tag
+                    ((key . value)
+                     `((key   . ,key)
+                       (value . ,value)))))
+                (datastore-fetch-build-tags
+                 datastore
+                 uuid)))))
+
   (let ((build-ids
          (build-coordinator-fetch-agent-allocation-plan coordinator
                                                         agent-id)))
     (filter-map
      (lambda (build-id)
-       (match (datastore-fetch-build-to-allocate datastore build-id)
-         (#(uuid derivation_id derivation_name derived_priority)
-          (let ((build-details (datastore-find-build datastore uuid)))
-          `((uuid             . ,uuid)
-            (derivation_name  . ,derivation_name)
-            (system           . ,(datastore-find-build-derivation-system
-                                  datastore
-                                  uuid))
-            (priority         . ,(assq-ref build-details 'priority))
-            (derived_priority . ,derived_priority)
-            (tags . ,(vector-map
-                      (lambda (_ tag)
-                        (match tag
-                          ((key . value)
-                           `((key   . ,key)
-                             (value . ,value)))))
-                      (datastore-fetch-build-tags
-                       datastore
-                       uuid))))))
-         (#f #f)))
+       (if filter?
+           (match (datastore-fetch-build-to-allocate datastore build-id)
+             (#(uuid derivation_id derivation_name derived_priority)
+              (let ((build-details (datastore-find-build datastore uuid)))
+                (build-data uuid
+                            derivation_name
+                            derived_priority
+                            build-details)))
+             (#f #f))
+           (let ((build-details (datastore-find-build datastore build-id))
+                 (unprocessed-builds-entry
+                  (datastore-find-unprocessed-build-entry
+                   datastore
+                   build-id)))
+             (build-data build-id
+                         (assq-ref build-details 'derivation-name)
+                         (assq-ref unprocessed-builds-entry
+                                   'derived-priority)
+                         build-details))))
      (if limit
          (take* build-ids limit)
          build-ids))))
