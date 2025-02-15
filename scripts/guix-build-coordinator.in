@@ -74,6 +74,13 @@
         (option '("update-database") #f #f
                 (lambda (opt name _ result)
                   (alist-cons 'update-database #t result)))
+        (option '("listen-repl") #f #t
+                (lambda (opt name arg result)
+                  (alist-cons 'listen-repl
+                              (if arg
+                                  (string->number arg)
+                                  #t)
+                              (alist-delete 'listen-repl result))))
         (option '("show-error-details") #f #f
                 (lambda (opt name _ result)
                   (alist-cons 'show-error-details #t result)))))
@@ -1101,4 +1108,5 @@ tags:
           #:pid-file (assq-ref opts 'pid-file)
           #:agent-communication-uri (assq-ref opts 'agent-communication)
           #:client-communication-uri (assq-ref opts 'client-communication)
-          #:parallel-hooks (assq-ref opts 'parallel-hooks)))))))
+          #:parallel-hooks (assq-ref opts 'parallel-hooks)
+          #:listen-repl (assoc-ref opts 'listen-repl)))))))

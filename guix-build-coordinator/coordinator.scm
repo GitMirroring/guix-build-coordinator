@@ -39,6 +39,8 @@
   #:use-module (ice-9 threads)
   #:use-module (ice-9 exceptions)
   #:use-module (rnrs bytevectors)
+  #:use-module (system repl server)
+  #:use-module (system repl command)
   #:use-module (system repl debug)
   #:use-module (web uri)
   #:use-module (web http)
@@ -73,6 +75,8 @@
 
             client-error?
             client-error-details
+
+            %build-coordinator
 
             make-build-coordinator
             build-coordinator-datastore
@@ -125,6 +129,9 @@
   make-client-error
   client-error?
   (details client-error-details))
+
+(define %build-coordinator
+  (make-parameter #f))
 
 (define-record-type <build-coordinator>
   (make-build-coordinator-record datastore hooks metrics-registry
@@ -473,6 +480,11 @@
 (define %default-agent-uri (string->uri "http://0.0.0.0:8745"))
 (define %default-client-uri (string->uri "http://127.0.0.1:8746"))
 
+(define %default-repl-server-port
+  ;; Default port to run REPL server on, if --listen-repl is provided
+  ;; but no port is mentioned
+  37146)
+
 (define* (run-coordinator-service build-coordinator
                                   #:key
                                   (update-datastore? #t)
@@ -480,7 +492,8 @@
                                   (agent-communication-uri %default-agent-uri)
                                   (client-communication-uri %default-client-uri)
                                   secret-key-base
-                                  (parallel-hooks '()))
+                                  (parallel-hooks '())
+                                  (listen-repl #t))
   (install-suspendable-ports!)
 
   (with-fluids ((%file-port-name-canonicalization 'none))
@@ -489,6 +502,25 @@
      #:update-datastore? update-datastore?
      #:pid-file pid-file
      #:parallel-hooks parallel-hooks)
+
+    (when listen-repl
+      (parameterize ((%build-coordinator build-coordinator))
+        (cond
+         ((or (eq? #t listen-repl)
+              (number? listen-repl))
+          (format (current-error-port)
+                  "REPL server listening on port ~a~%"
+                  listen-repl)
+          (spawn-server (make-tcp-server-socket
+                         #:port
+                         (if (eq? #t listen-repl)
+                             %default-repl-server-port
+                             listen-repl))))
+         (else
+          (format (current-error-port)
+                  "REPL server listening on ~a~%"
+                  listen-repl)
+          (spawn-server (make-unix-domain-server-socket #:path listen-repl))))))
 
     ;; Create some worker thread channels, which need to be created prior
     ;; to run-fibers being called.
