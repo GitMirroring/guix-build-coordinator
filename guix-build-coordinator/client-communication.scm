@@ -633,7 +633,9 @@
                                           (datastore-list-agent-builds
                                            datastore
                                            (assq-ref agent-details 'uuid))))))))
-                              (datastore-list-agents datastore))))))))))
+                              (datastore-list-agents datastore)))))))
+         #:priority 'high
+         #:duration-metric-name "get_state")))
       (('GET "events")
        (let ((headers (request-headers request)))
          (list (build-response
