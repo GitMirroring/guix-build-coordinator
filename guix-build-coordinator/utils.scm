@@ -90,6 +90,7 @@
 
             display/safe
             simple-format/safe
+            format/safe
 
             <custom-port-log>))
 
@@ -1315,6 +1316,13 @@ falling back to en_US.utf8\n"
 (define (simple-format/safe port s . args)
   (display/safe
    (apply simple-format #f s args)
+   (if (eq? #t port)
+       (current-output-port)
+       port)))
+
+(define (format/safe port s . args)
+  (display/safe
+   (apply format #f s args)
    (if (eq? #t port)
        (current-output-port)
        port)))
