@@ -4120,20 +4120,6 @@ SELECT system FROM systems WHERE id = :id"
   (define derivation-name
     (derivation-file-name derivation))
 
-  (define (maybe-fix-fixed-output-field derivation-details)
-    (let ((fixed-output? (fixed-output-derivation? derivation)))
-      (unless (equal? (assq-ref derivation-details 'fixed-output?)
-                      fixed-output?)
-        (let ((statement (sqlite-prepare
-                          db
-                          "
-UPDATE derivations SET fixed_output = :fixed_output WHERE name = :name"
-                          #:cache? #t)))
-          (sqlite-bind-arguments statement
-                                 #:name derivation-name
-                                 #:fixed_output (if fixed-output? 1 0))
-          (sqlite-step-and-reset statement)))))
-
   (define (insert-derivation)
     (let ((statement
            (sqlite-prepare
@@ -4164,8 +4150,6 @@ INSERT INTO derivations (name, system_id, fixed_output)
              (db-find-derivation db derivation-name)))
         (if derivation-details
             (begin
-              (maybe-fix-fixed-output-field derivation-details)
-
               (let ((derivation-outputs
                      (select-derivation-outputs db derivation-name)))
 
