@@ -2445,6 +2445,8 @@ WHERE uuid = :uuid"
                         (canceled 'unset)
                         (priority-> 'unset)
                         (priority-< 'unset)
+                        (created-at-> 'unset)
+                        (created-at-< 'unset)
                         (after-id #f)
                         (limit #f)
                         ;; other-builds-dependent or no-dependent-builds
@@ -2529,6 +2531,8 @@ SELECT id FROM tags WHERE key = :key"
                          (not (null? not-systems))
                          (not (eq? priority-> 'unset))
                          (not (eq? priority-< 'unset))
+                         (not (eq? created-at-> 'unset))
+                         (not (eq? created-at-< 'unset))
                          (not (eq? processed 'unset))
                          (not (eq? canceled 'unset))
                          (not (eq? relationship 'unset))
@@ -2578,6 +2582,14 @@ INNER JOIN derivations
                              (if (number? priority-<)
                                  (list
                                   (simple-format #f "priority < ~A" priority-<))
+                                 '())
+                             (if (string? created-at->)
+                                 (list
+                                  (simple-format #f "created_at > '~A'" created-at->))
+                                 '())
+                             (if (string? created-at-<)
+                                 (list
+                                  (simple-format #f "created_at < '~A'" created-at-<))
                                  '())
                              (cond
                               ((eq? processed #t) '("processed = 1"))

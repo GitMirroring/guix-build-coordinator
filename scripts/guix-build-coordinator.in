@@ -293,6 +293,16 @@
                                     (or (assq-ref result 'not-systems)
                                         '()))
                               (alist-delete 'not-systems result))))
+        (option '("created-at-gt") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'created-at->
+                              (datastore-validate-datetime-string arg)
+                              result)))
+        (option '("created-at-lt") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'created-at-<
+                              (datastore-validate-datetime-string arg)
+                              result)))
         (option '("skip-updating-derived-priorities") #f #f
                 (lambda (opt name _ result)
                   (alist-cons 'skip-updating-derived-priorities
@@ -663,6 +673,8 @@ tags:
         #:not-tags (assq-ref opts 'not-tags)
         #:systems (assq-ref opts 'systems)
         #:not-systems (assq-ref opts 'not-systems)
+        #:created-at-< (assq-ref opts 'created-at-<)
+        #:created-at-> (assq-ref opts 'created-at->)
         #:processed #f
         #:canceled #f
         #:relationship (assq-ref opts 'relationship)))

@@ -6,7 +6,8 @@
   #:use-module (guix-build-coordinator datastore postgresql)
   #:duplicates (merge-generics)
   #:export (database-uri->datastore
-            datastore-find-build-output))
+            datastore-find-build-output
+            datastore-validate-datetime-string))
 
 (re-export datastore-optimize)
 (re-export datastore-spawn-fibers)
@@ -123,3 +124,6 @@
                (assq-ref output 'output)
                #f))
          outputs)))
+
+(define (datastore-validate-datetime-string s)
+  (strftime "%F %T" (car (strptime "%F %T" s))))
