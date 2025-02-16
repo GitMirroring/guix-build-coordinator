@@ -119,6 +119,7 @@
   reader-thread-pool
   writer-thread-pool
   low-priority-writer-thread-channel
+  default-priority-writer-thread-channel
   high-priority-writer-thread-channel
   metrics-registry)
 
@@ -217,6 +218,9 @@
                  'low-priority-writer-thread-channel
                  (thread-pool-channel writer-thread-pool))
       (slot-set! datastore
+                 'default-priority-writer-thread-channel
+                 (thread-pool-channel writer-thread-pool))
+      (slot-set! datastore
                  'high-priority-writer-thread-channel
                  (thread-pool-channel writer-thread-pool)))
 
@@ -283,16 +287,18 @@
 (define* (call-with-writer-thread
           datastore
           proc
-          #:key priority? duration-logger)
+          #:key priority duration-logger)
   (call-with-thread
    (slot-ref datastore 'writer-thread-pool)
    proc
    #:duration-logger duration-logger
    #:channel
    (slot-ref datastore
-             (if priority?
-                 'high-priority-writer-thread-channel
-                 'low-priority-writer-thread-channel))))
+             (assq-ref
+              '((high    . high-priority-writer-thread-channel)
+                (default . default-priority-writer-thread-channel)
+                (low     . low-priority-writer-thread-channel))
+              (or priority 'default)))))
 
 (define (sqlite-step-and-reset statement)
   (let ((val (sqlite-step statement)))
@@ -372,11 +378,15 @@ PRAGMA optimize;")
                 (datastore <sqlite-datastore>))
   ;; Queue messages to the writer thread, so that they're handled in a first
   ;; come first served manor
-  (let ((high low (make-discrete-priority-queueing-channels
-                   (thread-pool-channel
-                    (slot-ref datastore 'writer-thread-pool))
-                   2)))
+  (let ((high
+         default
+         low
+         (make-discrete-priority-queueing-channels
+          (thread-pool-channel
+           (slot-ref datastore 'writer-thread-pool))
+          3)))
     (slot-set! datastore 'high-priority-writer-thread-channel high)
+    (slot-set! datastore 'default-priority-writer-thread-channel default)
     (slot-set! datastore 'low-priority-writer-thread-channel low))
 
   (spawn-fiber
@@ -550,13 +560,13 @@ PRAGMA optimize;")
                       (log-delay proc duration))))
 
 (define* (call-with-writer-thread/delay-logging datastore proc
-                                                #:key priority?)
+                                                #:key priority)
   (call-with-writer-thread datastore
                            proc
                            #:duration-logger
                            (lambda (duration)
                              (log-delay proc duration))
-                           #:priority? priority?))
+                           #:priority priority))
 
 (define-exception-type &transaction-rollback-exception &exception
   make-transaction-rollback-exception
@@ -570,6 +580,7 @@ PRAGMA optimize;")
                                           #:key
                                           readonly?
                                           (immediate? (not readonly?))
+                                          priority
                                           duration-metric-name
                                           (duration-metric-buckets
                                            %transaction-duration-histogram-buckets))
@@ -670,7 +681,12 @@ PRAGMA optimize;")
    (if readonly?
        (thread-pool-channel
         (slot-ref datastore 'reader-thread-pool))
-       (slot-ref datastore 'low-priority-writer-thread-channel))
+       (slot-ref datastore
+                 (assq-ref
+                  '((high    . high-priority-writer-thread-channel)
+                    (default . default-priority-writer-thread-channel)
+                    (low     . low-priority-writer-thread-channel))
+                  (or priority 'default))))
    #:duration-logger
    (lambda (duration-seconds)
      (when (and (not readonly?)
@@ -1091,6 +1107,7 @@ INSERT INTO agent_tags (agent_id, tag_id) VALUES (:agent_id, :tag_id)"
    (lambda (db)
      (insert-derivation-and-return-outputs db derivation)
      (hash-clear! %derivation-outputs-cache))
+   #:priority 'low
    #:duration-metric-name "store_derivation")
 
   #t)
@@ -1994,7 +2011,8 @@ WHERE build_id = :build_id"
             (sqlite-step-and-reset statement))
           build-ids)
 
-         #t)))))
+         #t))
+     #:priority 'low)))
 
 (define-method (datastore-remove-build-allocation
                 (datastore <sqlite-datastore>)
@@ -3300,7 +3318,7 @@ DELETE FROM unprocessed_hook_events WHERE id = :id"
         #:id id)
 
        (sqlite-step-and-reset statement)))
-   #:priority? #t)
+   #:priority 'high)
   #t)
 
 (define-method (datastore-count-allocated-builds
@@ -4490,7 +4508,8 @@ VALUES (:build_id, :derived_priority, :all_inputs_built)"
              #:args
              (list db
                    build-id
-                   derived-priority)))))))
+                   derived-priority)))))
+      #:priority 'low))
    rest)
   #t)
 
@@ -4580,7 +4599,7 @@ DELETE FROM background_jobs_queue WHERE id = :id"
 
        (sqlite-step-and-reset statement))
      #t)
-   #:priority? #t))
+   #:priority 'high))
 
 (define-method (datastore-select-background-jobs
                 (datastore <sqlite-datastore>)

@@ -853,6 +853,7 @@
                         ;; time too.
                         (cons related-drv (random-v4-uuid)))
                       related-derivations-lacking-builds))
+                    #:priority 'low
                     #:duration-metric-name "store_build"
                     #:duration-metric-buckets %command-duration-histogram-buckets)
               (#t                         ; build submitted
@@ -925,6 +926,7 @@
                                                        "build-canceled"
                                                        (list uuid))
               'build-canceled)
+            #:priority 'low
             #:duration-metric-name "cancel_build"
             #:duration-metric-buckets %command-duration-histogram-buckets)))
 
@@ -992,6 +994,7 @@
       #:skip-updating-derived-priorities?
       skip-updating-derived-priorities?
       #:override-derived-priority override-derived-priority))
+   #:priority 'low
    #:duration-metric-name "update_build_priority"
    #:duration-metric-buckets %command-duration-histogram-buckets)
 
