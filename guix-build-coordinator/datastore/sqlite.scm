@@ -2461,13 +2461,11 @@ WHERE uuid = :uuid"
                  "
 SELECT id FROM tags WHERE key = :key AND value = :value"
                  #:cache? #t))
-               ;; TODO Don't do this, because the number of tags might be too
-               ;; large
                (key-statement
                 (sqlite-prepare
                  db
                  "
-SELECT id FROM tags WHERE key = :key"
+SELECT 1 FROM tags WHERE key = :key LIMIT 1"
                  #:cache? #t)))
            (lambda (tag not?)
              (match tag
@@ -2488,28 +2486,27 @@ SELECT id FROM tags WHERE key = :key"
                 (sqlite-bind-arguments key-statement
                                        #:key key)
 
-                (let* ((tag-ids (sqlite-map
-                                 (match-lambda
-                                   (#(id) id))
-                                 key-statement))
-                       (result
-                        (string-append
-                         "("
-                         (string-join
-                          (map
-                           (lambda (id)
+                (let ((tag-with-key-exists?
+                       (->bool (sqlite-step-and-reset key-statement))))
+                  (if tag-with-key-exists?
+                      (let ((result
                              (string-append
+                              "("
                               (if not? "NOT " "")
-                              "EXISTS (SELECT 1 FROM build_tags "
-                              "WHERE build_id = builds.id AND tag_id = "
-                              (number->string id)
-                              ")"))
-                           tag-ids)
-                          (if not? " AND " " OR "))
-                         ")")))
-                  (sqlite-reset key-statement)
-
-                  result))))))
+                              "
+EXISTS (
+  SELECT 1
+  FROM build_tags
+  INNER JOIN tags ON build_tags.tag_id = tags.id
+  WHERE build_id = builds.id
+    AND tags.key = '"
+                              key "'
+)"
+                              ")")))
+                        result)
+                      (if not?
+                          "TRUE"
+                          "FALSE"))))))))
 
        (let ((tag-expressions
               (map (lambda (tag)
