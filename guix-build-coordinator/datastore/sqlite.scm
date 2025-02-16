@@ -4657,7 +4657,8 @@ GROUP BY type"
 SELECT build_id, builds.derivation_id
 FROM unprocessed_builds_with_derived_priorities
 INNER JOIN builds ON builds.id = build_id
-WHERE all_inputs_built = 0"
+WHERE all_inputs_built = 0
+ORDER BY build_id DESC"
                #:cache? #t)))
          (let ((result (sqlite-map identity statement)))
            (sqlite-reset statement)
