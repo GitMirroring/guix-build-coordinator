@@ -383,13 +383,18 @@ PRAGMA optimize;")
    (lambda ()
      (while #t
        (sleep 20)
-       (vector-for-each
-        (lambda (i proc)
-          (simple-format/safe (current-error-port)
-                              "reader thread ~A running: ~A\n"
-                              i proc))
-        (thread-pool-proc-vector
-         (slot-ref datastore 'reader-thread-pool))))))
+       (let ((procs
+              (vector->list
+               (thread-pool-proc-vector
+                (slot-ref datastore 'reader-thread-pool)))))
+         (when (every procedure? procs)
+           (for-each
+            (lambda (i proc)
+              (simple-format/safe (current-error-port)
+                                  "reader thread ~A running: ~A\n"
+                                  i proc))
+            (iota (length procs))
+            procs))))))
 
   (spawn-fiber
    (lambda ()
