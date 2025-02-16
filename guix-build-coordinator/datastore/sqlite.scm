@@ -121,6 +121,7 @@
   low-priority-writer-thread-channel
   default-priority-writer-thread-channel
   high-priority-writer-thread-channel
+  writer-thread-channel-queue-stats
   metrics-registry)
 
 (define* (sqlite-datastore database-uri
@@ -378,16 +379,20 @@ PRAGMA optimize;")
                 (datastore <sqlite-datastore>))
   ;; Queue messages to the writer thread, so that they're handled in a first
   ;; come first served manor
-  (let ((high
-         default
-         low
+  (let ((queues
+         queue-stats
          (make-discrete-priority-queueing-channels
           (thread-pool-channel
            (slot-ref datastore 'writer-thread-pool))
           3)))
-    (slot-set! datastore 'high-priority-writer-thread-channel high)
-    (slot-set! datastore 'default-priority-writer-thread-channel default)
-    (slot-set! datastore 'low-priority-writer-thread-channel low))
+    (match queues
+      ((high default low)
+       (slot-set! datastore 'high-priority-writer-thread-channel high)
+       (slot-set! datastore 'default-priority-writer-thread-channel default)
+       (slot-set! datastore 'low-priority-writer-thread-channel low)))
+    (slot-set! datastore
+               'writer-thread-channel-queue-stats
+               queue-stats))
 
   (spawn-fiber
    (lambda ()
@@ -499,7 +504,21 @@ PRAGMA optimize;")
                                              "datastore_wal_bytes")
               (make-gauge-metric
                registry "datastore_wal_bytes"
-               #:docstring "Size of the SQLite Write Ahead Log file"))))
+               #:docstring "Size of the SQLite Write Ahead Log file")))
+         (writer-queue-length-metric
+          (or (metrics-registry-fetch-metric registry
+                                             "datastore_writer_queue_total")
+              (make-gauge-metric
+               registry "datastore_writer_queue_total"
+               #:labels '(priority)))))
+
+    (for-each
+     (lambda (priority stats)
+       (metric-set writer-queue-length-metric
+                   (assq-ref stats 'length)
+                   #:label-values `((priority . ,priority))))
+     '(high default low)
+     ((slot-ref datastore 'writer-thread-channel-queue-stats)))
 
     (fibers-let ((build-counts
                   (datastore-count-builds datastore))

@@ -70,6 +70,11 @@
     (map (lambda _ (make-channel))
          (iota num-priorities)))
 
+  (define (stats)
+    (map (lambda (queue)
+           `((length . ,(q-length queue))))
+         all-queues))
+
   (spawn-fiber
    (lambda ()
      (while #t
@@ -102,7 +107,8 @@
                                              (enq! queue val))))
                          all-queues
                          queue-channels)))))))))))
-  (apply values queue-channels))
+  (values (list-copy queue-channels)
+          stats))
 
 (define-record-type <reusable-condition>
   (%make-reusable-condition atomic-box channel)
