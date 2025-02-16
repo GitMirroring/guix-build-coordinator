@@ -679,13 +679,13 @@ PRAGMA optimize;")
         (current-error-port)
         "warning: ~a:\n  took ~4f seconds in transaction\n"
         proc
-        duration-seconds)
+        duration-seconds))
 
-       (when duration-metric-name
-         (metric-observe-duration datastore
-                                  duration-metric-name
-                                  duration-seconds
-                                  #:buckets duration-metric-buckets))))))
+     (when duration-metric-name
+       (metric-observe-duration datastore
+                                duration-metric-name
+                                duration-seconds
+                                #:buckets duration-metric-buckets)))))
 
 (define-method (datastore-find-agent
                 (datastore <sqlite-datastore>)
