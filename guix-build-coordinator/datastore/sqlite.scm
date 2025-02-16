@@ -632,7 +632,16 @@ PRAGMA optimize;")
                           (backtrace))
                         (raise-exception exn))
                     (lambda ()
-                      (parameterize ((%current-transaction-proc proc))
+                      (parameterize ((%current-transaction-proc proc)
+                                     ;; Set the arguments parameter for the
+                                     ;; reader thread pool so that any nested
+                                     ;; calls to call-with-thread for the
+                                     ;; reader thread pool just use the writer
+                                     ;; db connection and thus this
+                                     ;; transaction
+                                     ((thread-pool-arguments-parameter
+                                       (slot-ref datastore 'reader-thread-pool))
+                                      (list db)))
                         (call-with-delay-logging proc #:args (list db))))))
               (lambda vals
                 (let loop ((success? (attempt-commit)))
