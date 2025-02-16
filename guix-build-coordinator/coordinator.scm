@@ -496,7 +496,7 @@
                                   (client-communication-uri %default-client-uri)
                                   secret-key-base
                                   (parallel-hooks '())
-                                  (listen-repl #t))
+                                  listen-repl)
   (install-suspendable-ports!)
 
   (with-fluids ((%file-port-name-canonicalization 'none))
@@ -511,14 +511,18 @@
         (cond
          ((or (eq? #t listen-repl)
               (number? listen-repl))
-          (format (current-error-port)
-                  "REPL server listening on port ~a~%"
-                  listen-repl)
-          (spawn-server (make-tcp-server-socket
-                         #:port
-                         (if (eq? #t listen-repl)
-                             %default-repl-server-port
-                             listen-repl))))
+          (let ((listen-repl
+                 (if (eq? #t listen-repl)
+                     %default-repl-server-port
+                     listen-repl)))
+            (format (current-error-port)
+                    "REPL server listening on port ~a~%"
+                    listen-repl)
+            (spawn-server (make-tcp-server-socket
+                           #:port
+                           (if (eq? #t listen-repl)
+                               %default-repl-server-port
+                               listen-repl)))))
          (else
           (format (current-error-port)
                   "REPL server listening on ~a~%"
