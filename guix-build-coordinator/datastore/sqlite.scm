@@ -2030,8 +2030,7 @@ WHERE build_id = :build_id"
             (sqlite-step-and-reset statement))
           build-ids)
 
-         #t))
-     #:priority 'low)))
+         #t)))))
 
 (define-method (datastore-remove-build-allocation
                 (datastore <sqlite-datastore>)
