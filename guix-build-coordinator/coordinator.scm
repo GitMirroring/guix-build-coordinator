@@ -288,7 +288,8 @@
                           (if (> requested-after-state-id
                                  current-state-id)
                               current-state-id
-                              requested-after-state-id)
+                              (max 0
+                                   requested-after-state-id))
                           current-state-id)))))
               (atomic-box-set!
                listener-channels-box
