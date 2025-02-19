@@ -146,18 +146,11 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
   (define process-metrics-updater
     (get-process-metrics-updater plain-metrics-registry))
 
-  (define thread-metric
-    (make-gauge-metric
-     (build-coordinator-metrics-registry build-coordinator)
-     "guile_threads_total"))
-
   (define datastore-metrics-updater
     (base-datastore-metrics-updater build-coordinator))
 
   (define (update-managed-metrics!)
     (call-with-delay-logging gc-metrics-updater)
-    (metric-set thread-metric
-                (length (all-threads)))
     (call-with-delay-logging process-metrics-updater)
     (call-with-delay-logging datastore-metrics-updater))
 
