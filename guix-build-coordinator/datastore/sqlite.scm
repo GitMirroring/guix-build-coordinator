@@ -279,6 +279,15 @@
                  duration
                  proc)))
             #:log-exception? thread-pool-log-exception?)))
+
+      (let ((metric (make-gauge-metric
+                     metrics-registry
+                     "datastore_reader_threads_total")))
+        (metric-set metric
+                    (vector-length
+                     (thread-pool-proc-vector reader-thread-pool))))
+
+
       (slot-set! datastore
                  'reader-thread-pool
                  reader-thread-pool))
@@ -505,12 +514,24 @@ PRAGMA optimize;")
               (make-gauge-metric
                registry "datastore_wal_bytes"
                #:docstring "Size of the SQLite Write Ahead Log file")))
+         (reader-threads-used-metric
+          (or (metrics-registry-fetch-metric registry
+                                             "datastore_reader_threads_used_total")
+              (make-gauge-metric
+               registry "datastore_reader_threads_used_total")))
          (writer-queue-length-metric
           (or (metrics-registry-fetch-metric registry
                                              "datastore_writer_queue_total")
               (make-gauge-metric
                registry "datastore_writer_queue_total"
                #:labels '(priority)))))
+
+    (metric-set reader-threads-used-metric
+                (vector-count
+                 (lambda (_ proc)
+                   (->bool proc))
+                 (thread-pool-proc-vector
+                  (slot-ref datastore 'reader-thread-pool))))
 
     (for-each
      (lambda (priority stats)
