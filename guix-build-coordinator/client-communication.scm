@@ -509,7 +509,10 @@
            (call-with-thread
             utility-thread-pool
             (lambda ()
-              (read-derivation-from-file* derivation-file))))
+              (call-with-delay-logging
+               read-derivation-from-file*
+               #:args (list derivation-file)
+               #:threshold 10))))
 
          (let ((submit-build-result
                 (call-with-delay-logging
