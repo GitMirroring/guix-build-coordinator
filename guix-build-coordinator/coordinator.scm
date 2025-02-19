@@ -1579,12 +1579,9 @@
 
   (define (thread-pool-process-events event-name handler thread-count)
     (let ((thread-pool
-           ;; TODO This should be done in knots
-           (call-with-default-io-waiters
-            (lambda ()
-              (make-thread-pool
-               thread-count
-               #:name (simple-format #f "~A" event-name)))))
+           (make-thread-pool
+            thread-count
+            #:name (simple-format #f "~A" event-name)))
           (reusable-condition
            (make-reusable-condition))
           (coordination-channel
