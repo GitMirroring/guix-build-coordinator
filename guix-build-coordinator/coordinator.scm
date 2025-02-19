@@ -1459,6 +1459,18 @@
      "hook_failure_total"
      #:labels '(event)))
 
+  (define process-events-thread-pool-thread-total-metric
+    (make-gauge-metric
+     (build-coordinator-metrics-registry build-coordinator)
+     "hook_thread_pool_thread_total"
+     #:labels '(event)))
+
+  (define process-events-thread-pool-used-thread-total-metric
+    (make-gauge-metric
+     (build-coordinator-metrics-registry build-coordinator)
+     "hook_thread_pool_used_thread_total"
+     #:labels '(event)))
+
   (define (process-event id event arguments handler)
     (log-msg (build-coordinator-logger build-coordinator)
              'DEBUG
@@ -1587,9 +1599,16 @@
           (coordination-channel
            (make-channel)))
 
+      (metric-set process-events-thread-pool-thread-total-metric
+                  thread-count
+                  #:label-values `((event . ,event-name)))
+
       (spawn-fiber
        (lambda ()
          (let loop ((running-ids '()))
+           (metric-set process-events-thread-pool-used-thread-total-metric
+                       (length running-ids)
+                       #:label-values `((event . ,event-name)))
            (match (get-message coordination-channel)
              (('process id event arguments)
               (if (member id running-ids)
