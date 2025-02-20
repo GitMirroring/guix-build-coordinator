@@ -358,23 +358,23 @@
           (ensure-path store derivation-name)))
       #:unwind? #t)))
 
-(define read-derivation-from-file*
-  (let ((%derivation-cache
-         (@@ (guix derivations) %derivation-cache)))
-    (lambda (file)
-      (or (and file (hash-ref %derivation-cache file))
-          (let ((drv
-                 ;; read-derivation can call read-derivation-from-file, so to
-                 ;; avoid having many open files when reading a derivation with
-                 ;; inputs, read it in to a string first.
-                 (call-with-input-string
-                     (call-with-input-file file
-                       get-string-all)
-                   (lambda (port)
-                     (set-port-filename! port file)
-                     (read-derivation port read-derivation-from-file*)))))
-            (hash-set! %derivation-cache file drv)
-            drv)))))
+(define* (read-derivation-from-file* file #:optional (drv-hash (make-hash-table)))
+  (or (and file (hash-ref drv-hash file))
+      (let ((drv
+             ;; read-derivation can call read-derivation-from-file, so to
+             ;; avoid having many open files when reading a derivation with
+             ;; inputs, read it in to a string first.
+             (call-with-input-string
+                 (call-with-input-file file
+                   get-string-all)
+               (lambda (port)
+                 (set-port-filename! port file)
+                 (read-derivation port (lambda (file)
+                                         (read-derivation-from-file*
+                                          file
+                                          drv-hash)))))))
+        (hash-set! drv-hash file drv)
+        drv)))
 
 (define (read-derivation-through-substitutes derivation-name
                                              substitute-urls)
