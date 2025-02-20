@@ -1607,7 +1607,10 @@
        (lambda ()
          (let loop ((running-ids '()))
            (metric-set process-events-thread-pool-used-thread-total-metric
-                       (length running-ids)
+                       (vector-count
+                        (lambda (_ proc)
+                          (->bool proc))
+                        (thread-pool-proc-vector thread-pool))
                        #:label-values `((event . ,event-name)))
            (match (get-message coordination-channel)
              (('process id event arguments)
