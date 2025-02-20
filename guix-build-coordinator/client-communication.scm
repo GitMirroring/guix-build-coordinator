@@ -500,19 +500,20 @@
           (store-path-base derivation-file))
 
          (define (read-drv/substitute derivation-file)
-           (with-store/non-blocking store
-             (unless (valid-path? store derivation-file)
-               (substitute-derivation store
-                                      derivation-file
-                                      #:substitute-urls substitute-urls)))
-           ;; Read the derivation in a thread to avoid blocking fibers
-           (call-with-thread
-            utility-thread-pool
+           (call-with-delay-logging
             (lambda ()
-              (call-with-delay-logging
-               read-derivation-from-file*
-               #:args (list derivation-file)
-               #:threshold 10))))
+              (with-store/non-blocking store
+                (unless (valid-path? store derivation-file)
+                  (substitute-derivation store
+                                         derivation-file
+                                         #:substitute-urls substitute-urls)))))
+           ;; Read the derivation in a thread to avoid blocking fibers
+           (call-with-delay-logging
+            (lambda ()
+              (call-with-thread
+               utility-thread-pool
+               (lambda ()
+                 (read-derivation-from-file* derivation-file))))))
 
          (let ((submit-build-result
                 (call-with-delay-logging
