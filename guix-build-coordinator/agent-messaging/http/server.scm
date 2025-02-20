@@ -149,7 +149,11 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
   (define datastore-metrics-updater
     (base-datastore-metrics-updater build-coordinator))
 
+  (define (build-coordinator-metrics-updater)
+    (build-coordinator-update-metrics build-coordinator))
+
   (define (update-managed-metrics!)
+    (call-with-delay-logging build-coordinator-metrics-updater)
     (call-with-delay-logging gc-metrics-updater)
     (call-with-delay-logging process-metrics-updater)
     (call-with-delay-logging datastore-metrics-updater))
