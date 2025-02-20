@@ -508,12 +508,14 @@
                                          derivation-file
                                          #:substitute-urls substitute-urls)))))
            ;; Read the derivation in a thread to avoid blocking fibers
-           (call-with-delay-logging
+           (call-with-thread
+            utility-thread-pool
             (lambda ()
-              (call-with-thread
-               utility-thread-pool
-               (lambda ()
-                 (read-derivation-from-file* derivation-file))))))
+              (read-derivation-from-file* derivation-file))
+            #:duration-logger
+            (lambda (duration)
+              (log-delay read-derivation-from-file*
+                         duration))))
 
          (let ((submit-build-result
                 (call-with-delay-logging
