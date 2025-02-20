@@ -563,7 +563,7 @@
 
           (utility-thread-pool
            (make-thread-pool
-            12
+            18
             #:name "utility"
             #:delay-logger
             (let ((delay-metric
