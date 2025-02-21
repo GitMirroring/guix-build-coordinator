@@ -3196,9 +3196,11 @@ ORDER BY deferred_until ASC"
            (sqlite-prepare
             db
             "
-SELECT builds.uuid
+SELECT builds.uuid, systems.system
 FROM unprocessed_builds_with_derived_priorities
 INNER JOIN builds ON build_id = builds.id
+INNER JOIN derivations ON builds.derivation_id = derivations.id
+INNER JOIN systems ON derivations.system_id = systems.id
 WHERE all_inputs_built = 1
   AND NOT EXISTS (
     SELECT 1
@@ -3208,11 +3210,8 @@ WHERE all_inputs_built = 1
 ) ORDER BY derived_priority ASC"
             #:cache? #t)))
 
-      (let ((result (sqlite-fold
-                     (lambda (row result)
-                       (cons (vector-ref row 0)
-                             result))
-                     '()
+      (let ((result (sqlite-map
+                     identity
                      statement)))
         (sqlite-reset statement)
 
