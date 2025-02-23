@@ -524,30 +524,36 @@
                  `(,build-coordinator
                    ,derivation-file
                    #:read-drv
-                   ,(lambda (derivation-file)
-                      (with-exception-handler
-                          (lambda (exn)
-                            (log-msg
-                             (build-coordinator-logger build-coordinator)
-                             'WARN
-                             "exception substituting derivation " derivation-file
-                             ": " exn)
-                            (raise-exception exn))
-                        (lambda ()
-                          (with-exception-handler
-                              (lambda (exn)
-                                (backtrace)
-                                (raise-exception exn))
-                            (lambda ()
-                              (retry-on-error
+                   ,(let ((memoized-drv #f))
+                      (lambda (derivation-file)
+                        (or
+                         memoized-drv
+                         (with-exception-handler
+                             (lambda (exn)
+                               (log-msg
+                                (build-coordinator-logger build-coordinator)
+                                'WARN
+                                "exception substituting derivation " derivation-file
+                                ": " exn)
+                               (raise-exception exn))
+                           (lambda ()
+                             (with-exception-handler
+                                 (lambda (exn)
+                                   (backtrace)
+                                   (raise-exception exn))
                                (lambda ()
-                                 (read-drv/substitute derivation-file))
-                               #:times 2
-                               #:delay 3
-                               #:error-hook
-                               (lambda _
-                                 (metric-increment read-drv-error-count-metric))))))
-                        #:unwind? #t))
+                                 (let ((result
+                                        (retry-on-error
+                                         (lambda ()
+                                           (read-drv/substitute derivation-file))
+                                         #:times 2
+                                         #:delay 3
+                                         #:error-hook
+                                         (lambda _
+                                           (metric-increment read-drv-error-count-metric)))))
+                                   (set! memoized-drv result)
+                                   result))))
+                           #:unwind? #t))))
                    ,@(let ((priority (assoc-ref body "priority")))
                        (if priority
                            `(#:priority ,priority)
