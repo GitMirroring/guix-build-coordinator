@@ -53,7 +53,7 @@
                         ;; Guile doesn't treat JSON as text, so decode the
                         ;; body manually
                         #:decode-body? #f))
-           #:timeout 120))
+           #:timeout 10))
          (code
           (response-code response)))
     (unless (and (>= code 200)
