@@ -504,9 +504,12 @@
             (lambda ()
               (with-store/non-blocking store
                 (unless (valid-path? store derivation-file)
-                  (substitute-derivation store
-                                         derivation-file
-                                         #:substitute-urls substitute-urls)))))
+                  (with-port-timeouts
+                   (lambda ()
+                     (substitute-derivation store
+                                            derivation-file
+                                            #:substitute-urls substitute-urls))
+                   #:timeout 60)))))
            ;; Read the derivation in a thread to avoid blocking fibers
            (call-with-thread
             utility-thread-pool

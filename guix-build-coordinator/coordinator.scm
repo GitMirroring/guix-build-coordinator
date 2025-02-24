@@ -735,12 +735,9 @@
                                                     derivation-file)))
       (if (eq? #f system) ; derivation does not exist in database?
           (build-for-output-already-exists/with-derivation?
-           (with-port-timeouts
-            (lambda ()
-              (call-with-delay-logging read-drv
-                                       #:threshold 10
-                                       #:args (list derivation-file)))
-            #:timeout 240))
+           (call-with-delay-logging read-drv
+                                    #:threshold 10
+                                    #:args (list derivation-file)))
           (any
            (lambda (output-details)
              (let ((builds-for-output
@@ -865,12 +862,9 @@
                ;; derivations with no builds works
                (if (datastore-find-derivation datastore derivation-file)
                    #f
-                   (with-port-timeouts
-                    (lambda ()
-                      (call-with-delay-logging read-drv
-                                               #:threshold 10
-                                               #:args (list derivation-file)))
-                    #:timeout 30))))
+                   (call-with-delay-logging read-drv
+                                            #:threshold 10
+                                            #:args (list derivation-file)))))
           (when drv
             (datastore-store-derivation datastore drv))
 
