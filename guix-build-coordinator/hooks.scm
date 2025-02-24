@@ -622,18 +622,15 @@
       (unless (eq? source-compression recompress-to)
         (when (file-exists? tmp-output-log-file)
           (delete-file tmp-output-log-file))
-        (with-port-timeouts
-         (lambda ()
-           (call-with-compressed-input-file
-            source-log-file
-            source-compression
-            (lambda (input-port)
-              (call-with-compressed-output-file
-               tmp-output-log-file
-               recompress-to
-               (lambda (output-port)
-                 (dump-port input-port output-port))))))
-         #:timeout timeout)
+        (call-with-compressed-input-file
+         source-log-file
+         source-compression
+         (lambda (input-port)
+           (call-with-compressed-output-file
+            tmp-output-log-file
+            recompress-to
+            (lambda (output-port)
+              (dump-port input-port output-port)))))
         (rename-file tmp-output-log-file
                      output-log-file)
         (delete-file source-log-file)))))
