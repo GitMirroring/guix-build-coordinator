@@ -32,6 +32,7 @@
   #:use-module (json)
   #:use-module (logging logger)
   #:use-module (gcrypt random)
+  #:use-module (knots timeout)
   #:use-module (knots web-server)
   #:use-module (knots thread-pool)
   #:use-module (prometheus)
