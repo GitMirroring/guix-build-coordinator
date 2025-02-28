@@ -1310,18 +1310,24 @@ falling back to en_US.utf8\n"
   (force-output port))
 
 (define (simple-format/safe port s . args)
-  (display/safe
-   (apply simple-format #f s args)
-   (if (eq? #t port)
-       (current-output-port)
-       port)))
+  (let ((str (apply simple-format #f s args)))
+    (if (eq? #f port)
+        str
+        (display/safe
+         str
+         (if (eq? #t port)
+             (current-output-port)
+             port)))))
 
 (define (format/safe port s . args)
-  (display/safe
-   (apply format #f s args)
-   (if (eq? #t port)
-       (current-output-port)
-       port)))
+  (let ((str (apply format #f s args)))
+    (if (eq? #f port)
+        str
+        (display/safe
+         str
+         (if (eq? #t port)
+             (current-output-port)
+             port)))))
 
 (define-class <custom-port-log> (<log-handler>)
   (port  #:init-value #f   #:accessor port #:init-keyword #:port))
