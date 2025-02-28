@@ -3210,9 +3210,7 @@ WHERE all_inputs_built = 1
 ) ORDER BY derived_priority ASC"
             #:cache? #t)))
 
-      (let ((result (sqlite-map
-                     identity
-                     statement)))
+      (let ((result (sqlite-fold cons '() statement)))
         (sqlite-reset statement)
 
         result)))
