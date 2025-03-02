@@ -2307,6 +2307,11 @@
   (define logger
     (build-coordinator-logger build-coordinator))
 
+  (define error-computing-hash-metric
+    (make-counter-metric
+     (build-coordinator-metrics-registry build-coordinator)
+     "output_hash_error_total"))
+
   (define (compute-hash-of-uploaded-output channel filename output-filename)
      (with-exception-handler
          (lambda (exn)
@@ -2314,6 +2319,8 @@
             logger
             'WARN
             "error computing hash: " exn)
+
+           (metric-increment error-computing-hash-metric)
 
            (when (file-exists? filename)
              (let ((md5-hash
