@@ -1834,42 +1834,43 @@
                                         (assq-ref build 'uuid))))))))
                             builds)))))
 
-          (map (lambda (build)
-                 (define submit-outputs?
+          (fibers-map
+           (lambda (build)
+             (define submit-outputs?
+               (with-exception-handler
+                   (lambda (exn)
+                     (log-msg (build-coordinator-logger build-coordinator)
+                              'CRITICAL
+                              "build-submit-outputs hook raised exception: "
+                              exn))
+                 (lambda ()
                    (with-exception-handler
                        (lambda (exn)
-                         (log-msg (build-coordinator-logger build-coordinator)
-                                  'CRITICAL
-                                  "build-submit-outputs hook raised exception: "
-                                  exn))
+                         (backtrace)
+                         (raise-exception exn))
                      (lambda ()
-                       (with-exception-handler
-                           (lambda (exn)
-                             (backtrace)
-                             (raise-exception exn))
-                         (lambda ()
-                           (let ((hook-result
-                                  (call-with-delay-logging
-                                   (lambda ()
-                                     (build-submit-outputs-hook
-                                      build-coordinator
-                                      (assq-ref build 'uuid))))))
-                             (if (boolean? hook-result)
-                                 hook-result
-                                 (begin
-                                   (log-msg
-                                    (build-coordinator-logger build-coordinator)
-                                    'CRITICAL
-                                    "build-submit-outputs hook returned non boolean: "
-                                    hook-result)
-                                   #t))))))
-                     #:unwind? #t))
+                       (let ((hook-result
+                              (call-with-delay-logging
+                               (lambda ()
+                                 (build-submit-outputs-hook
+                                  build-coordinator
+                                  (assq-ref build 'uuid))))))
+                         (if (boolean? hook-result)
+                             hook-result
+                             (begin
+                               (log-msg
+                                (build-coordinator-logger build-coordinator)
+                                'CRITICAL
+                                "build-submit-outputs hook returned non boolean: "
+                                hook-result)
+                               #t))))))
+                 #:unwind? #t))
 
-                 `(,@build
-                   ;; TODO This needs reconsidering when things having been built in
-                   ;; the past doesn't necessarily mean they're still available.
-                   (submit_outputs . ,submit-outputs?)))
-               builds)))))))
+             `(,@build
+               ;; TODO This needs reconsidering when things having been built in
+               ;; the past doesn't necessarily mean they're still available.
+               (submit_outputs . ,submit-outputs?)))
+           builds)))))))
 
 (define (agent-details build-coordinator agent-id)
   (define datastore
