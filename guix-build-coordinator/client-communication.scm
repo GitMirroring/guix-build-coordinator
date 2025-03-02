@@ -32,6 +32,7 @@
   #:use-module (json)
   #:use-module (logging logger)
   #:use-module (gcrypt random)
+  #:use-module (knots)
   #:use-module (knots timeout)
   #:use-module (knots web-server)
   #:use-module (knots thread-pool)
@@ -543,7 +544,7 @@
                            (lambda ()
                              (with-exception-handler
                                  (lambda (exn)
-                                   (backtrace)
+                                   (print-backtrace-and-exception/knots exn)
                                    (raise-exception exn))
                                (lambda ()
                                  (let ((result

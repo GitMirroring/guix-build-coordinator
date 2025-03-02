@@ -46,6 +46,7 @@
   #:use-module (fibers timers)
   #:use-module (fibers channels)
   #:use-module (fibers operations)
+  #:use-module (knots)
   #:use-module (knots timeout)
   #:use-module (knots web-server)
   #:use-module (knots thread-pool)
@@ -1024,21 +1025,11 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
               ((method path-components ...)
                (simple-format
                 (current-error-port)
-                "error: when processing: /~A ~A\n  ~A\n"
-                method (string-join path-components "/")
-                exn)))
+                "error: when processing: /~A ~A\n"
+                method (string-join path-components "/"))))
 
-            (let* ((stack (make-stack #t 4))
-                   (backtrace
-                    (call-with-output-string
-                      (lambda (port)
-                        (display "\nBacktrace:\n" port)
-                        (display-backtrace stack port)
-                        (newline port)
-                        (newline port)))))
-              (display
-               backtrace
-               (current-error-port))))
+            (print-backtrace-and-exception/knots exn))
+
           (raise-exception exn))
         controller-thunk))
     #:unwind? #t))
