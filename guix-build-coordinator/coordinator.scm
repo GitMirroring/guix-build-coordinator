@@ -1896,49 +1896,11 @@
   (define datastore
     (build-coordinator-datastore build-coordinator))
 
-  (define build-submit-outputs-hook
-    (assq-ref (build-coordinator-hooks build-coordinator)
-              'build-submit-outputs))
-
-  (define (submit-outputs? build)
-    (with-exception-handler
-        (lambda (exn)
-          (log-msg (build-coordinator-logger build-coordinator)
-                   'CRITICAL
-                   "build-submit-outputs hook raised exception: "
-                   exn))
-      (lambda ()
-        (with-exception-handler
-            (lambda (exn)
-              (backtrace)
-              (raise-exception exn))
-          (lambda ()
-            (let ((hook-result
-                   (call-with-delay-logging
-                    (lambda ()
-                      (build-submit-outputs-hook
-                       build-coordinator
-                       (assq-ref build 'uuid))))))
-              (if (boolean? hook-result)
-                  hook-result
-                  (begin
-                    (log-msg
-                     (build-coordinator-logger build-coordinator)
-                     'CRITICAL
-                     "build-submit-outputs hook returned non boolean: "
-                     hook-result)
-                    #t))))))
-      #:unwind? #t))
-
   (let ((agent (datastore-find-agent datastore agent-id))
         (allocated-builds (datastore-list-agent-builds datastore agent-id)))
 
     `(,@agent                           ; description
-      (builds . ,(list->vector
-                  (map (lambda (build)
-                         `(,@build
-                           (submit_outputs . ,(submit-outputs? build))))
-                       allocated-builds))))))
+      (builds . ,(list->vector allocated-builds)))))
 
 (define (build-data-location build-id )
   (string-append (%config 'builds-dir) "/"
