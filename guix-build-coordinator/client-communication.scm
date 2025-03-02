@@ -668,12 +668,7 @@
                                     event-name
                                     (scm->json-string data))
                      port)
-                    (force-output port)
-                    ;; TODO because the chunked output port doesn't call
-                    ;; force-output on the underlying port, do that here. We
-                    ;; want this event to be sent now, rather than when some
-                    ;; buffer fills up.
-                    (force-output (request-port request)))
+                    (force-output port))
                   #:after-state-id
                   (with-exception-handler
                       (lambda (exn)
