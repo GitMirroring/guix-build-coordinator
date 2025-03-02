@@ -2488,8 +2488,6 @@
     channel))
 
 (define (start-computing-output-hash-via-channel output-hash-channel
-                                                 request
-                                                 response-port
                                                  build-uuid
                                                  tmp-output-file-name
                                                  output-file-name)

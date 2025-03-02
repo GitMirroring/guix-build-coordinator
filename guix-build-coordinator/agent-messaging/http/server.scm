@@ -57,36 +57,22 @@
   #:use-module (guix-build-coordinator coordinator)
   #:export (http-agent-messaging-start-server))
 
-(define (bad-request message . args)
-  (throw 'bad-request message args))
-
-(define (read-request-body/patch r)
-  "Reads the request body from R, as a bytevector.  Return ‘#f’
-if there was no request body."
+(define (get-request-body-port r)
   (cond
    ;; TODO Change Guile to handle chunked request bodies
    ((member '(chunked) (request-transfer-encoding r))
     (make-chunked-input-port (request-port r)
-                             ;; closing the port is handled elsewhere
                              #:keep-alive? #t))
-   ;; Since the guile-fibers webserver/Guile force reading the request body as
-   ;; a bytevector, patching read-request-body in this way to detect this
-   ;; custom header allows handling some request bodies without reading it in
-   ;; to a bytevector. This is used when handling file uploads.
-   ((assq-ref (request-headers r) 'stream-body)
-    (request-port r))
    (else
-    (let ((nbytes (request-content-length r)))
-      (and nbytes
-           (let ((bv (get-bytevector-n (request-port r) nbytes)))
-             (if (= (bytevector-length bv) nbytes)
-                 bv
-                 (bad-request "EOF while reading request body: ~a bytes of ~a"
-                              (bytevector-length bv) nbytes))))))))
+    (make-delimited-input-port
+     (request-port r)
+     (request-content-length r)
+     #t))))
 
-(module-set! (resolve-module '(web request))
-             'read-request-body
-             read-request-body/patch)
+(define (drain-request-body request)
+  ;; TODO Maybe there's a more efficient way to do this?
+  (read-response-body request)
+  *unspecified*)
 
 (define (http-agent-messaging-start-server port host secret-key-base
                                            build-coordinator
@@ -228,7 +214,6 @@ if there was no request body."
       (call-with-delay-logging update-unprocessed-hook-events))))
 
 (define (report-progress-computing-hash channel
-                                        request
                                         response-port)
   (define (write-to-response-port response)
     (display response response-port)
@@ -347,13 +332,10 @@ if there was no request body."
   (define logger
     (build-coordinator-logger build-coordinator))
 
-  ;; TODO Handle this in the controller
-  (define body
-    (read-request-body request))
-
   (define (controller-thunk)
     (match method-and-path-components
       (('GET "agent" uuid)
+       (read-request-body request)
        (let ((agent (datastore-find-agent datastore uuid)))
          (if agent
              (render-json
@@ -364,31 +346,35 @@ if there was no request body."
                              uuid)
               #:code 404))))
       (('PUT "agent" uuid)
-       (if (authenticated? uuid request)
-           (begin
-             (let* ((json-body (json-string->scm (utf8->string body)))
-                    (status (assoc-ref json-body "status"))
-                    (1min-load-average (and=> (assoc-ref json-body "load_average")
-                                              (lambda (load-average)
-                                                (assoc-ref load-average "1"))))
-                    (system-uptime (assoc-ref json-body "system_uptime"))
-                    (processor-count (assoc-ref json-body "processor_count"))
-                    (initial-status-update
-                     (eq? #t (assoc-ref json-body "initial_status_update"))))
+       (let ((json-body
+              (json->scm
+               (get-request-body-port request))))
+         (if (authenticated? uuid request)
+             (begin
+               (let* (
+                      (status (assoc-ref json-body "status"))
+                      (1min-load-average (and=> (assoc-ref json-body "load_average")
+                                                (lambda (load-average)
+                                                  (assoc-ref load-average "1"))))
+                      (system-uptime (assoc-ref json-body "system_uptime"))
+                      (processor-count (assoc-ref json-body "processor_count"))
+                      (initial-status-update
+                       (eq? #t (assoc-ref json-body "initial_status_update"))))
 
-               (update-agent-status build-coordinator uuid
-                                    status 1min-load-average
-                                    system-uptime
-                                    processor-count
-                                    #:initial-status-update?
-                                    initial-status-update))
+                 (update-agent-status build-coordinator uuid
+                                      status 1min-load-average
+                                      system-uptime
+                                      processor-count
+                                      #:initial-status-update?
+                                      initial-status-update))
 
+               (render-json
+                (agent-details build-coordinator uuid)))
              (render-json
-              (agent-details build-coordinator uuid)))
-           (render-json
-            '(("error" . "access denied"))
-            #:code 403)))
+              '(("error" . "access denied"))
+              #:code 403))))
       (('POST "agent" "fetch-session-credentials")
+       (read-request-body request)
        (let* ((query-parameters (request-query-parameters request))
               (name             (assq-ref query-parameters 'name))
               (token            (assq-ref query-parameters 'token)))
@@ -417,32 +403,38 @@ if there was no request body."
               '(("error" . "access denied"))
               #:code 403))))
       (('POST "agent" uuid "fetch-builds")
-       (if (authenticated? uuid request)
-           (let* ((json-body (json-string->scm (utf8->string body)))
-                  (target-count (assoc-ref json-body "target_count"))
-                  (systems (assoc-ref json-body "systems"))
-                  (builds (fetch-builds build-coordinator uuid
-                                        (vector->list systems)
-                                        target-count)))
+       (let ((json-body
+              (json->scm
+               (get-request-body-port request))))
+         (if (authenticated? uuid request)
+             (let* ((target-count (assoc-ref json-body "target_count"))
+                    (systems (assoc-ref json-body "systems"))
+                    (builds (fetch-builds build-coordinator uuid
+                                          (vector->list systems)
+                                          target-count)))
+               (render-json
+                `((builds . ,(list->vector builds)))))
              (render-json
-              `((builds . ,(list->vector builds)))))
-           (render-json
-            '(("error" . "access denied"))
-            #:code 403)))
+              '(("error" . "access denied"))
+              #:code 403))))
       (('PUT "build" uuid)
-       (let ((agent-id-for-build
+       (let ((json-body
+              (json->scm
+               (get-request-body-port request)))
+             (agent-id-for-build
               (datastore-agent-for-build datastore uuid)))
          (if (authenticated? agent-id-for-build request)
              (begin
                (handle-build-result build-coordinator
                                     agent-id-for-build uuid
-                                    (json-string->scm (utf8->string body)))
+                                    json-body)
                (render-json
                 "message received"))
              (render-json
               '(("error" . "access denied"))
               #:code 403))))
       (('POST "build" uuid "report-build-start")
+       (read-request-body request)
        (let ((agent-id-for-build
               (datastore-agent-for-build datastore uuid)))
          (if (authenticated? agent-id-for-build request)
@@ -456,14 +448,17 @@ if there was no request body."
               '(("error" . "access denied"))
               #:code 403))))
       (('POST "build" uuid "report-setup-failure")
-       (let ((agent-id-for-build
+       (let ((json-body
+              (json->scm
+               (get-request-body-port request)))
+             (agent-id-for-build
               (datastore-agent-for-build datastore uuid)))
          (if (authenticated? agent-id-for-build request)
              (begin
                (handle-setup-failure-report
                 build-coordinator
                 agent-id-for-build uuid
-                (json-string->scm (utf8->string body)))
+                json-body)
                (render-json
                 "message received"))
              (render-json
@@ -493,11 +488,7 @@ if there was no request body."
                            (not (member file '("." ".."))))))
 
                (let ((body-port
-                      (if (bytevector? body)
-                          ;; If the Stream-Body header isn't set, then it's possible
-                          ;; that the body will be a port
-                          (open-bytevector-input-port body)
-                          body)))
+                      (get-request-body-port request)))
                  (call-with-output-file tmp-output-file-name
                    (lambda (output-port)
                      (dump-port body-port
@@ -510,6 +501,7 @@ if there was no request body."
               '(("error" . "access denied"))
               #:code 403))))
       (('HEAD "build" uuid "output" output-name)
+       (read-request-body request)
        (let ((agent-id-for-build
               (datastore-agent-for-build datastore uuid)))
          (if (authenticated? agent-id-for-build request)
@@ -552,20 +544,20 @@ if there was no request body."
                (let ((content-length
                       (request-content-length request)))
                  (when (> content-length 0)
-                   (receive-file body
+                   (receive-file (get-request-body-port request)
                                  content-length
                                  tmp-output-file-name)))
 
                (if (file-exists? output-file-name)
-                   (render-json
-                    '(("success" . "upload already finished"))
-                    #:code 200)
+                   (begin
+                     (drain-request-body request)
+                     (render-json
+                      '(("success" . "upload already finished"))
+                      #:code 200))
                    (if (file-exists? tmp-output-file-name)
                        (let ((channel
                               (start-computing-output-hash-via-channel
                                output-hash-channel
-                               request
-                               response-port
                                uuid
                                tmp-output-file-name
                                output-file-name)))
@@ -584,15 +576,19 @@ if there was no request body."
                             (force-output (request-port request))
 
                             (report-progress-computing-hash channel
-                                                            request
                                                             response-port))))
-                       (render-json
-                        '(("error" . "tmp file missing"))
-                        #:code 400))))
-             (render-json
-              '(("error" . "access denied"))
-              #:code 403))))
+                       (begin
+                         (drain-request-body request)
+                         (render-json
+                          '(("error" . "tmp file missing"))
+                          #:code 400)))))
+             (begin
+               (drain-request-body request)
+               (render-json
+                '(("error" . "access denied"))
+                #:code 403)))))
       (('HEAD "build" uuid "output" output-name "partial")
+       (read-request-body request)
        (let ((agent-id-for-build
               (datastore-agent-for-build datastore uuid)))
          (if (authenticated? agent-id-for-build request)
@@ -634,7 +630,7 @@ if there was no request body."
                             "deleting " output-file-name)
                    (delete-file output-file-name))
 
-                 (receive-file body
+                 (receive-file (get-request-body-port request)
                                content-length
                                tmp-output-file-name
                                #:append? #t))
@@ -647,8 +643,6 @@ if there was no request body."
                        (let ((channel
                               (start-computing-output-hash-via-channel
                                output-hash-channel
-                               request
-                               response-port
                                uuid
                                tmp-output-file-name
                                output-file-name)))
@@ -671,15 +665,17 @@ if there was no request body."
                             (force-output (request-port request))
 
                             (report-progress-computing-hash channel
-                                                            request
                                                             response-port))))
                        (render-json
                         '(("error" . "tmp file missing"))
                         #:code 400))))
-             (render-json
-              '(("error" . "access denied"))
-              #:code 403))))
+             (begin
+               (drain-request-body request)
+               (render-json
+                '(("error" . "access denied"))
+                #:code 403)))))
       (('GET "metrics")
+       (read-request-body request)
        (call-with-duration-metric
         (build-coordinator-metrics-registry build-coordinator)
         "metrics_duration_seconds"
@@ -703,6 +699,7 @@ if there was no request body."
                     (write-metrics plain-metrics-registry
                                    port)))))))
       (_
+       (read-request-body request)
        (render-json
         "not-found"
         #:code 404))))

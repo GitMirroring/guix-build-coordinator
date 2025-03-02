@@ -94,7 +94,9 @@
 
             <custom-port-log>
 
-            rate-limited))
+            rate-limited
+
+            make-delimited-input-port))
 
 (eval-when (eval load compile)
   (begin
@@ -199,8 +201,6 @@
               #:headers `((connection close)
                           (content-length . ,content-length)
                           (Content-Type . "application/octet-stream")
-                          ;; read-request-body/patch looks for this header
-                          (Stream-Body . "true")
                           ,@headers)
               #:port port)))
 
@@ -1365,3 +1365,38 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
                   (forward-invocation)
                   #f))
             (forward-invocation))))))
+
+(define (make-delimited-input-port port len keep-alive?)
+  "Return an input port that reads from PORT, and makes sure that
+exactly LEN bytes are available from PORT.  Closing the returned port
+closes PORT, unless KEEP-ALIVE? is true."
+  (define bytes-read 0)
+
+  (define (fail)
+    (error
+     (simple-format #f "EOF while reading: ~a bytes of ~a"
+                    bytes-read len)))
+
+  (define (read! bv start count)
+    ;; Read at most LEN bytes in total.  HTTP/1.1 doesn't say what to do
+    ;; when a server provides more than the Content-Length, but it seems
+    ;; wise to just stop reading at LEN.
+    (let ((count (min count (- len bytes-read))))
+      (let loop ((ret (get-bytevector-n! port bv start count)))
+        (cond ((eof-object? ret)
+               (if (= bytes-read len)
+                   0                              ; EOF
+                   (fail)))
+              ((and (zero? ret) (> count 0))
+               ;; Do not return zero since zero means EOF, so try again.
+               (loop (get-bytevector-n! port bv start count)))
+              (else
+               (set! bytes-read (+ bytes-read ret))
+               ret)))))
+
+  (define close
+    (and (not keep-alive?)
+         (lambda ()
+           (close-port port))))
+
+  (make-custom-binary-input-port "delimited input port" read! #f #f close))
