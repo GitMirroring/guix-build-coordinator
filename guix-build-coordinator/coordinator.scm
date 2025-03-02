@@ -1669,9 +1669,7 @@
                        (call-with-thread
                         thread-pool
                         (lambda ()
-                          (process-event id event arguments handler))
-                        ;; TODO Make this the default through knots
-                        #:timeout #f)
+                          (process-event id event arguments handler)))
                        (put-message coordination-channel
                                     (list 'finished id))))
                     (loop (cons id running-ids)))))
