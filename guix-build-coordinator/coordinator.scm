@@ -1734,9 +1734,7 @@
             (datastore-insert-to-allocated-builds
              datastore
              agent-id
-             build-id
-             ;; This is updated later, outside the transaction
-             'null)
+             build-id)
             (build-coordinator-remove-build-from-allocation-plan
              build-coordinator build-id)
             `(,@build-details
