@@ -39,6 +39,9 @@
   #:use-module (ice-9 threads)
   #:use-module (ice-9 exceptions)
   #:use-module (rnrs bytevectors)
+  #:use-module (lzlib)
+  #:use-module (gcrypt base16)
+  #:use-module (gcrypt hash)
   #:use-module (system repl server)
   #:use-module (system repl command)
   #:use-module (system repl debug)
@@ -60,6 +63,7 @@
   #:use-module (knots thread-pool)
   #:use-module (prometheus)
   #:use-module (guix store)
+  #:use-module (guix base32)
   #:use-module (guix progress)
   #:use-module (guix derivations)
   #:use-module (guix build utils)
@@ -123,7 +127,9 @@
             handle-build-result
             handle-setup-failure-report
 
-            build-coordinator-check-and-correct-unprocessed-builds-all-inputs-built))
+            build-coordinator-check-and-correct-unprocessed-builds-all-inputs-built
+
+            start-computing-output-hash-via-channel))
 
 (define-exception-type &agent-error &error
   make-agent-error
@@ -580,13 +586,7 @@
                   listen-repl)
           (spawn-server (make-unix-domain-server-socket #:path listen-repl))))))
 
-    ;; Create some worker thread channels, which need to be created prior
-    ;; to run-fibers being called.
-    (let ((output-hash-channel
-           (make-output-hash-channel
-            build-coordinator))
-
-          (utility-thread-pool
+    (let ((utility-thread-pool
            (make-thread-pool
             18
             #:name "utility"
@@ -637,6 +637,10 @@
                     sched))
                  (iota (length schedulers))
                  schedulers))
+
+              (define output-hash-channel
+                (make-output-hash-channel
+                 build-coordinator))
 
               (set-build-coordinator-scheduler! build-coordinator
                                                 (current-scheduler))
@@ -2265,3 +2269,237 @@
   (datastore-check-and-correct-unprocessed-builds-all-inputs-built
    (build-coordinator-datastore build-coordinator)
    #:progress-reporter progress-reporter/bar))
+
+(define* (port-hash* algorithm port
+                     #:key (reporter progress-reporter/silent))
+  (let ((out get (open-hash-port algorithm)))
+    (dump-port* port out #:reporter reporter)
+    (close-port out)
+    (get)))
+
+(define* (progress-reporter/hash size callback
+                                 #:key (progress-interval
+                                        (make-time time-duration 0 10)))
+  (define total 0)
+
+  (progress-reporter
+   (start (lambda ()
+            (set! total 0)
+            (callback 0)))
+   (report (let ((report (rate-limited callback progress-interval)))
+             (lambda (transferred)
+               (set! total transferred)
+               (report transferred))))
+   (stop (lambda ()
+           (let ((size (or size total)))
+             (callback size))))))
+
+(define-record-type <hash-progress>
+  (make-hash-progress build-uuid file size bytes-hashed)
+  hash-progress?
+  (build-uuid    hash-progress-build-uuid)
+  (file          hash-progress-file)
+  (size          hash-progress-size)
+  (bytes-hashed  hash-progress-bytes-hashed
+                 set-hash-progress-bytes-hashed!))
+
+(define (make-output-hash-channel build-coordinator)
+  (define logger
+    (build-coordinator-logger build-coordinator))
+
+  (define (compute-hash-of-uploaded-output channel filename output-filename)
+     (with-exception-handler
+         (lambda (exn)
+           (log-msg
+            logger
+            'WARN
+            "error computing hash: " exn)
+
+           (when (file-exists? filename)
+             (let ((md5-hash
+                    (bytevector->base16-string
+                     (file-hash (hash-algorithm md5) filename)))
+                   (file-bytes
+                    (stat:size (stat filename))))
+               ;; I've seen exceptions happen here from lzip, so try
+               ;; deleting the tmp file so that it's re-uploaded.
+               (log-msg logger 'WARN "deleting " filename)
+               (delete-file filename)
+
+               (raise-exception
+                (make-exception
+                 exn
+                 (make-exception-with-irritants
+                  `((file-bytes . ,file-bytes)
+                    (md5-hash   . ,md5-hash)))))))
+
+           exn)
+       (lambda ()
+         (let ((hash
+                (bytevector->nix-base32-string
+                 (call-with-input-file filename
+                   (lambda (compressed-port)
+                     (call-with-lzip-input-port
+                         compressed-port
+                       (lambda (port)
+                         (port-hash* (hash-algorithm sha256)
+                                     port
+                                     #:reporter
+                                     (progress-reporter/hash
+                                      (stat:size (stat filename))
+                                      (lambda (processed-bytes)
+                                        (put-message
+                                         channel
+                                         `(update ,filename ,processed-bytes))))))))
+                   #:binary #t))))
+
+           (log-msg
+            logger
+            'DEBUG
+            "computed the hash of " filename ", renaming")
+
+           (call-with-output-file (string-append output-filename ".hash")
+             (lambda (port)
+               (simple-format port "~A\n" hash)))
+
+           (rename-file filename
+                        output-filename)
+
+           hash))
+       #:unwind? #t))
+
+  (let ((channel (make-channel))
+        (update-channels-by-filename
+         (make-hash-table))
+        (hash-progress-by-filename
+         (make-hash-table)))
+    (define display-info
+      (rate-limited
+       (lambda ()
+         (log-msg logger 'DEBUG "currently hashing "
+                  (hash-count (const #t)
+                              hash-progress-by-filename)
+                  " files")
+         (hash-for-each
+          (lambda (filename progress)
+            (match progress
+              (($ <hash-progress> build-uuid filename size
+                                  bytes-hashed)
+               (log-msg logger 'DEBUG build-uuid ": hashing " filename
+                        (if (= size bytes-hashed)
+                            " finished"
+                            "")
+                        (format
+                         #f
+                         " ~2,2f/~2,2fMB"
+                         (/ bytes-hashed 1000000)
+                         (/ size 1000000))))))
+          hash-progress-by-filename))
+       (make-time time-duration 0 30)))
+
+    (spawn-fiber
+     (lambda ()
+       (while #t
+         (with-exception-handler
+             (lambda (exn)
+               (log-msg logger 'ERROR "exception in output hash thread: " exn))
+           (lambda ()
+             (display-info)
+
+             (match (get-message channel)
+               (('request build-uuid filename output-filename update-channel)
+                (or (and=>
+                     (hash-ref update-channels-by-filename
+                               filename)
+                     (lambda (existing-channels)
+                       (log-msg logger 'DEBUG build-uuid
+                                ": adding channel to list for " filename)
+                       (hash-set! update-channels-by-filename
+                                  filename
+                                  (cons update-channel
+                                        existing-channels))))
+                    (begin
+                      (log-msg logger 'DEBUG build-uuid
+                               ": starting thread to compute hash for " filename)
+                      (let ((size
+                             ;; This call could fail
+                             (stat:size (stat filename))))
+                        (hash-set! hash-progress-by-filename
+                                   filename
+                                   (make-hash-progress
+                                    build-uuid
+                                    filename
+                                    size
+                                    0))
+
+                        (hash-set! update-channels-by-filename
+                                   filename
+                                   (list update-channel)))
+
+                      (call-with-default-io-waiters
+                       (lambda ()
+                         (call-with-new-thread
+                          (lambda ()
+                            (catch 'system-error
+                              (lambda ()
+                                (set-thread-name "compute hash"))
+                              (const #t))
+
+                            (with-exception-handler
+                                (lambda (exn)
+                                  (put-message channel
+                                               (list 'result
+                                                     filename
+                                                     exn)))
+                              (lambda ()
+                                (set-thread-name "hash output")
+                                (log-msg logger 'DEBUG build-uuid
+                                         ": computing hash of " filename)
+
+                                (put-message
+                                 channel
+                                 (list 'result
+                                       filename
+                                       (compute-hash-of-uploaded-output channel
+                                                                        filename
+                                                                        output-filename))))
+                              #:unwind? #t))))))))
+               (('update filename bytes-processed)
+                (set-hash-progress-bytes-hashed!
+                 (hash-ref hash-progress-by-filename filename)
+                 bytes-processed)
+                (for-each
+                 (lambda (update-channel)
+                   (spawn-fiber
+                    (lambda ()
+                      (put-message update-channel bytes-processed))))
+                 (hash-ref update-channels-by-filename filename)))
+               (('result filename result)
+                (for-each
+                 (lambda (update-channel)
+                   (spawn-fiber
+                    (lambda ()
+                      (put-message update-channel (list 'result result)))))
+                 (hash-ref update-channels-by-filename filename))
+
+                (hash-remove! update-channels-by-filename filename)
+                (hash-remove! hash-progress-by-filename filename))))
+           #:unwind? #t))))
+    channel))
+
+(define (start-computing-output-hash-via-channel output-hash-channel
+                                                 request
+                                                 response-port
+                                                 build-uuid
+                                                 tmp-output-file-name
+                                                 output-file-name)
+  (let ((channel (make-channel)))
+    (put-message
+     output-hash-channel
+     (list 'request
+           build-uuid
+           tmp-output-file-name
+           output-file-name
+           channel))
+
+    channel))

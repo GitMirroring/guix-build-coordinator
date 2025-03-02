@@ -92,7 +92,9 @@
             simple-format/safe
             format/safe
 
-            <custom-port-log>))
+            <custom-port-log>
+
+            rate-limited))
 
 (eval-when (eval load compile)
   (begin
@@ -1346,3 +1348,20 @@ falling back to en_US.utf8\n"
 (define-method (close-log! (self <custom-port-log>))
   (and=> (port self) close-port)
   (set! (port self) #f))
+
+(define (rate-limited proc interval)
+  "Return a procedure that will forward the invocation to PROC when the time
+elapsed since the previous forwarded invocation is greater or equal to
+INTERVAL (a time-duration object), otherwise does nothing and returns #f."
+  (let ((previous-at #f))
+    (lambda args
+      (let* ((now (current-time time-monotonic))
+             (forward-invocation (lambda ()
+                                   (set! previous-at now)
+                                   (apply proc args))))
+        (if previous-at
+            (let ((elapsed (time-difference now previous-at)))
+              (if (time>=? elapsed interval)
+                  (forward-invocation)
+                  #f))
+            (forward-invocation))))))
