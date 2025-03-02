@@ -707,14 +707,11 @@ INTERVAL (a time-duration object), otherwise does nothing and returns #f."
       (('POST "agent" uuid "fetch-builds")
        (if (authenticated? uuid request)
            (let* ((json-body (json-string->scm (utf8->string body)))
-                  ;; count is deprecated, use target_count instead
-                  (count (assoc-ref json-body "count"))
                   (target-count (assoc-ref json-body "target_count"))
                   (systems (assoc-ref json-body "systems"))
                   (builds (fetch-builds build-coordinator uuid
                                         (vector->list systems)
-                                        target-count
-                                        count)))
+                                        target-count)))
              (render-json
               `((builds . ,(list->vector builds)))))
            (render-json

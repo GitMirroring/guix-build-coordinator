@@ -106,6 +106,7 @@
             datastore-fetch-build-to-allocate
             datastore-check-if-derivation-conflicts?
             datastore-insert-to-allocated-builds
+            datastore-update-allocated-build-submit-outputs
             datastore-insert-background-job
             datastore-delete-background-job
             datastore-select-background-jobs
@@ -3516,25 +3517,55 @@ WHERE build_derivation_outputs.derivation_id = :derivation_id
 (define-method (datastore-insert-to-allocated-builds
                 (datastore <sqlite-datastore>)
                 agent-id
-                build-uuids)
+                build-uuid
+                submit-outputs?)
   (call-with-writer-thread
    datastore
    (lambda (db)
-     (sqlite-exec
-      db
-      (string-append
-       "
-INSERT INTO allocated_builds (build_id, agent_id) VALUES "
-       (string-join
-        (map (lambda (build-uuid)
-               (simple-format
-                #f
-                "(~A, '~A')"
-                (db-find-build-id db build-uuid)
-                agent-id))
-             build-uuids)
-        ", ")
-       ";")))))
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+INSERT INTO allocated_builds (build_id, agent_id, submit_outputs)
+  VALUES (:build_id, :agent_id, :submit_outputs)"
+             #:cache? #t)))
+
+       (sqlite-bind-arguments
+        statement
+        #:build_id (db-find-build-id db build-uuid)
+        #:agent_id agent-id
+        #:submit_outputs
+        (cond
+         ((eq? submit-outputs? 'null) "NULL")
+         ((eq? #f submit-outputs?) 0)
+         ((eq? #t submit-outputs?) 1)
+         (else (error "unknown submit-outputs"))))
+
+       (sqlite-step-and-reset statement))))
+  #t)
+
+(define-method (datastore-update-allocated-build-submit-outputs
+                (datastore <sqlite-datastore>)
+                build-uuid
+                submit-outputs?)
+  (call-with-writer-thread
+   datastore
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+UPDATE allocated_builds
+SET submit_outputs = :submit_outputs
+WHERE build_id = :build_id"
+             #:cache? #t)))
+       (sqlite-bind-arguments
+        statement
+        #:build_id (db-find-build-id db build-uuid)
+        #:submit_outputs (if submit-outputs? 1 0))
+
+       (sqlite-step-and-reset statement))))
+  #t)
 
 (define-method (datastore-list-allocation-plan-builds
                 (datastore <sqlite-datastore>)
@@ -3615,7 +3646,7 @@ LIMIT :limit"
              "
 SELECT builds.uuid, derivations.name,
        unprocessed_builds_with_derived_priorities.derived_priority,
-       builds.canceled
+       builds.canceled, allocated_builds.submit_outputs
 FROM builds
 INNER JOIN derivations
   ON builds.derivation_id = derivations.id
@@ -3632,11 +3663,17 @@ WHERE allocated_builds.agent_id = :agent_id"
 
        (let ((builds (sqlite-map
                       (match-lambda
-                        (#(uuid derivation_name derived_priority canceled)
+                        (#(uuid derivation_name derived_priority canceled
+                                submit_outputs)
                          `((uuid             . ,uuid)
                            (derivation_name  . ,derivation_name)
                            (derived_priority . ,derived_priority)
-                           (canceled         . ,(= 1 canceled)))))
+                           (canceled         . ,(= 1 canceled))
+                           (submit_outputs   . ,(cond
+                                                 ((not submit_outputs)
+                                                  'null)
+                                                 (else
+                                                  (= 1 submit_outputs)))))))
                       statement)))
          (sqlite-reset statement)
 

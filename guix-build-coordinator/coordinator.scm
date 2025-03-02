@@ -1333,6 +1333,11 @@
                  (list 'stats reply))
     (get-message reply)))
 
+(define (build-coordinator-count-allocation-plan-builds coordinator agent-id)
+  (or (assoc-ref (build-coordinator-allocation-plan-stats coordinator)
+                 agent-id)
+      0))
+
 (define (build-coordinator-fetch-agent-allocation-plan coordinator agent-id)
   (let ((reply (make-channel)))
     (put-message (build-coordinator-allocator-channel coordinator)
@@ -1736,8 +1741,7 @@
                                               handler)))))
    (build-coordinator-hooks build-coordinator)))
 
-(define (fetch-builds build-coordinator agent systems
-                      max-builds deprecated-requested-count)
+(define (fetch-builds build-coordinator agent systems max-builds)
   (define datastore
     (build-coordinator-datastore build-coordinator))
 
@@ -1746,10 +1750,16 @@
                           build-coordinator agent-id)))
       (if build-details
           (let ((build-id (assq-ref build-details 'uuid)))
-            (datastore-insert-to-allocated-builds datastore agent-id (list build-id))
+            (datastore-insert-to-allocated-builds
+             datastore
+             agent-id
+             build-id
+             ;; This is updated later, outside the transaction
+             'null)
             (build-coordinator-remove-build-from-allocation-plan
              build-coordinator build-id)
-            build-details)
+            `(,@build-details
+              (submit_outputs . null)))
           #f)))
 
   (define (allocate-several-builds agent-id count)
@@ -1773,29 +1783,73 @@
                (datastore-list-agent-builds datastore agent))
               (start-count
                (length initially-allocated-builds))
-              (target-count (or max-builds
-                                (+ start-count
-                                   deprecated-requested-count))))
+              (target-count max-builds))
          (if (< start-count target-count)
              (let ((new-builds
                     (allocate-several-builds agent
                                              (- target-count start-count))))
-               ;; Previously allocate builds just returned newly allocated
-               ;; builds, but if max-builds is provided, return all the
-               ;; builds. This means the agent can handle this in a idempotent
-               ;; manor.
-               (if max-builds
-                   (append initially-allocated-builds
-                           new-builds)
-                   new-builds))
-             ;; Previously allocate builds just returned newly allocated builds,
-             ;; but if max-builds is provided, return all the builds. This means
-             ;; the agent can handle this in a idempotent manor.
-             (if max-builds
-                 initially-allocated-builds
-                 '()))))
+               (if (null? new-builds)
+                   (values initially-allocated-builds
+                           #f)
+                   (values (append initially-allocated-builds
+                                   new-builds)
+                           #t)))
+             (values initially-allocated-builds
+                     #f))))
      #:duration-metric-name "allocate_builds_to_agent"
      #:duration-metric-buckets %command-duration-histogram-buckets))
+
+  (define (send-agent-builds-allocated-event builds)
+    (build-coordinator-send-event
+     build-coordinator
+     "agent-builds-allocated"
+     `((agent_id . ,agent)
+       (builds   . ,(list->vector
+                     (map
+                      (lambda (build)
+                        `(,@build
+                          (tags
+                           . ,(list->vector
+                               (map
+                                (match-lambda
+                                  ((key . value)
+                                   `((key   . ,key)
+                                     (value . ,value))))
+                                (vector->list
+                                 (datastore-fetch-build-tags
+                                  datastore
+                                  (assq-ref build 'uuid))))))))
+                      builds))))))
+
+  (define (submit-outputs? build)
+    (with-exception-handler
+        (lambda (exn)
+          (log-msg (build-coordinator-logger build-coordinator)
+                   'CRITICAL
+                   "build-submit-outputs hook raised exception: "
+                   exn))
+      (lambda ()
+        (with-exception-handler
+            (lambda (exn)
+              (backtrace)
+              (raise-exception exn))
+          (lambda ()
+            (let ((hook-result
+                   (call-with-delay-logging
+                    (lambda ()
+                      (build-submit-outputs-hook
+                       build-coordinator
+                       (assq-ref build 'uuid))))))
+              (if (boolean? hook-result)
+                  hook-result
+                  (begin
+                    (log-msg
+                     (build-coordinator-logger build-coordinator)
+                     'CRITICAL
+                     "build-submit-outputs hook returned non boolean: "
+                     hook-result)
+                    #t))))))
+      #:unwind? #t))
 
   (call-with-duration-metric
    (build-coordinator-metrics-registry build-coordinator)
@@ -1811,65 +1865,31 @@
             (trigger-build-allocation build-coordinator)))
 
         (let ((builds
-               (get-builds)))
+               new-builds-allocated?
+               (if (= 0
+                      (build-coordinator-count-allocation-plan-builds
+                       build-coordinator
+                       agent))
+                   (values
+                    (datastore-list-agent-builds datastore agent)
+                    #f)
+                   (get-builds))))
 
-          (build-coordinator-send-event
-           build-coordinator
-           "agent-builds-allocated"
-           `((agent_id . ,agent)
-             (builds   . ,(list->vector
-                           (map
-                            (lambda (build)
-                              `(,@build
-                                (tags
-                                 . ,(list->vector
-                                     (map
-                                      (match-lambda
-                                        ((key . value)
-                                         `((key   . ,key)
-                                           (value . ,value))))
-                                      (vector->list
-                                       (datastore-fetch-build-tags
-                                        datastore
-                                        (assq-ref build 'uuid))))))))
-                            builds)))))
+          (when new-builds-allocated?
+            (send-agent-builds-allocated-event builds))
 
-          (fibers-map
+          (map
            (lambda (build)
-             (define submit-outputs?
-               (with-exception-handler
-                   (lambda (exn)
-                     (log-msg (build-coordinator-logger build-coordinator)
-                              'CRITICAL
-                              "build-submit-outputs hook raised exception: "
-                              exn))
-                 (lambda ()
-                   (with-exception-handler
-                       (lambda (exn)
-                         (backtrace)
-                         (raise-exception exn))
-                     (lambda ()
-                       (let ((hook-result
-                              (call-with-delay-logging
-                               (lambda ()
-                                 (build-submit-outputs-hook
-                                  build-coordinator
-                                  (assq-ref build 'uuid))))))
-                         (if (boolean? hook-result)
-                             hook-result
-                             (begin
-                               (log-msg
-                                (build-coordinator-logger build-coordinator)
-                                'CRITICAL
-                                "build-submit-outputs hook returned non boolean: "
-                                hook-result)
-                               #t))))))
-                 #:unwind? #t))
+             (if (eq? 'null (assq-ref build 'submit_outputs))
+                 (let ((submit-outputs? (submit-outputs? build)))
+                   (datastore-update-allocated-build-submit-outputs
+                    (build-coordinator-datastore build-coordinator)
+                    (assq-ref build 'uuid)
+                    submit-outputs?)
 
-             `(,@build
-               ;; TODO This needs reconsidering when things having been built in
-               ;; the past doesn't necessarily mean they're still available.
-               (submit_outputs . ,submit-outputs?)))
+                   `(,@(alist-delete 'submit_outputs build)
+                     (submit_outputs . ,submit-outputs?)))
+                 build))
            builds)))))))
 
 (define (agent-details build-coordinator agent-id)
