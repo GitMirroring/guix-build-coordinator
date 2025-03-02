@@ -89,7 +89,28 @@
                         build-coordinator
                         utility-thread-pool)))
    #:host host
-   #:port port))
+   #:port port
+   #:exception-handler
+   (lambda (exn request)
+     (unless (or
+              (thread-pool-timeout-error? exn)
+              (client-error? exn))
+       (default-exception-handler exn request))
+
+     (cond
+      ((client-error? exn)
+       (render-json
+        `((error . ,(client-error-details exn)))
+        #:code 400))
+      ((thread-pool-timeout-error? exn)
+       (render-json
+        `((error . ,(simple-format #f "~A" exn)))
+        #:code 503))
+      (else
+       (render-json
+        `((error . 500))
+        #:code 500
+        #:extra-headers '(connection . (close))))))))
 
 (define (controller request
                     method-and-path-components
@@ -113,621 +134,576 @@
          (build-coordinator-metrics-registry build-coordinator)
          "read_derivation_error_total")))
 
-  (define (controller-thunk)
-    (match method-and-path-components
-      (('GET "build" uuid)
-       (match (datastore-find-build datastore uuid)
-         (#f
-          (render-json '((error . "no build found"))
-                       #:code 404))
-         (build-details
-          (let ((derivation-inputs
-                 (map
-                  (lambda (derivation-input-details)
-                    (let ((builds (datastore-list-builds-for-output
+  (match method-and-path-components
+    (('GET "build" uuid)
+     (match (datastore-find-build datastore uuid)
+       (#f
+        (render-json '((error . "no build found"))
+                     #:code 404))
+       (build-details
+        (let ((derivation-inputs
+               (map
+                (lambda (derivation-input-details)
+                  (let ((builds (datastore-list-builds-for-output
+                                 datastore
+                                 (assq-ref derivation-input-details
+                                           'output))))
+                    `(,@derivation-input-details
+                      (builds . ,(list->vector builds)))))
+                (datastore-find-derivation-inputs
+                 datastore
+                 (assq-ref build-details 'derivation-name))))
+              (setup-failures
+               (map
+                (lambda (setup-failure)
+                  `(,@setup-failure
+                    ,@(if (string=? (assq-ref setup-failure 'failure-reason)
+                                    "missing_inputs")
+                          `((missing-inputs
+                             . ,(list->vector
+                                 (map
+                                  (lambda (missing-input)
+                                    (let ((builds-for-missing-input
+                                           (datastore-list-builds-for-output
+                                            datastore
+                                            missing-input)))
+                                      `((missing-input . ,missing-input)
+                                        (builds . ,(list->vector
+                                                    builds-for-missing-input)))))
+                                  (datastore-list-setup-failure-missing-inputs
                                    datastore
-                                   (assq-ref derivation-input-details
-                                             'output))))
-                      `(,@derivation-input-details
-                        (builds . ,(list->vector builds)))))
-                  (datastore-find-derivation-inputs
-                   datastore
-                   (assq-ref build-details 'derivation-name))))
-                (setup-failures
-                 (map
-                  (lambda (setup-failure)
-                    `(,@setup-failure
-                      ,@(if (string=? (assq-ref setup-failure 'failure-reason)
-                                      "missing_inputs")
-                            `((missing-inputs
-                               . ,(list->vector
-                                   (map
-                                    (lambda (missing-input)
-                                      (let ((builds-for-missing-input
-                                             (datastore-list-builds-for-output
-                                              datastore
-                                              missing-input)))
-                                        `((missing-input . ,missing-input)
-                                          (builds . ,(list->vector
-                                                      builds-for-missing-input)))))
-                                    (datastore-list-setup-failure-missing-inputs
-                                     datastore
-                                     (assq-ref setup-failure 'id))))))
-                            '())))
-                  (datastore-list-setup-failures-for-build
-                   datastore
-                   (assq-ref build-details 'uuid))))
-                (tags
-                 (datastore-fetch-build-tags datastore uuid))
-                (result
-                 (datastore-find-build-result datastore uuid)))
-            (render-json
-             `(,@(alist-delete
-                  'created-at
-                  (alist-delete
-                   'end-time
-                   build-details))
-               ,@(if (or (assq-ref build-details 'processed)
-                         (assq-ref build-details 'canceled))
-                     '()
-                    (datastore-find-unprocessed-build-entry datastore uuid))
-               (created-at        . ,(or (and=>
-                                          (assq-ref build-details 'created-at)
-                                          (lambda (time)
-                                            (strftime "%F %T" time)))
-                                         'null))
-               (end-time          . ,(or (and=>
-                                          (assq-ref build-details 'end-time)
-                                          (lambda (time)
-                                            (strftime "%F %T" time)))
-                                         'null))
-               (tags              . ,(vector-map
-                                      (lambda (_ tag)
-                                        (match tag
-                                          ((key . value)
-                                           `((key   . ,key)
-                                             (value . ,value)))))
-                                      tags))
-               ,@(or (and=> result
-                            (lambda (result)
-                              `((result . ,result))))
-                     '())
-               (derivation-inputs . ,(list->vector derivation-inputs))
-               (setup-failures    . ,(list->vector setup-failures))))))))
-      (('POST "build" uuid "cancel")
-       (let ((query-parameters (request-query-parameters request)))
-         (render-json
-          `((result
-             .
-             ,(cancel-build build-coordinator uuid
-                            #:ignore-if-build-required-by-another?
-                            (string=? (or (assq-ref
-                                           query-parameters
-                                           'ignore-if-build-required-by-another)
-                                          "")
-                                      "true")
-                            #:skip-updating-derived-priorities?
-                            (string=? (or
-                                       (assq-ref query-parameters
-                                                 'skip-updating-derived-priorities)
-                                       "")
-                                      "true")))))))
-      (('POST "build" uuid "update-priority")
-       (let ((query-parameters (request-query-parameters request)))
-         (update-build-priority
-          build-coordinator
-          uuid
-          (assoc-ref body "new_priority")
-          #:skip-updating-derived-priorities?
-          (string=? (or
-                     (assq-ref query-parameters
-                               'skip-updating-derived-priorities)
-                     "")
-                    "true")
-          #:override-derived-priority
-          (assoc-ref body "override_derived_priority"))
-
-         (render-json
-          `((result . "build-priority-updated")))))
-      (('GET "builds" "blocking")
-       (let ((query-parameters (request-query-parameters request)))
-         (render-json
-          `((builds
-             . ,(list->vector
-                 (datastore-list-failed-builds-with-blocking-count
-                  datastore
-                  (assq-ref query-parameters 'system)
-                  #:include-cancelled?
-                  (assq-ref query-parameters 'include_cancelled?))))))))
-      (('GET "output" output-components ...)
-       (let* ((output (string-append
-                       "/" (string-join output-components "/")))
-              (builds (datastore-list-builds-for-output datastore
-                                                        output)))
-         (render-json
-          `((builds . ,(list->vector builds))))))
-      (('GET "agents")
+                                   (assq-ref setup-failure 'id))))))
+                          '())))
+                (datastore-list-setup-failures-for-build
+                 datastore
+                 (assq-ref build-details 'uuid))))
+              (tags
+               (datastore-fetch-build-tags datastore uuid))
+              (result
+               (datastore-find-build-result datastore uuid)))
+          (render-json
+           `(,@(alist-delete
+                'created-at
+                (alist-delete
+                 'end-time
+                 build-details))
+             ,@(if (or (assq-ref build-details 'processed)
+                       (assq-ref build-details 'canceled))
+                   '()
+                   (datastore-find-unprocessed-build-entry datastore uuid))
+             (created-at        . ,(or (and=>
+                                        (assq-ref build-details 'created-at)
+                                        (lambda (time)
+                                          (strftime "%F %T" time)))
+                                       'null))
+             (end-time          . ,(or (and=>
+                                        (assq-ref build-details 'end-time)
+                                        (lambda (time)
+                                          (strftime "%F %T" time)))
+                                       'null))
+             (tags              . ,(vector-map
+                                    (lambda (_ tag)
+                                      (match tag
+                                        ((key . value)
+                                         `((key   . ,key)
+                                           (value . ,value)))))
+                                    tags))
+             ,@(or (and=> result
+                          (lambda (result)
+                            `((result . ,result))))
+                   '())
+             (derivation-inputs . ,(list->vector derivation-inputs))
+             (setup-failures    . ,(list->vector setup-failures))))))))
+    (('POST "build" uuid "cancel")
+     (let ((query-parameters (request-query-parameters request)))
        (render-json
-        `((agents
+        `((result
+           .
+           ,(cancel-build build-coordinator uuid
+                          #:ignore-if-build-required-by-another?
+                          (string=? (or (assq-ref
+                                         query-parameters
+                                         'ignore-if-build-required-by-another)
+                                        "")
+                                    "true")
+                          #:skip-updating-derived-priorities?
+                          (string=? (or
+                                     (assq-ref query-parameters
+                                               'skip-updating-derived-priorities)
+                                     "")
+                                    "true")))))))
+    (('POST "build" uuid "update-priority")
+     (let ((query-parameters (request-query-parameters request)))
+       (update-build-priority
+        build-coordinator
+        uuid
+        (assoc-ref body "new_priority")
+        #:skip-updating-derived-priorities?
+        (string=? (or
+                   (assq-ref query-parameters
+                             'skip-updating-derived-priorities)
+                   "")
+                  "true")
+        #:override-derived-priority
+        (assoc-ref body "override_derived_priority"))
+
+       (render-json
+        `((result . "build-priority-updated")))))
+    (('GET "builds" "blocking")
+     (let ((query-parameters (request-query-parameters request)))
+       (render-json
+        `((builds
            . ,(list->vector
-               (map (lambda (agent)
-                      `(,@agent
-                        (allocated_builds
-                         . ,(list->vector
-                             (datastore-list-agent-builds
-                              datastore
-                              (assq-ref agent 'uuid))))
-                        (tags . ,(vector-map
-                                  (match-lambda*
-                                    ((index (key . value))
-                                     `((key   . ,key)
-                                       (value . ,value))))
-                                  (datastore-fetch-agent-tags
-                                   datastore
-                                   (assq-ref agent 'uuid))))
-                        (requested_systems
-                         . ,(list->vector
-                             (datastore-agent-requested-systems
-                              datastore
-                              (assq-ref agent 'uuid))))))
-                    (datastore-list-agents datastore)))))))
-      (('POST "agents")
-       (let ((uuid (new-agent
-                    datastore
-                    #:requested-uuid (assoc-ref body "requested-uuid")
-                    #:description (assoc-ref body "description"))))
-         (render-json
-          `((agent-id . ,uuid)))))
-      (('POST "dynamic-auth-tokens")
-       (let ((token (random-token)))
-         (datastore-insert-dynamic-auth-token datastore token)
-         (render-json
-          `((token . ,token)))))
-      (('GET "agent" agent-id)
-       (let ((agent-details (datastore-find-agent datastore agent-id)))
-         (render-json
-          `((id . ,agent-id)
-            ,@agent-details
-            (tags                  . ,(vector-map
-                                       (lambda (_ tag)
-                                         (match tag
-                                           ((key . value)
-                                            `((key   . ,key)
-                                              (value . ,value)))))
-                                       (datastore-fetch-agent-tags
+               (datastore-list-failed-builds-with-blocking-count
+                datastore
+                (assq-ref query-parameters 'system)
+                #:include-cancelled?
+                (assq-ref query-parameters 'include_cancelled?))))))))
+    (('GET "output" output-components ...)
+     (let* ((output (string-append
+                     "/" (string-join output-components "/")))
+            (builds (datastore-list-builds-for-output datastore
+                                                      output)))
+       (render-json
+        `((builds . ,(list->vector builds))))))
+    (('GET "agents")
+     (render-json
+      `((agents
+         . ,(list->vector
+             (map (lambda (agent)
+                    `(,@agent
+                      (allocated_builds
+                       . ,(list->vector
+                           (datastore-list-agent-builds
+                            datastore
+                            (assq-ref agent 'uuid))))
+                      (tags . ,(vector-map
+                                (match-lambda*
+                                  ((index (key . value))
+                                   `((key   . ,key)
+                                     (value . ,value))))
+                                (datastore-fetch-agent-tags
+                                 datastore
+                                 (assq-ref agent 'uuid))))
+                      (requested_systems
+                       . ,(list->vector
+                           (datastore-agent-requested-systems
+                            datastore
+                            (assq-ref agent 'uuid))))))
+                  (datastore-list-agents datastore)))))))
+    (('POST "agents")
+     (let ((uuid (new-agent
+                  datastore
+                  #:requested-uuid (assoc-ref body "requested-uuid")
+                  #:description (assoc-ref body "description"))))
+       (render-json
+        `((agent-id . ,uuid)))))
+    (('POST "dynamic-auth-tokens")
+     (let ((token (random-token)))
+       (datastore-insert-dynamic-auth-token datastore token)
+       (render-json
+        `((token . ,token)))))
+    (('GET "agent" agent-id)
+     (let ((agent-details (datastore-find-agent datastore agent-id)))
+       (render-json
+        `((id . ,agent-id)
+          ,@agent-details
+          (tags                  . ,(vector-map
+                                     (lambda (_ tag)
+                                       (match tag
+                                         ((key . value)
+                                          `((key   . ,key)
+                                            (value . ,value)))))
+                                     (datastore-fetch-agent-tags
+                                      datastore
+                                      agent-id)))
+          (allocated_builds      . ,(list->vector
+                                     (datastore-list-agent-builds
+                                      datastore
+                                      agent-id)))))))
+    (('GET "agent" agent-id (or "build-allocation-plan"
+                                ;; TODO Remove _ variant
+                                "build_allocation_plan"))
+     (let ((agent-details (datastore-find-agent datastore agent-id)))
+       (render-json
+        `((build_allocation_plan
+           . ,(list->vector
+               (build-coordinator-list-allocation-plan-builds
+                build-coordinator
+                agent-id)))))))
+    (('POST "agent" agent-id "passwords")
+     (let ((password (new-agent-password
+                      datastore
+                      #:agent agent-id)))
+       (render-json
+        `((new-password . ,password)))))
+    (('POST "agent" agent-id "tags")
+     (let ((agent-details (datastore-find-agent datastore agent-id)))
+       (if agent-details
+           (begin
+             (datastore-replace-agent-tags
+              datastore
+              agent-id
+              (vector-map
+               (lambda (_ tag)
+                 `((key   . ,(assoc-ref tag "key"))
+                   (value . ,(assoc-ref tag "value"))))
+               (assoc-ref body "tags")))
+             (render-json
+              `((result . success))))
+           (render-json
+            `((error . 404))
+            #:code 404))))
+    (('POST "agent" agent-id "active")
+     (let ((agent-details (datastore-find-agent datastore agent-id)))
+       (if agent-details
+           (let ((active? (match (assoc "active" body)
+                            (("active" . active?) active?))))
+             (if (boolean? active?)
+                 (begin
+                   (set-agent-active build-coordinator
+                                     agent-id
+                                     active?)
+                   (render-json
+                    `((result . success))))
+                 (render-json
+                  `((error . "active must be a boolean"))
+                  #:code 400)))
+           (render-json
+            `((error . 404))
+            #:code 404))))
+    (('GET "setup-failures")
+     (let ((query-parameters (request-query-parameters request)))
+       (render-json
+        `((setup_failures
+           . ,(hash-map->list
+               (lambda (k v)
+                 (cons k (list->vector v)))
+               (datastore-fetch-setup-failures
+                datastore
+                #:agent-id (assq-ref query-parameters 'agent-id))))))))
+    (('GET "builds")
+     (let* ((query-parameters (request-query-parameters request))
+            (fold-builds-args
+             (list
+              #:tags
+              (filter-map (match-lambda
+                            ((key . value)
+                             (if (eq? key 'tag)
+                                 (match (string-split value #\:)
+                                   ((tag-key tag-value)
+                                    (cons tag-key tag-value))
+                                   ((tag-key) tag-key))
+                                 #f)))
+                          query-parameters)
+              #:not-tags
+              (filter-map (match-lambda
+                            ((key . value)
+                             (if (eq? key 'not_tag)
+                                 (match (string-split value #\:)
+                                   ((tag-key tag-value)
+                                    (cons tag-key tag-value))
+                                   ((tag_key) tag_key))
+                                 #f)))
+                          query-parameters)
+              #:systems
+              (filter-map (match-lambda
+                            ((key . value)
+                             (if (eq? key 'system)
+                                 value
+                                 #f)))
+                          query-parameters)
+              #:not-systems
+              (filter-map (match-lambda
+                            ((key . value)
+                             (if (eq? key 'not-system)
+                                 value
+                                 #f)))
+                          query-parameters)
+              #:processed
+              (match (assq 'processed query-parameters)
+                ((_ . val)
+                 (string=? val "true"))
+                (#f 'unset))
+              #:canceled
+              (match (assq 'canceled query-parameters)
+                ((_ . val)
+                 (string=? val "true"))
+                (#f 'unset))
+              #:priority->
+              (or (and=> (assq-ref query-parameters 'priority_gt)
+                         string->number)
+                  'unset)
+              #:priority-<
+              (or (and=> (assq-ref query-parameters 'priority_lt)
+                         string->number)
+                  'unset)
+              #:created-at->
+              (or (and=> (assq-ref query-parameters 'created_at_gt)
+                         datastore-validate-datetime-string)
+                  'unset)
+              #:created-at-<
+              (or (and=> (assq-ref query-parameters 'created_at_lt)
+                         datastore-validate-datetime-string)
+                  'unset)
+              #:relationship
+              (or (and=> (assq-ref query-parameters 'relationship)
+                         string->symbol)
+                  'unset)
+              #:after-id
+              (assq-ref query-parameters 'after_id)
+              #:limit
+              (and=> (assq-ref query-parameters 'limit)
+                     string->number))))
+
+       (list
+        (build-response
+         #:code 200
+         #:headers '((content-type . (application/json-seq))))
+        (lambda (port)
+          (apply datastore-fold-builds
+                 datastore
+                 (lambda (build-details _)
+                   (scm->json-seq
+                    `((,@(alist-delete
+                          'created-at
+                          (alist-delete
+                           'end-time
+                           build-details))
+                       (created-at        . ,(or
+                                              (and=>
+                                               (assq-ref build-details 'created-at)
+                                               (lambda (time)
+                                                 (strftime "%F %T" time)))
+                                              'null))
+                       (end-time          . ,(or (and=>
+                                                  (assq-ref build-details 'end-time)
+                                                  (lambda (time)
+                                                    (strftime "%F %T" time)))
+                                                 'null))
+                       (tags              . ,(vector-map
+                                              (lambda (_ tag)
+                                                (match tag
+                                                  ((key . value)
+                                                   `((key   . ,key)
+                                                     (value . ,value)))))
+                                              (datastore-fetch-build-tags
+                                               datastore
+                                               (assq-ref build-details 'uuid))))))
+                    port)
+                   #t)
+                 #t
+                 fold-builds-args)))))
+    (('POST "builds")
+     (let ((derivation-file (assoc-ref body "derivation"))
+           (substitute-urls
+            (and=> (assoc-ref body "substitute-urls")
+                   vector->list)))
+       (unless (string? derivation-file)
+         (raise-exception
+          (make-exception-with-message
+           (simple-format #f "derivation must be a string: ~A\n"
+                          derivation))))
+
+       (unless (derivation-path? derivation-file)
+         (raise-exception
+          (make-exception-with-message
+           "invalid derivation path")))
+
+       (string-for-each
+        (lambda (c)
+          (unless (or (char-alphabetic? c)
+                      (char-numeric? c)
+                      (member c '(#\+ #\- #\. #\_ #\? #\=)))
+            (raise-exception
+             (make-exception-with-message
+              (simple-format #f "invalid character in derivation name: ~A"
+                             c)))))
+        (store-path-base derivation-file))
+
+       (define (read-drv/substitute derivation-file)
+         (call-with-delay-logging
+          (lambda ()
+            (with-store/non-blocking store
+              (unless (valid-path? store derivation-file)
+                (with-port-timeouts
+                 (lambda ()
+                   (substitute-derivation store
+                                          derivation-file
+                                          #:substitute-urls substitute-urls))
+                 #:timeout 60)))))
+         ;; Read the derivation in a thread to avoid blocking fibers
+         (call-with-thread
+          utility-thread-pool
+          (lambda ()
+            (read-derivation-from-file* derivation-file))
+          #:duration-logger
+          (lambda (duration)
+            (log-delay read-derivation-from-file*
+                       duration))))
+
+       (let ((submit-build-result
+              (call-with-delay-logging
+               submit-build
+               #:args
+               `(,build-coordinator
+                 ,derivation-file
+                 #:read-drv
+                 ,(let ((memoized-drv #f))
+                    (lambda (derivation-file)
+                      (or
+                       memoized-drv
+                       (with-exception-handler
+                           (lambda (exn)
+                             (log-msg
+                              (build-coordinator-logger build-coordinator)
+                              'WARN
+                              "exception substituting derivation " derivation-file
+                              ": " exn)
+                             (raise-exception exn))
+                         (lambda ()
+                           (with-exception-handler
+                               (lambda (exn)
+                                 (print-backtrace-and-exception/knots exn)
+                                 (raise-exception exn))
+                             (lambda ()
+                               (let ((result
+                                      (retry-on-error
+                                       (lambda ()
+                                         (read-drv/substitute derivation-file))
+                                       #:times 2
+                                       #:delay 3
+                                       #:error-hook
+                                       (lambda _
+                                         (metric-increment read-drv-error-count-metric)))))
+                                 (set! memoized-drv result)
+                                 result))))
+                         #:unwind? #t))))
+                 ,@(let ((priority (assoc-ref body "priority")))
+                     (if priority
+                         `(#:priority ,priority)
+                         '()))
+                 ,@(if (assoc-ref body "ignore-if-build-for-derivation-exists")
+                       '(#:ignore-if-build-for-derivation-exists? #t)
+                       '())
+                 ,@(if (assoc-ref body "ignore-if-build-for-outputs-exists")
+                       '(#:ignore-if-build-for-outputs-exists? #t)
+                       '())
+                 ,@(if (assoc-ref
+                        body "ensure-all-related-derivation-outputs-have-builds")
+                       '(#:ensure-all-related-derivation-outputs-have-builds? #t)
+                       '())
+                 ,@(if (assoc-ref
+                        body "skip-updating-derived-priorities")
+                       '(#:skip-updating-derived-priorities? #t)
+                       '())
+                 ,@(if (assoc-ref body "tags")
+                       `(#:tags
+                         ,(map
+                           (lambda (tag)
+                             (cons (assoc-ref tag "key")
+                                   (assoc-ref tag "value")))
+                           (vector->list (assoc-ref body "tags"))))
+                       '())
+                 ,@(or (and=> (assoc-ref body "defer-until")
+                              (lambda (date)
+                                `(#:defer-until
+                                  ,(string->date date "~Y-~m-~d ~H:~M:~S"))))
+                       '()))
+               #:threshold 10)))
+         (render-json submit-build-result))))
+    (('GET "state")
+     ;; Use a write transaction here to get a snapshot of the state plus the
+     ;; state-id
+     (render-json
+      (datastore-call-with-transaction
+       datastore
+       (lambda (_)
+         (let ((allocation-plan-counts
+                (build-coordinator-allocation-plan-stats build-coordinator)))
+           `((state_id . ,(build-coordinator-get-state-id build-coordinator))
+             (agents   . ,(list->vector
+                           (map
+                            (lambda (agent-details)
+                              (let ((agent-id
+                                     (assq-ref agent-details 'uuid)))
+                                `(,@agent-details
+                                  (last_status_update
+                                   . ,(datastore-find-agent-status datastore
+                                                                   agent-id))
+                                  (requested_systems
+                                   . ,(list->vector
+                                       (datastore-agent-requested-systems
                                         datastore
                                         agent-id)))
-            (allocated_builds      . ,(list->vector
-                                       (datastore-list-agent-builds
-                                        datastore
-                                        agent-id)))))))
-      (('GET "agent" agent-id (or "build-allocation-plan"
-                                  ;; TODO Remove _ variant
-                                  "build_allocation_plan"))
-       (let ((agent-details (datastore-find-agent datastore agent-id)))
-         (render-json
-          `((build_allocation_plan
-             . ,(list->vector
-                 (build-coordinator-list-allocation-plan-builds
-                  build-coordinator
-                  agent-id)))))))
-      (('POST "agent" agent-id "passwords")
-       (let ((password (new-agent-password
-                        datastore
-                        #:agent agent-id)))
-         (render-json
-          `((new-password . ,password)))))
-      (('POST "agent" agent-id "tags")
-       (let ((agent-details (datastore-find-agent datastore agent-id)))
-         (if agent-details
-             (begin
-               (datastore-replace-agent-tags
-                datastore
-                agent-id
-                (vector-map
-                 (lambda (_ tag)
-                   `((key   . ,(assoc-ref tag "key"))
-                     (value . ,(assoc-ref tag "value"))))
-                 (assoc-ref body "tags")))
-               (render-json
-                `((result . success))))
-             (render-json
-              `((error . 404))
-              #:code 404))))
-      (('POST "agent" agent-id "active")
-       (let ((agent-details (datastore-find-agent datastore agent-id)))
-         (if agent-details
-             (let ((active? (match (assoc "active" body)
-                              (("active" . active?) active?))))
-               (if (boolean? active?)
-                   (begin
-                     (set-agent-active build-coordinator
-                                       agent-id
-                                       active?)
-                     (render-json
-                      `((result . success))))
-                   (render-json
-                    `((error . "active must be a boolean"))
-                    #:code 400)))
-             (render-json
-              `((error . 404))
-              #:code 404))))
-      (('GET "setup-failures")
-       (let ((query-parameters (request-query-parameters request)))
-         (render-json
-          `((setup_failures
-             . ,(hash-map->list
-                 (lambda (k v)
-                   (cons k (list->vector v)))
-                 (datastore-fetch-setup-failures
-                  datastore
-                  #:agent-id (assq-ref query-parameters 'agent-id))))))))
-      (('GET "builds")
-       (let* ((query-parameters (request-query-parameters request))
-              (fold-builds-args
-               (list
-                #:tags
-                (filter-map (match-lambda
-                              ((key . value)
-                               (if (eq? key 'tag)
-                                   (match (string-split value #\:)
-                                     ((tag-key tag-value)
-                                      (cons tag-key tag-value))
-                                     ((tag-key) tag-key))
-                                   #f)))
-                            query-parameters)
-                #:not-tags
-                (filter-map (match-lambda
-                              ((key . value)
-                               (if (eq? key 'not_tag)
-                                   (match (string-split value #\:)
-                                     ((tag-key tag-value)
-                                      (cons tag-key tag-value))
-                                     ((tag_key) tag_key))
-                                   #f)))
-                            query-parameters)
-                #:systems
-                (filter-map (match-lambda
-                              ((key . value)
-                               (if (eq? key 'system)
-                                   value
-                                   #f)))
-                            query-parameters)
-                #:not-systems
-                (filter-map (match-lambda
-                              ((key . value)
-                               (if (eq? key 'not-system)
-                                   value
-                                   #f)))
-                            query-parameters)
-                #:processed
-                (match (assq 'processed query-parameters)
-                  ((_ . val)
-                   (string=? val "true"))
-                  (#f 'unset))
-                #:canceled
-                (match (assq 'canceled query-parameters)
-                  ((_ . val)
-                   (string=? val "true"))
-                  (#f 'unset))
-                #:priority->
-                (or (and=> (assq-ref query-parameters 'priority_gt)
-                           string->number)
-                    'unset)
-                #:priority-<
-                (or (and=> (assq-ref query-parameters 'priority_lt)
-                           string->number)
-                    'unset)
-                #:created-at->
-                (or (and=> (assq-ref query-parameters 'created_at_gt)
-                           datastore-validate-datetime-string)
-                    'unset)
-                #:created-at-<
-                (or (and=> (assq-ref query-parameters 'created_at_lt)
-                           datastore-validate-datetime-string)
-                    'unset)
-                #:relationship
-                (or (and=> (assq-ref query-parameters 'relationship)
-                           string->symbol)
-                    'unset)
-                #:after-id
-                (assq-ref query-parameters 'after_id)
-                #:limit
-                (and=> (assq-ref query-parameters 'limit)
-                       string->number))))
-
-         (list
-          (build-response
-           #:code 200
-           #:headers '((content-type . (application/json-seq))))
-          (lambda (port)
-            (apply datastore-fold-builds
-                   datastore
-                   (lambda (build-details _)
-                     (scm->json-seq
-                      `((,@(alist-delete
-                            'created-at
-                            (alist-delete
-                             'end-time
-                             build-details))
-                         (created-at        . ,(or
-                                                (and=>
-                                                 (assq-ref build-details 'created-at)
-                                                 (lambda (time)
-                                                   (strftime "%F %T" time)))
-                                                'null))
-                         (end-time          . ,(or (and=>
-                                                    (assq-ref build-details 'end-time)
-                                                    (lambda (time)
-                                                      (strftime "%F %T" time)))
-                                                   'null))
-                         (tags              . ,(vector-map
-                                                (lambda (_ tag)
-                                                  (match tag
+                                  (allocation_plan
+                                   . ((count . ,(or (assoc-ref allocation-plan-counts
+                                                               agent-id)
+                                                    0))))
+                                  (tags
+                                   . ,(list->vector
+                                       (map
+                                        (match-lambda
+                                          ((key . value)
+                                           `((key   . ,key)
+                                             (value . ,value))))
+                                        (vector->list
+                                         (datastore-fetch-agent-tags
+                                          datastore
+                                          agent-id)))))
+                                  (builds
+                                   . ,(list->vector
+                                       (map
+                                        (lambda (build)
+                                          `(,@build
+                                            (tags
+                                             . ,(list->vector
+                                                 (map
+                                                  (match-lambda
                                                     ((key . value)
                                                      `((key   . ,key)
-                                                       (value . ,value)))))
-                                                (datastore-fetch-build-tags
-                                                 datastore
-                                                 (assq-ref build-details 'uuid))))))
-                      port)
-                     #t)
-                   #t
-                   fold-builds-args)))))
-      (('POST "builds")
-       (let ((derivation-file (assoc-ref body "derivation"))
-             (substitute-urls
-              (and=> (assoc-ref body "substitute-urls")
-                     vector->list)))
-         (unless (string? derivation-file)
-           (raise-exception
-            (make-exception-with-message
-             (simple-format #f "derivation must be a string: ~A\n"
-                            derivation))))
-
-         (unless (derivation-path? derivation-file)
-           (raise-exception
-            (make-exception-with-message
-             "invalid derivation path")))
-
-         (string-for-each
-          (lambda (c)
-            (unless (or (char-alphabetic? c)
-                        (char-numeric? c)
-                        (member c '(#\+ #\- #\. #\_ #\? #\=)))
-              (raise-exception
-               (make-exception-with-message
-                (simple-format #f "invalid character in derivation name: ~A"
-                               c)))))
-          (store-path-base derivation-file))
-
-         (define (read-drv/substitute derivation-file)
-           (call-with-delay-logging
-            (lambda ()
-              (with-store/non-blocking store
-                (unless (valid-path? store derivation-file)
-                  (with-port-timeouts
-                   (lambda ()
-                     (substitute-derivation store
-                                            derivation-file
-                                            #:substitute-urls substitute-urls))
-                   #:timeout 60)))))
-           ;; Read the derivation in a thread to avoid blocking fibers
-           (call-with-thread
-            utility-thread-pool
-            (lambda ()
-              (read-derivation-from-file* derivation-file))
-            #:duration-logger
-            (lambda (duration)
-              (log-delay read-derivation-from-file*
-                         duration))))
-
-         (let ((submit-build-result
-                (call-with-delay-logging
-                 submit-build
-                 #:args
-                 `(,build-coordinator
-                   ,derivation-file
-                   #:read-drv
-                   ,(let ((memoized-drv #f))
-                      (lambda (derivation-file)
-                        (or
-                         memoized-drv
-                         (with-exception-handler
-                             (lambda (exn)
-                               (log-msg
-                                (build-coordinator-logger build-coordinator)
-                                'WARN
-                                "exception substituting derivation " derivation-file
-                                ": " exn)
-                               (raise-exception exn))
-                           (lambda ()
-                             (with-exception-handler
-                                 (lambda (exn)
-                                   (print-backtrace-and-exception/knots exn)
-                                   (raise-exception exn))
-                               (lambda ()
-                                 (let ((result
-                                        (retry-on-error
-                                         (lambda ()
-                                           (read-drv/substitute derivation-file))
-                                         #:times 2
-                                         #:delay 3
-                                         #:error-hook
-                                         (lambda _
-                                           (metric-increment read-drv-error-count-metric)))))
-                                   (set! memoized-drv result)
-                                   result))))
-                           #:unwind? #t))))
-                   ,@(let ((priority (assoc-ref body "priority")))
-                       (if priority
-                           `(#:priority ,priority)
-                           '()))
-                   ,@(if (assoc-ref body "ignore-if-build-for-derivation-exists")
-                         '(#:ignore-if-build-for-derivation-exists? #t)
-                         '())
-                   ,@(if (assoc-ref body "ignore-if-build-for-outputs-exists")
-                         '(#:ignore-if-build-for-outputs-exists? #t)
-                         '())
-                   ,@(if (assoc-ref
-                          body "ensure-all-related-derivation-outputs-have-builds")
-                         '(#:ensure-all-related-derivation-outputs-have-builds? #t)
-                         '())
-                   ,@(if (assoc-ref
-                          body "skip-updating-derived-priorities")
-                         '(#:skip-updating-derived-priorities? #t)
-                         '())
-                   ,@(if (assoc-ref body "tags")
-                         `(#:tags
-                           ,(map
-                             (lambda (tag)
-                               (cons (assoc-ref tag "key")
-                                     (assoc-ref tag "value")))
-                             (vector->list (assoc-ref body "tags"))))
-                         '())
-                   ,@(or (and=> (assoc-ref body "defer-until")
-                                (lambda (date)
-                                  `(#:defer-until
-                                    ,(string->date date "~Y-~m-~d ~H:~M:~S"))))
-                         '()))
-                 #:threshold 10)))
-           (render-json submit-build-result))))
-      (('GET "state")
-       ;; Use a write transaction here to get a snapshot of the state plus the
-       ;; state-id
-       (render-json
-        (datastore-call-with-transaction
-         datastore
-         (lambda (_)
-           (let ((allocation-plan-counts
-                  (build-coordinator-allocation-plan-stats build-coordinator)))
-             `((state_id . ,(build-coordinator-get-state-id build-coordinator))
-               (agents   . ,(list->vector
-                             (map
-                              (lambda (agent-details)
-                                (let ((agent-id
-                                       (assq-ref agent-details 'uuid)))
-                                  `(,@agent-details
-                                    (last_status_update
-                                     . ,(datastore-find-agent-status datastore
-                                                                     agent-id))
-                                    (requested_systems
-                                     . ,(list->vector
-                                         (datastore-agent-requested-systems
-                                          datastore
-                                          agent-id)))
-                                    (allocation_plan
-                                     . ((count . ,(or (assoc-ref allocation-plan-counts
-                                                                 agent-id)
-                                                      0))))
-                                    (tags
-                                     . ,(list->vector
-                                         (map
-                                          (match-lambda
-                                            ((key . value)
-                                             `((key   . ,key)
-                                               (value . ,value))))
-                                          (vector->list
-                                           (datastore-fetch-agent-tags
-                                            datastore
-                                            agent-id)))))
-                                    (builds
-                                     . ,(list->vector
-                                         (map
-                                          (lambda (build)
-                                            `(,@build
-                                              (tags
-                                               . ,(list->vector
-                                                   (map
-                                                    (match-lambda
-                                                      ((key . value)
-                                                       `((key   . ,key)
-                                                         (value . ,value))))
-                                                    (vector->list
-                                                     (datastore-fetch-build-tags
-                                                      datastore
-                                                      (assq-ref build 'uuid))))))))
-                                          (datastore-list-agent-builds
-                                           datastore
-                                           (assq-ref agent-details 'uuid))))))))
-                              (datastore-list-agents datastore)))))))
-         #:priority 'high
-         #:duration-metric-name "get_state")))
-      (('GET "events")
-       (let ((headers (request-headers request)))
-         (list (build-response
-                #:code 200
-                #:headers '((content-type . (text/event-stream))))
-               (lambda (port)
-                 (build-coordinator-listen-for-events
-                  build-coordinator
-                  (lambda (state-id event-name data)
-                    (display
-                     (simple-format #f "id: ~A\nevent: ~A\ndata: ~A\n\n"
-                                    state-id
-                                    event-name
-                                    (scm->json-string data))
-                     port)
-                    (force-output port))
-                  #:after-state-id
-                  (with-exception-handler
-                      (lambda (exn)
-                        (simple-format
-                         (current-error-port)
-                         "error: when processing Last-Event-ID header value: ~A\n"
-                         (assoc-ref headers 'last-event-id)))
-                    (lambda ()
-                      (and=> (assoc-ref headers 'last-event-id)
-                             string->number))
-                    #:unwind? #t))))))
-      (_
-       (render-json
-        "not-found"
-        #:code 404))))
-
-  (with-exception-handler
-      (lambda (exn)
-        (cond
-         ((client-error? exn)
-          (render-json
-           `((error . ,(client-error-details exn)))
-           #:code 400))
-         ((thread-pool-timeout-error? exn)
-          (render-json
-           `((error . ,(simple-format #f "~A" exn)))
-           #:code 503))
-         (else
-          (render-json
-           `((error . 500))
-           #:code 500))))
-    (lambda ()
-      (with-exception-handler
-        (lambda (exn)
-          (unless (or
-                   (thread-pool-timeout-error? exn)
-                   (client-error? exn))
-            (match method-and-path-components
-              ((method path-components ...)
-               (simple-format
-                (current-error-port)
-                "error: when processing client request: /~A ~A\n  ~A\n"
-                method (string-join path-components "/")
-                exn)))
-
-            (let* ((stack (make-stack #t 4))
-                   (backtrace
-                    (call-with-output-string
-                      (lambda (port)
-                        (display "\nBacktrace:\n" port)
-                        (display-backtrace stack port)
-                        (newline port)
-                        (newline port)))))
-              (display
-               backtrace
-               (current-error-port))))
-          (raise-exception exn))
-        controller-thunk))
-    #:unwind? #t))
+                                                       (value . ,value))))
+                                                  (vector->list
+                                                   (datastore-fetch-build-tags
+                                                    datastore
+                                                    (assq-ref build 'uuid))))))))
+                                        (datastore-list-agent-builds
+                                         datastore
+                                         (assq-ref agent-details 'uuid))))))))
+                            (datastore-list-agents datastore)))))))
+       #:priority 'high
+       #:duration-metric-name "get_state")))
+    (('GET "events")
+     (let ((headers (request-headers request)))
+       (list (build-response
+              #:code 200
+              #:headers '((content-type . (text/event-stream))))
+             (lambda (port)
+               (build-coordinator-listen-for-events
+                build-coordinator
+                (lambda (state-id event-name data)
+                  (display
+                   (simple-format #f "id: ~A\nevent: ~A\ndata: ~A\n\n"
+                                  state-id
+                                  event-name
+                                  (scm->json-string data))
+                   port)
+                  (force-output port))
+                #:after-state-id
+                (with-exception-handler
+                    (lambda (exn)
+                      (simple-format
+                       (current-error-port)
+                       "error: when processing Last-Event-ID header value: ~A\n"
+                       (assoc-ref headers 'last-event-id)))
+                  (lambda ()
+                    (and=> (assoc-ref headers 'last-event-id)
+                           string->number))
+                  #:unwind? #t))))))
+    (_
+     (render-json
+      "not-found"
+      #:code 404))))
 
 (define* (render-json json #:key (extra-headers '())
                       (code 200))

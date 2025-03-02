@@ -74,6 +74,28 @@
   (read-response-body request)
   *unspecified*)
 
+(define* (render-json json #:key (extra-headers '())
+                      (code 200))
+  (list (build-response
+         #:code code
+         #:headers (append extra-headers
+                           '((content-type . (application/json))
+                             (vary . (accept)))))
+        (scm->json-string json)))
+
+(define* (render-text text #:key (extra-headers '())
+                      (code 200))
+  (list (build-response
+         #:code code
+         #:headers (append extra-headers
+                           '((content-type . (text/plain))
+                             (vary . (accept)))))
+        text))
+
+(define (no-content)
+  (list (build-response #:code 204)
+        ""))
+
 (define (http-agent-messaging-start-server port host secret-key-base
                                            build-coordinator
                                            output-hash-channel)
@@ -98,55 +120,45 @@
     (call-with-delay-logging process-metrics-updater)
     (call-with-delay-logging datastore-metrics-updater))
 
-  (with-exception-handler
-      (lambda (exn)
-        (simple-format
-         (current-error-port)
-         "exception when starting: ~A\n" exn)
-        (primitive-exit 1))
-   (lambda ()
-     (run-knots-web-server
-      (lambda (request)
-        (log-msg (build-coordinator-logger build-coordinator)
-                 'INFO
-                 (format #f "~4a ~a\n"
-                         (request-method request)
-                         (uri-path (request-uri request))))
-        (apply values
-               (controller request
-                           (cons (request-method request)
-                                 (split-and-decode-uri-path
-                                  (uri-path (request-uri request))))
-                           secret-key-base
-                           build-coordinator
-                           output-hash-channel
-                           update-managed-metrics!
-                           plain-metrics-registry)))
-      #:host host
-      #:port port))
-   #:unwind? #t))
+  (run-knots-web-server
+   (lambda (request)
+     (log-msg (build-coordinator-logger build-coordinator)
+              'INFO
+              (format #f "~4a ~a\n"
+                      (request-method request)
+                      (uri-path (request-uri request))))
+     (apply values
+            (controller request
+                        (cons (request-method request)
+                              (split-and-decode-uri-path
+                               (uri-path (request-uri request))))
+                        secret-key-base
+                        build-coordinator
+                        output-hash-channel
+                        update-managed-metrics!
+                        plain-metrics-registry)))
+   #:host host
+   #:port port
+   #:exception-handler
+   (lambda (exn request)
+     (unless (or (agent-error? exn)
+                 (thread-pool-timeout-error? exn))
+       (default-exception-handler exn request))
 
-(define* (render-json json #:key (extra-headers '())
-                      (code 200))
-  (list (build-response
-         #:code code
-         #:headers (append extra-headers
-                           '((content-type . (application/json))
-                             (vary . (accept)))))
-        (scm->json-string json)))
-
-(define* (render-text text #:key (extra-headers '())
-                      (code 200))
-  (list (build-response
-         #:code code
-         #:headers (append extra-headers
-                           '((content-type . (text/plain))
-                             (vary . (accept)))))
-        text))
-
-(define (no-content)
-  (list (build-response #:code 204)
-        ""))
+     (cond
+      ((agent-error? exn)
+       (render-json
+        `((error . ,(agent-error-details exn)))
+        #:code 400))
+      ((thread-pool-timeout-error? exn)
+       (render-json
+        `((error . ,(simple-format #f "~A" exn)))
+        #:code 503))
+      (else
+       (render-json
+        `((error . ,(simple-format #f "~A" exn)))
+        #:code 500
+        #:extra-headers '(connection . (close))))))))
 
 (define (base-datastore-metrics-updater build-coordinator)
   (define datastore
@@ -332,412 +344,373 @@
   (define logger
     (build-coordinator-logger build-coordinator))
 
-  (define (controller-thunk)
-    (match method-and-path-components
-      (('GET "agent" uuid)
-       (read-request-body request)
-       (let ((agent (datastore-find-agent datastore uuid)))
-         (if agent
-             (render-json
-              `((agent . ,uuid)
-                ,@agent))
-             (render-json
-              (simple-format #f "no agent found with id: ~A"
-                             uuid)
-              #:code 404))))
-      (('PUT "agent" uuid)
-       (let ((json-body
-              (json->scm
-               (get-request-body-port request))))
-         (if (authenticated? uuid request)
-             (begin
-               (let* (
-                      (status (assoc-ref json-body "status"))
-                      (1min-load-average (and=> (assoc-ref json-body "load_average")
-                                                (lambda (load-average)
-                                                  (assoc-ref load-average "1"))))
-                      (system-uptime (assoc-ref json-body "system_uptime"))
-                      (processor-count (assoc-ref json-body "processor_count"))
-                      (initial-status-update
-                       (eq? #t (assoc-ref json-body "initial_status_update"))))
+  (match method-and-path-components
+    (('GET "agent" uuid)
+     (read-request-body request)
+     (let ((agent (datastore-find-agent datastore uuid)))
+       (if agent
+           (render-json
+            `((agent . ,uuid)
+              ,@agent))
+           (render-json
+            (simple-format #f "no agent found with id: ~A"
+                           uuid)
+            #:code 404))))
+    (('PUT "agent" uuid)
+     (let ((json-body
+            (json->scm
+             (get-request-body-port request))))
+       (if (authenticated? uuid request)
+           (begin
+             (let* (
+                    (status (assoc-ref json-body "status"))
+                    (1min-load-average (and=> (assoc-ref json-body "load_average")
+                                              (lambda (load-average)
+                                                (assoc-ref load-average "1"))))
+                    (system-uptime (assoc-ref json-body "system_uptime"))
+                    (processor-count (assoc-ref json-body "processor_count"))
+                    (initial-status-update
+                     (eq? #t (assoc-ref json-body "initial_status_update"))))
 
-                 (update-agent-status build-coordinator uuid
-                                      status 1min-load-average
-                                      system-uptime
-                                      processor-count
-                                      #:initial-status-update?
-                                      initial-status-update))
+               (update-agent-status build-coordinator uuid
+                                    status 1min-load-average
+                                    system-uptime
+                                    processor-count
+                                    #:initial-status-update?
+                                    initial-status-update))
 
+             (render-json
+              (agent-details build-coordinator uuid)))
+           (render-json
+            '(("error" . "access denied"))
+            #:code 403))))
+    (('POST "agent" "fetch-session-credentials")
+     (read-request-body request)
+     (let* ((query-parameters (request-query-parameters request))
+            (name             (assq-ref query-parameters 'name))
+            (token            (assq-ref query-parameters 'token)))
+       (if (and (string? name)
+                (string? token))
+           (if (datastore-dynamic-auth-token-exists? datastore token)
+               (let ((agent-uuid (or (datastore-find-agent-by-name
+                                      datastore
+                                      name)
+                                     (new-agent datastore
+                                                #:name name))))
+                 (let ((password
+                        (match (datastore-agent-list-passwords datastore
+                                                               agent-uuid)
+                          (()
+                           (new-agent-password datastore #:agent agent-uuid))
+                          ((password . rest)
+                           password))))
+                   (render-json
+                    `((id       . ,agent-uuid)
+                      (password . ,password)))))
                (render-json
-                (agent-details build-coordinator uuid)))
+                '(("error" . "token not recognised"))
+                #:code 403))
+           (render-json
+            '(("error" . "access denied"))
+            #:code 403))))
+    (('POST "agent" uuid "fetch-builds")
+     (let ((json-body
+            (json->scm
+             (get-request-body-port request))))
+       (if (authenticated? uuid request)
+           (let* ((target-count (assoc-ref json-body "target_count"))
+                  (systems (assoc-ref json-body "systems"))
+                  (builds (fetch-builds build-coordinator uuid
+                                        (vector->list systems)
+                                        target-count)))
              (render-json
-              '(("error" . "access denied"))
-              #:code 403))))
-      (('POST "agent" "fetch-session-credentials")
-       (read-request-body request)
-       (let* ((query-parameters (request-query-parameters request))
-              (name             (assq-ref query-parameters 'name))
-              (token            (assq-ref query-parameters 'token)))
-         (if (and (string? name)
-                  (string? token))
-             (if (datastore-dynamic-auth-token-exists? datastore token)
-                 (let ((agent-uuid (or (datastore-find-agent-by-name
-                                        datastore
-                                        name)
-                                       (new-agent datastore
-                                                  #:name name))))
-                   (let ((password
-                          (match (datastore-agent-list-passwords datastore
-                                                                 agent-uuid)
-                            (()
-                             (new-agent-password datastore #:agent agent-uuid))
-                            ((password . rest)
-                             password))))
-                     (render-json
-                      `((id       . ,agent-uuid)
-                        (password . ,password)))))
-                 (render-json
-                  '(("error" . "token not recognised"))
-                  #:code 403))
+              `((builds . ,(list->vector builds)))))
+           (render-json
+            '(("error" . "access denied"))
+            #:code 403))))
+    (('PUT "build" uuid)
+     (let ((json-body
+            (json->scm
+             (get-request-body-port request)))
+           (agent-id-for-build
+            (datastore-agent-for-build datastore uuid)))
+       (if (authenticated? agent-id-for-build request)
+           (begin
+             (handle-build-result build-coordinator
+                                  agent-id-for-build uuid
+                                  json-body)
              (render-json
-              '(("error" . "access denied"))
-              #:code 403))))
-      (('POST "agent" uuid "fetch-builds")
-       (let ((json-body
-              (json->scm
-               (get-request-body-port request))))
-         (if (authenticated? uuid request)
-             (let* ((target-count (assoc-ref json-body "target_count"))
-                    (systems (assoc-ref json-body "systems"))
-                    (builds (fetch-builds build-coordinator uuid
-                                          (vector->list systems)
-                                          target-count)))
-               (render-json
-                `((builds . ,(list->vector builds)))))
+              "message received"))
+           (render-json
+            '(("error" . "access denied"))
+            #:code 403))))
+    (('POST "build" uuid "report-build-start")
+     (read-request-body request)
+     (let ((agent-id-for-build
+            (datastore-agent-for-build datastore uuid)))
+       (if (authenticated? agent-id-for-build request)
+           (begin
+             (handle-build-start-report build-coordinator
+                                        agent-id-for-build
+                                        uuid)
              (render-json
-              '(("error" . "access denied"))
-              #:code 403))))
-      (('PUT "build" uuid)
-       (let ((json-body
-              (json->scm
-               (get-request-body-port request)))
-             (agent-id-for-build
-              (datastore-agent-for-build datastore uuid)))
-         (if (authenticated? agent-id-for-build request)
-             (begin
-               (handle-build-result build-coordinator
-                                    agent-id-for-build uuid
-                                    json-body)
-               (render-json
-                "message received"))
+              "message received"))
+           (render-json
+            '(("error" . "access denied"))
+            #:code 403))))
+    (('POST "build" uuid "report-setup-failure")
+     (let ((json-body
+            (json->scm
+             (get-request-body-port request)))
+           (agent-id-for-build
+            (datastore-agent-for-build datastore uuid)))
+       (if (authenticated? agent-id-for-build request)
+           (begin
+             (handle-setup-failure-report
+              build-coordinator
+              agent-id-for-build uuid
+              json-body)
              (render-json
-              '(("error" . "access denied"))
-              #:code 403))))
-      (('POST "build" uuid "report-build-start")
-       (read-request-body request)
-       (let ((agent-id-for-build
-              (datastore-agent-for-build datastore uuid)))
-         (if (authenticated? agent-id-for-build request)
-             (begin
-               (handle-build-start-report build-coordinator
-                                          agent-id-for-build
-                                          uuid)
-               (render-json
-                "message received"))
-             (render-json
-              '(("error" . "access denied"))
-              #:code 403))))
-      (('POST "build" uuid "report-setup-failure")
-       (let ((json-body
-              (json->scm
-               (get-request-body-port request)))
-             (agent-id-for-build
-              (datastore-agent-for-build datastore uuid)))
-         (if (authenticated? agent-id-for-build request)
-             (begin
-               (handle-setup-failure-report
-                build-coordinator
-                agent-id-for-build uuid
-                json-body)
-               (render-json
-                "message received"))
-             (render-json
-              '(("error" . "access denied"))
-              #:code 403))))
-      (('PUT "build" uuid "log" format)
-       (let ((agent-id-for-build
-              (datastore-agent-for-build datastore uuid)))
-         (if (authenticated? agent-id-for-build request)
-             (let* ((output-file-name
-                     (build-log-file-destination uuid format))
-                    (tmp-output-file-name
-                     (string-append output-file-name ".tmp")))
-               (mkdir-p (dirname output-file-name))
-               (when (file-exists? tmp-output-file-name)
-                 (delete-file tmp-output-file-name))
+              "message received"))
+           (render-json
+            '(("error" . "access denied"))
+            #:code 403))))
+    (('PUT "build" uuid "log" format)
+     (let ((agent-id-for-build
+            (datastore-agent-for-build datastore uuid)))
+       (if (authenticated? agent-id-for-build request)
+           (let* ((output-file-name
+                   (build-log-file-destination uuid format))
+                  (tmp-output-file-name
+                   (string-append output-file-name ".tmp")))
+             (mkdir-p (dirname output-file-name))
+             (when (file-exists? tmp-output-file-name)
+               (delete-file tmp-output-file-name))
 
-               (for-each
-                (lambda (file)
-                  (log-msg logger 'WARN uuid ": removing stale log file " file)
+             (for-each
+              (lambda (file)
+                (log-msg logger 'WARN uuid ": removing stale log file " file)
 
-                  (delete-file (string-append (dirname output-file-name)
-                                              "/"
-                                              file)))
-                (scandir (dirname output-file-name)
-                         (lambda (file)
-                           (not (member file '("." ".."))))))
+                (delete-file (string-append (dirname output-file-name)
+                                            "/"
+                                            file)))
+              (scandir (dirname output-file-name)
+                       (lambda (file)
+                         (not (member file '("." ".."))))))
 
-               (let ((body-port
-                      (get-request-body-port request)))
-                 (call-with-output-file tmp-output-file-name
-                   (lambda (output-port)
-                     (dump-port body-port
-                                output-port
-                                (request-content-length request)))))
-               (rename-file tmp-output-file-name
-                            output-file-name)
-               (no-content))
+             (let ((body-port
+                    (get-request-body-port request)))
+               (call-with-output-file tmp-output-file-name
+                 (lambda (output-port)
+                   (dump-port body-port
+                              output-port
+                              (request-content-length request)))))
+             (rename-file tmp-output-file-name
+                          output-file-name)
+             (no-content))
+           (render-json
+            '(("error" . "access denied"))
+            #:code 403))))
+    (('HEAD "build" uuid "output" output-name)
+     (read-request-body request)
+     (let ((agent-id-for-build
+            (datastore-agent-for-build datastore uuid)))
+       (if (authenticated? agent-id-for-build request)
+           (let* ((output-file-name
+                   (build-output-file-location datastore uuid output-name)))
+             (if (file-exists? output-file-name)
+                 (let ((bytes (stat:size (stat output-file-name))))
+                   (list (build-response
+                          #:code 200
+                          #:headers `((content-length . ,bytes)))
+                         #f))
+                 (list (build-response #:code 404)
+                       #f)))
+           (list (build-response #:code 403)
+                 #f))))
+    (('PUT "build" uuid "output" output-name)
+     (let ((agent-id-for-build
+            (datastore-agent-for-build datastore uuid)))
+
+       (if (authenticated? agent-id-for-build request)
+           (let* ((output-file-name
+                   (build-output-file-location datastore uuid output-name))
+                  (tmp-output-file-name
+                   (string-append output-file-name ".tmp")))
+             (mkdir-p (dirname output-file-name))
+
+             (when (file-exists? output-file-name)
+               (log-msg logger
+                        'WARN
+                        "PUT /build/" uuid "/output/" output-name ": "
+                        "deleting " output-file-name)
+               (delete-file output-file-name))
+             (when (file-exists? tmp-output-file-name)
+               (log-msg logger
+                        'WARN
+                        "PUT /build/" uuid "/output/" output-name ": "
+                        "deleting " tmp-output-file-name)
+               (delete-file tmp-output-file-name))
+
+             (let ((content-length
+                    (request-content-length request)))
+               (when (> content-length 0)
+                 (receive-file (get-request-body-port request)
+                               content-length
+                               tmp-output-file-name)))
+
+             (if (file-exists? output-file-name)
+                 (begin
+                   (drain-request-body request)
+                   (render-json
+                    '(("success" . "upload already finished"))
+                    #:code 200))
+                 (if (file-exists? tmp-output-file-name)
+                     (let ((channel
+                            (start-computing-output-hash-via-channel
+                             output-hash-channel
+                             uuid
+                             tmp-output-file-name
+                             output-file-name)))
+
+                       (log-msg logger
+                                'DEBUG
+                                "PUT /build/" uuid "/output/" output-name ": "
+                                "finished receiving " tmp-output-file-name)
+
+                       (list
+                        (build-response
+                         #:code 200
+                         #:headers '((content-type . (text/plain))))
+                        (lambda (response-port)
+                          ;; Make sure NGinx gets the response headers
+                          (force-output (request-port request))
+
+                          (report-progress-computing-hash channel
+                                                          response-port))))
+                     (begin
+                       (drain-request-body request)
+                       (render-json
+                        '(("error" . "tmp file missing"))
+                        #:code 400)))))
+           (begin
+             (drain-request-body request)
              (render-json
               '(("error" . "access denied"))
-              #:code 403))))
-      (('HEAD "build" uuid "output" output-name)
-       (read-request-body request)
-       (let ((agent-id-for-build
-              (datastore-agent-for-build datastore uuid)))
-         (if (authenticated? agent-id-for-build request)
-             (let* ((output-file-name
-                     (build-output-file-location datastore uuid output-name)))
-               (if (file-exists? output-file-name)
-                   (let ((bytes (stat:size (stat output-file-name))))
-                     (list (build-response
-                            #:code 200
-                            #:headers `((content-length . ,bytes)))
-                           #f))
-                   (list (build-response #:code 404)
-                         #f)))
-             (list (build-response #:code 403)
-                   #f))))
-      (('PUT "build" uuid "output" output-name)
-       (let ((agent-id-for-build
-              (datastore-agent-for-build datastore uuid)))
+              #:code 403)))))
+    (('HEAD "build" uuid "output" output-name "partial")
+     (read-request-body request)
+     (let ((agent-id-for-build
+            (datastore-agent-for-build datastore uuid)))
+       (if (authenticated? agent-id-for-build request)
+           (let* ((output-file-name
+                   (build-output-file-location datastore uuid output-name))
+                  (tmp-output-file-name
+                   (string-append output-file-name ".tmp")))
+             (if (file-exists? tmp-output-file-name)
+                 (let ((bytes (stat:size (stat tmp-output-file-name))))
+                   (list (build-response
+                          #:code 200
+                          #:headers `((content-length . ,bytes)))
+                         #f))
+                 (list (build-response #:code 404)
+                       #f)))
+           (list (build-response #:code 403)
+                 #f))))
+    (('POST "build" uuid "output" output-name "partial")
+     (let ((agent-id-for-build
+            (datastore-agent-for-build datastore uuid)))
 
-         (if (authenticated? agent-id-for-build request)
-             (let* ((output-file-name
-                     (build-output-file-location datastore uuid output-name))
-                    (tmp-output-file-name
-                     (string-append output-file-name ".tmp")))
-               (mkdir-p (dirname output-file-name))
+       (if (authenticated? agent-id-for-build request)
+           (let* ((output-file-name
+                   (build-output-file-location datastore uuid output-name))
+                  (tmp-output-file-name
+                   (string-append output-file-name ".tmp"))
+                  (content-length
+                   (request-content-length request)))
 
+             ;; An agent may make this request with a content length of 0 to
+             ;; resume waiting for the hash to be computed
+             (unless (= content-length 0)
+               ;; If the output file exists, delete it, as it's being uploaded
+               ;; again
                (when (file-exists? output-file-name)
                  (log-msg logger
                           'WARN
-                          "PUT /build/" uuid "/output/" output-name ": "
+                          "POST /build/" uuid "/output/" output-name "/partial: "
                           "deleting " output-file-name)
                  (delete-file output-file-name))
-               (when (file-exists? tmp-output-file-name)
-                 (log-msg logger
-                          'WARN
-                          "PUT /build/" uuid "/output/" output-name ": "
-                          "deleting " tmp-output-file-name)
-                 (delete-file tmp-output-file-name))
 
-               (let ((content-length
-                      (request-content-length request)))
-                 (when (> content-length 0)
-                   (receive-file (get-request-body-port request)
-                                 content-length
-                                 tmp-output-file-name)))
+               (receive-file (get-request-body-port request)
+                             content-length
+                             tmp-output-file-name
+                             #:append? #t))
 
-               (if (file-exists? output-file-name)
-                   (begin
-                     (drain-request-body request)
+             (if (file-exists? output-file-name)
+                 (render-json
+                  '(("success" . "upload already finished"))
+                  #:code 200)
+                 (if (file-exists? tmp-output-file-name)
+                     (let ((channel
+                            (start-computing-output-hash-via-channel
+                             output-hash-channel
+                             uuid
+                             tmp-output-file-name
+                             output-file-name)))
+
+                       (apply log-msg
+                              logger
+                              'DEBUG
+                              "POST /build/" uuid "/output/" output-name "/partial: "
+                              (if (= content-length 0)
+                                  `("sending response for " ,tmp-output-file-name
+                                    " upload")
+                                  `("finished receiving " ,tmp-output-file-name)))
+
+                       (list
+                        (build-response
+                         #:code 200
+                         #:headers '((content-type . (text/plain))))
+                        (lambda (response-port)
+                          ;; Make sure NGinx gets the response headers
+                          (force-output (request-port request))
+
+                          (report-progress-computing-hash channel
+                                                          response-port))))
                      (render-json
-                      '(("success" . "upload already finished"))
-                      #:code 200))
-                   (if (file-exists? tmp-output-file-name)
-                       (let ((channel
-                              (start-computing-output-hash-via-channel
-                               output-hash-channel
-                               uuid
-                               tmp-output-file-name
-                               output-file-name)))
+                      '(("error" . "tmp file missing"))
+                      #:code 400))))
+           (begin
+             (drain-request-body request)
+             (render-json
+              '(("error" . "access denied"))
+              #:code 403)))))
+    (('GET "metrics")
+     (read-request-body request)
+     (call-with-duration-metric
+      (build-coordinator-metrics-registry build-coordinator)
+      "metrics_duration_seconds"
+      (lambda ()
+        (with-fibers-timeout
+         (lambda ()
+           (call-with-delay-logging update-managed-metrics!
+                                    #:threshold 0.5))
+         #:timeout 8
+         #:on-timeout (const #f))
 
-                         (log-msg logger
-                                  'DEBUG
-                                  "PUT /build/" uuid "/output/" output-name ": "
-                                  "finished receiving " tmp-output-file-name)
-
-                         (list
-                          (build-response
-                           #:code 200
-                           #:headers '((content-type . (text/plain))))
-                          (lambda (response-port)
-                            ;; Make sure NGinx gets the response headers
-                            (force-output (request-port request))
-
-                            (report-progress-computing-hash channel
-                                                            response-port))))
-                       (begin
-                         (drain-request-body request)
-                         (render-json
-                          '(("error" . "tmp file missing"))
-                          #:code 400)))))
-             (begin
-               (drain-request-body request)
-               (render-json
-                '(("error" . "access denied"))
-                #:code 403)))))
-      (('HEAD "build" uuid "output" output-name "partial")
-       (read-request-body request)
-       (let ((agent-id-for-build
-              (datastore-agent-for-build datastore uuid)))
-         (if (authenticated? agent-id-for-build request)
-             (let* ((output-file-name
-                     (build-output-file-location datastore uuid output-name))
-                    (tmp-output-file-name
-                     (string-append output-file-name ".tmp")))
-               (if (file-exists? tmp-output-file-name)
-                   (let ((bytes (stat:size (stat tmp-output-file-name))))
-                     (list (build-response
-                            #:code 200
-                            #:headers `((content-length . ,bytes)))
-                           #f))
-                   (list (build-response #:code 404)
-                         #f)))
-             (list (build-response #:code 403)
-                   #f))))
-      (('POST "build" uuid "output" output-name "partial")
-       (let ((agent-id-for-build
-              (datastore-agent-for-build datastore uuid)))
-
-         (if (authenticated? agent-id-for-build request)
-             (let* ((output-file-name
-                     (build-output-file-location datastore uuid output-name))
-                    (tmp-output-file-name
-                     (string-append output-file-name ".tmp"))
-                    (content-length
-                     (request-content-length request)))
-
-               ;; An agent may make this request with a content length of 0 to
-               ;; resume waiting for the hash to be computed
-               (unless (= content-length 0)
-                 ;; If the output file exists, delete it, as it's being uploaded
-                 ;; again
-                 (when (file-exists? output-file-name)
-                   (log-msg logger
-                            'WARN
-                            "POST /build/" uuid "/output/" output-name "/partial: "
-                            "deleting " output-file-name)
-                   (delete-file output-file-name))
-
-                 (receive-file (get-request-body-port request)
-                               content-length
-                               tmp-output-file-name
-                               #:append? #t))
-
-               (if (file-exists? output-file-name)
-                   (render-json
-                    '(("success" . "upload already finished"))
-                    #:code 200)
-                   (if (file-exists? tmp-output-file-name)
-                       (let ((channel
-                              (start-computing-output-hash-via-channel
-                               output-hash-channel
-                               uuid
-                               tmp-output-file-name
-                               output-file-name)))
-
-                         (apply log-msg
-                                logger
-                                'DEBUG
-                                "POST /build/" uuid "/output/" output-name "/partial: "
-                                (if (= content-length 0)
-                                    `("sending response for " ,tmp-output-file-name
-                                      " upload")
-                                    `("finished receiving " ,tmp-output-file-name)))
-
-                         (list
-                          (build-response
-                           #:code 200
-                           #:headers '((content-type . (text/plain))))
-                          (lambda (response-port)
-                            ;; Make sure NGinx gets the response headers
-                            (force-output (request-port request))
-
-                            (report-progress-computing-hash channel
-                                                            response-port))))
-                       (render-json
-                        '(("error" . "tmp file missing"))
-                        #:code 400))))
-             (begin
-               (drain-request-body request)
-               (render-json
-                '(("error" . "access denied"))
-                #:code 403)))))
-      (('GET "metrics")
-       (read-request-body request)
-       (call-with-duration-metric
-        (build-coordinator-metrics-registry build-coordinator)
-        "metrics_duration_seconds"
-        (lambda ()
-          (with-fibers-timeout
-           (lambda ()
-             (call-with-delay-logging update-managed-metrics!
-                                      #:threshold 0.5))
-           #:timeout 8
-           #:on-timeout (const #f))
-
-          (list (build-response
-                 #:code 200
-                 #:headers '((content-type . (text/plain))
-                             (vary . (accept))))
-                (call-with-output-string
-                  (lambda (port)
-                    (write-metrics (build-coordinator-metrics-registry
-                                    build-coordinator)
-                                   port)
-                    (write-metrics plain-metrics-registry
-                                   port)))))))
-      (_
-       (read-request-body request)
-       (render-json
-        "not-found"
-        #:code 404))))
-
-  (with-exception-handler
-      (lambda (exn)
-        (cond
-         ((agent-error? exn)
-          (render-json
-           `((error . ,(agent-error-details exn)))
-           #:code 400))
-         ((chunked-input-ended-prematurely-error? exn)
-          (render-json
-           `((error . chunked-input-ended-prematurely))
-           #:code 400))
-         ((thread-pool-timeout-error? exn)
-          (render-json
-           `((error . ,(simple-format #f "~A" exn)))
-           #:code 503))
-         (else
-          (render-json
-           `((error . ,(simple-format #f "~A" exn)))
-           #:code 500))))
-    (lambda ()
-      (with-exception-handler
-        (lambda (exn)
-          (unless (or (agent-error? exn)
-                      (thread-pool-timeout-error? exn)
-                      (chunked-input-ended-prematurely-error? exn))
-            (match method-and-path-components
-              ((method path-components ...)
-               (simple-format
-                (current-error-port)
-                "error: when processing: /~A ~A\n"
-                method (string-join path-components "/"))))
-
-            (print-backtrace-and-exception/knots exn))
-
-          (raise-exception exn))
-        controller-thunk))
-    #:unwind? #t))
+        (list (build-response
+               #:code 200
+               #:headers '((content-type . (text/plain))
+                           (vary . (accept))))
+              (call-with-output-string
+                (lambda (port)
+                  (write-metrics (build-coordinator-metrics-registry
+                                  build-coordinator)
+                                 port)
+                  (write-metrics plain-metrics-registry
+                                 port)))))))
+    (_
+     (read-request-body request)
+     (render-json
+      "not-found"
+      #:code 404))))
