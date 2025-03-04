@@ -796,10 +796,11 @@ tags:
                            #:delay 5
                            #:ignore
                            (lambda (exn)
-                             (member (assoc-ref (exception-message exn)
-                                                "error")
-                                     '("build-already-canceled"
-                                       "build-already-processed")))))
+                             (and (exception-with-message? exn)
+                                  (member (assoc-ref (exception-message exn)
+                                                     "error")
+                                          '("build-already-canceled"
+                                            "build-already-processed"))))))
                         matching-builds)))))
        ((build-id)
         (send-update-build-priority-request (assq-ref opts 'coordinator)
