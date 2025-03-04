@@ -145,20 +145,22 @@
                  (thread-pool-timeout-error? exn))
        (default-exception-handler exn request))
 
-     (cond
-      ((agent-error? exn)
-       (render-json
-        `((error . ,(agent-error-details exn)))
-        #:code 400))
-      ((thread-pool-timeout-error? exn)
-       (render-json
-        `((error . ,(simple-format #f "~A" exn)))
-        #:code 503))
-      (else
-       (render-json
-        `((error . ,(simple-format #f "~A" exn)))
-        #:code 500
-        #:extra-headers '(connection . (close))))))))
+     (apply
+      values
+      (cond
+       ((agent-error? exn)
+        (render-json
+         `((error . ,(agent-error-details exn)))
+         #:code 400))
+       ((thread-pool-timeout-error? exn)
+        (render-json
+         `((error . ,(simple-format #f "~A" exn)))
+         #:code 503))
+       (else
+        (render-json
+         `((error . ,(simple-format #f "~A" exn)))
+         #:code 500
+         #:extra-headers '(connection . (close)))))))))
 
 (define (base-datastore-metrics-updater build-coordinator)
   (define datastore

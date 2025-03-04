@@ -97,20 +97,22 @@
               (client-error? exn))
        (default-exception-handler exn request))
 
-     (cond
-      ((client-error? exn)
-       (render-json
-        `((error . ,(client-error-details exn)))
-        #:code 400))
-      ((thread-pool-timeout-error? exn)
-       (render-json
-        `((error . ,(simple-format #f "~A" exn)))
-        #:code 503))
-      (else
-       (render-json
-        `((error . 500))
-        #:code 500
-        #:extra-headers '(connection . (close))))))))
+     (apply
+      values
+      (cond
+       ((client-error? exn)
+        (render-json
+         `((error . ,(client-error-details exn)))
+         #:code 400))
+       ((thread-pool-timeout-error? exn)
+        (render-json
+         `((error . ,(simple-format #f "~A" exn)))
+         #:code 503))
+       (else
+        (render-json
+         `((error . 500))
+         #:code 500
+         #:extra-headers '(connection . (close)))))))))
 
 (define (controller request
                     method-and-path-components
