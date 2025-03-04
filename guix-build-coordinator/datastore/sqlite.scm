@@ -90,6 +90,7 @@
             datastore-replace-agent-tags
             datastore-list-processed-builds
             datastore-list-unprocessed-builds
+            datastore-unprocessed-builds-stats
             datastore-find-deferred-build
             datastore-fetch-prioritised-unprocessed-builds
             datastore-insert-unprocessed-hook-event
@@ -3219,6 +3220,33 @@ WHERE all_inputs_built = 1
   (call-with-thread
    (slot-ref datastore 'reader-thread-pool)
    fetch-prioritised-unprocessed-builds))
+
+(define-method (datastore-unprocessed-builds-stats
+                (datastore <sqlite-datastore>))
+  (call-with-thread
+   (slot-ref datastore 'reader-thread-pool)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT system, COUNT(*)
+FROM unprocessed_builds_with_derived_priorities
+INNER JOIN builds
+  ON unprocessed_builds_with_derived_priorities.build_id = builds.id
+INNER JOIN derivations
+  ON builds.derivation_id = derivations.id
+INNER JOIN systems ON derivations.system_id = systems.id
+WHERE all_inputs_built = 1
+GROUP BY 1"
+             #:cache? #t)))
+
+       (let ((result
+              (sqlite-map
+               identity
+               statement)))
+         (sqlite-reset statement)
+         result)))))
 
 (define-method (datastore-insert-unprocessed-hook-event
                 (datastore <sqlite-datastore>)

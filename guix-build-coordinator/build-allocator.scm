@@ -552,22 +552,20 @@
                   #t
                   #f))))))
 
-      ;; TODO Restore this in a more performant way
-      ;; (when metrics-registry
-      ;;   (let ((counts
-      ;;          (hash-fold
-      ;;           (lambda (_ system result)
-      ;;             `(,@(alist-delete system result)
-      ;;               (,system . ,(+ 1 (or (assoc-ref result system) 0)))))
-      ;;           '()
-      ;;           systems-for-builds)))
-      ;;     (for-each
-      ;;      (match-lambda
-      ;;        ((system . count)
-      ;;         (metric-set allocator-considered-builds-metric
-      ;;                     count
-      ;;                     #:label-values `((system . ,system)))))
-      ;;      counts)))
+      (when metrics-registry
+        (let ((counts
+               ;; Not ideal as this doesn't actually look at the data the
+               ;; allocator is using, but it should be similar and getting the
+               ;; counts directly from the database is much faster than trying
+               ;; to count here
+               (datastore-unprocessed-builds-stats datastore)))
+          (for-each
+           (match-lambda
+             (#(system count)
+              (metric-set allocator-considered-builds-metric
+                          count
+                          #:label-values `((system . ,system)))))
+           counts)))
 
       (let ((result
              (map

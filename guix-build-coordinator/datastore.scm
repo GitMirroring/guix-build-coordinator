@@ -69,6 +69,7 @@
 (re-export datastore-count-builds-for-derivation)
 (re-export datastore-list-processed-builds)
 (re-export datastore-list-unprocessed-builds)
+(re-export datastore-unprocessed-builds-stats)
 (re-export datastore-find-deferred-build)
 (re-export datastore-fetch-prioritised-unprocessed-builds)
 (re-export datastore-insert-unprocessed-hook-event)
