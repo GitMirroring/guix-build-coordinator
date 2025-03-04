@@ -1820,16 +1820,24 @@ WHERE build_id = :build_id"
                   override-derived-priority)
      (let ((build-id
             old-priority
+            old-derived-priority
             (call-with-thread
              (slot-ref datastore 'reader-thread-pool)
              (lambda (db)
-               (let ((build-id
-                      (db-find-build-id db uuid)))
+               (let* ((build-id
+                       (db-find-build-id db uuid))
+                      (derived-priority
+                       all-inputs-built?
+                       (db-get-unprocessed-builds-entry db build-id)))
                  (values
                   build-id
-                  (db-get-build-priority db build-id)))))))
+                  (db-get-build-priority db build-id)
+                  derived-priority))))))
 
-       (unless (eq? old-priority new-priority)
+       (unless (and (= old-priority new-priority)
+                    (or (not override-derived-priority)
+                        (= old-derived-priority
+                           override-derived-priority)))
          (datastore-call-with-transaction
           datastore
           (lambda (db)
@@ -1839,6 +1847,7 @@ WHERE build_id = :build_id"
 
             (let ((old-derived-priority
                    all-inputs-built?
+                   ;; Fetch old-derived-priority inside the transaction
                    (db-get-unprocessed-builds-entry
                     db
                     build-id))
@@ -1847,8 +1856,8 @@ WHERE build_id = :build_id"
                        (max new-priority
                             (get-derived-priority db build-id)))))
 
-              (unless (eq? old-derived-priority
-                           new-derived-priority)
+              (unless (= old-derived-priority
+                         new-derived-priority)
                 (db-update-build-derived-priority db
                                                   build-id
                                                   new-derived-priority))
