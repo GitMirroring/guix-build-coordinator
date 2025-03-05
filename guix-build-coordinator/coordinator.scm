@@ -1688,7 +1688,7 @@
               (log-msg (build-coordinator-logger build-coordinator)
                        'DEBUG
                        event-name " removing " id " from running-ids")
-              (loop (delete id running-ids)))
+              (loop (delete! id running-ids)))
              (('count-running reply)
               (let ((count (length running-ids)))
                 (spawn-fiber
