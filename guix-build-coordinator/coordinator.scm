@@ -1666,10 +1666,18 @@
                   (begin
                     (spawn-fiber
                      (lambda ()
+                       (log-msg (build-coordinator-logger build-coordinator)
+                                'DEBUG
+                                "spawned fiber to process " event-name " event ("
+                                id ", " arguments ")")
                        (call-with-thread
                         thread-pool
                         (lambda ()
                           (process-event id event arguments handler)))
+                       (log-msg (build-coordinator-logger build-coordinator)
+                                'DEBUG
+                                "thread finished " event-name " event ("
+                                id ", " arguments ")")
                        (put-message coordination-channel
                                     (list 'finished id))))
                     (loop (cons id running-ids)))))
@@ -1677,6 +1685,9 @@
               (when (< (length running-ids)
                        (* 2 thread-count))
                 (signal-reusable-condition! reusable-condition))
+              (log-msg (build-coordinator-logger build-coordinator)
+                       'DEBUG
+                       event-name " removing " id " from running-ids")
               (loop (delete id running-ids)))
              (('count-running reply)
               (let ((count (length running-ids)))
