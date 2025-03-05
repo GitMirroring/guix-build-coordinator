@@ -3323,7 +3323,7 @@ SELECT event, COUNT(*) FROM unprocessed_hook_events GROUP BY event"
             (sqlite-prepare
              db
              "
-SELECT id, event, arguments
+SELECT id, arguments
 FROM unprocessed_hook_events
 WHERE event = :event
 LIMIT :limit"
@@ -3336,9 +3336,8 @@ LIMIT :limit"
 
        (let ((events (sqlite-map
                       (match-lambda
-                        (#(id event arguments)
+                        (#(id arguments)
                          (list id
-                               (string->symbol event)
                                (call-with-input-string arguments
                                  (lambda (port)
                                    (read port))))))

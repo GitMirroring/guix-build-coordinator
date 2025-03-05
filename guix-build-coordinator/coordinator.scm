@@ -1630,8 +1630,8 @@
                         (match (datastore-list-unprocessed-hook-events datastore event-name 1)
                           (()
                            (wait-condition-variable condvar mtx))
-                          (((id event arguments))
-                           (process-event id event arguments handler)))))))
+                          (((id arguments))
+                           (process-event id event-name arguments handler)))))))
                 #:unwind? #t))))))
       condvar))
 
@@ -1659,7 +1659,7 @@
                         (thread-pool-proc-vector thread-pool))
                        #:label-values `((event . ,event-name)))
            (match (get-message coordination-channel)
-             (('process id event arguments)
+             (('process id)
               (if (member id running-ids)
                   ;; Ignore already running jobs
                   (loop running-ids)
@@ -1669,15 +1669,37 @@
                        (log-msg (build-coordinator-logger build-coordinator)
                                 'DEBUG
                                 "spawned fiber to process " event-name " event ("
-                                id ", " arguments ")")
-                       (call-with-thread
-                        thread-pool
-                        (lambda ()
-                          (process-event id event arguments handler)))
-                       (log-msg (build-coordinator-logger build-coordinator)
-                                'DEBUG
-                                "thread finished " event-name " event ("
-                                id ", " arguments ")")
+                                id ")")
+                       (match (datastore-find-unprocessed-hook-event
+                               datastore
+                               id)
+                         ((db-event-name arguments)
+                          (if (eq? event-name
+                                   db-event-name)
+                              (begin
+                                (call-with-thread
+                                 thread-pool
+                                 (lambda ()
+                                   (process-event id event-name arguments handler)))
+                                (log-msg
+                                 (build-coordinator-logger build-coordinator)
+                                 'DEBUG
+                                 "thread finished " event-name " event ("
+                                 id ", " arguments ")"))
+                              ;; SQLite reusing id's can lead to events ending
+                              ;; up here when they should be processed
+                              ;; elsewhere
+                              (log-msg
+                               (build-coordinator-logger build-coordinator)
+                               'DEBUG
+                               "skipping processing event (id: " id "), wanted "
+                               event-name ", got " db-event-name)))
+                         (#f
+                          (log-msg
+                           (build-coordinator-logger build-coordinator)
+                           'DEBUG
+                           "skipping processing event (id: " id
+                           "), missing database entry")))
                        (put-message coordination-channel
                                     (list 'finished id))))
                     (loop (cons id running-ids)))))
@@ -1709,9 +1731,9 @@
                         'DEBUG "submitting batch of " event-name " hook events")
                (for-each
                 (match-lambda
-                  ((id event arguments)
+                  ((id _)
                    (put-message coordination-channel
-                                (list 'process id event arguments))))
+                                (list 'process id))))
                 (datastore-list-unprocessed-hook-events
                  datastore
                  event-name
