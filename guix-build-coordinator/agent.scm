@@ -179,7 +179,7 @@
       (define (get-compressed-outputs store)
         (let ((outputs
                (derivation-outputs
-                (read-derivation-from-file* derivation-name))))
+                (read-derivation-from-file derivation-name))))
           (for-each
            (match-lambda
              ((_ . output)
@@ -255,7 +255,7 @@
                 (report-build-start coordinator-interface
                                     build-id
                                     #:log (build-log-procedure lgr build-id))
-                (let* ((derivation (read-derivation-from-file* derivation-name))
+                (let* ((derivation (read-derivation-from-file derivation-name))
                        (result (perform-build lgr store build-id derivation))
                        ;; TODO Check this handles timezones right
                        (end-time (localtime (time-second (current-time)) "UTC"))
@@ -795,7 +795,7 @@ but the guix-daemon claims it's unavailable"
          (if (valid-path? store derivation-name)
              (begin
                (add-temp-root store derivation-name)
-               (read-derivation-from-file* derivation-name))
+               (read-derivation-from-file derivation-name))
              (and
               (with-exception-handler
                   (lambda (exn)
@@ -823,7 +823,7 @@ but the guix-daemon claims it's unavailable"
                    #:delay (random 15))
                   #t)
                 #:unwind? #t)
-              (read-derivation-from-file* derivation-name)))))
+              (read-derivation-from-file derivation-name)))))
     (if derivation
         (begin
           (log-msg lgr 'DEBUG

@@ -161,7 +161,11 @@
                  #:timeout 120)
                 (add-temp-root store drv-name))
 
-              (let* ((drv (read-derivation-from-file* drv-name))
+              (let* ((drv
+                      ;; Since it's just the sources that are needed, this
+                      ;; should be faster
+                      (datastore/read-derivation-from-file datastore
+                                                               drv-name))
                      (drv-sources
                       (derivation-sources drv))
                      (referenced-source-files

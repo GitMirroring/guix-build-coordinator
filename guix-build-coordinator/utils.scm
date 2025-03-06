@@ -53,8 +53,6 @@
             find-missing-substitutes-for-output
             has-substiutes-no-cache?
 
-            read-derivation-from-file*
-
             non-blocking-port
 
             substitute-derivation
@@ -360,24 +358,6 @@
           (ensure-path store derivation-name)))
       #:unwind? #t)))
 
-(define* (read-derivation-from-file* file #:optional (drv-hash (make-hash-table)))
-  (or (and file (hash-ref drv-hash file))
-      (let ((drv
-             ;; read-derivation can call read-derivation-from-file, so to
-             ;; avoid having many open files when reading a derivation with
-             ;; inputs, read it in to a string first.
-             (call-with-input-string
-                 (call-with-input-file file
-                   get-string-all)
-               (lambda (port)
-                 (set-port-filename! port file)
-                 (read-derivation port (lambda (file)
-                                         (read-derivation-from-file*
-                                          file
-                                          drv-hash)))))))
-        (hash-set! drv-hash file drv)
-        drv)))
-
 (define (read-derivation-through-substitutes derivation-name
                                              substitute-urls)
   (define %fetch-timeout
@@ -469,7 +449,7 @@
              (with-store/non-blocking
               store
               (valid-path? store derivation-name))
-             (read-derivation-from-file* derivation-name))
+             (read-derivation-from-file derivation-name))
 
         ;; Otherwise try the network
         (call-with-input-bytevector

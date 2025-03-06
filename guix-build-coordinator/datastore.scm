@@ -1,13 +1,15 @@
 (define-module (guix-build-coordinator datastore)
   #:use-module (srfi srfi-1)
   #:use-module (oop goops)
+  #:use-module (guix derivations)
   #:use-module (guix-build-coordinator datastore abstract)
   #:use-module (guix-build-coordinator datastore sqlite)
   #:use-module (guix-build-coordinator datastore postgresql)
   #:duplicates (merge-generics)
   #:export (database-uri->datastore
             datastore-find-build-output
-            datastore-validate-datetime-string))
+            datastore-validate-datetime-string
+            datastore/read-derivation-from-file))
 
 (re-export datastore-optimize)
 (re-export datastore-spawn-fibers)
@@ -16,6 +18,7 @@
 (re-export datastore-update)
 (re-export make-transaction-rollback-exception)
 (re-export datastore-call-with-transaction)
+(re-export datastore-select-derivation-outputs)
 (re-export datastore-store-derivation)
 (re-export datastore-insert-build)
 (re-export datastore-cancel-build)
@@ -129,3 +132,20 @@
 
 (define (datastore-validate-datetime-string s)
   (strftime "%F %T" (car (strptime "%F %T" s))))
+
+(define (datastore/read-derivation-from-file
+          datastore file)
+  (call-with-input-file file
+    (lambda (port)
+      (read-derivation
+       port
+       (lambda (file)
+         ;; Try to do less by just returning the outputs from the database if
+         ;; it's already there. Then the code to insert the derivation inputs
+         ;; into the database can just use this data.
+         (or (datastore-select-derivation-outputs
+              datastore
+              file)
+             (datastore/read-derivation-from-file
+              datastore
+              file)))))))

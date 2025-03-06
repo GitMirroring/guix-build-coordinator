@@ -538,10 +538,10 @@
          (call-with-thread
           utility-thread-pool
           (lambda ()
-            (read-derivation-from-file* derivation-file))
+            (datastore/read-derivation-from-file datastore derivation-file))
           #:duration-logger
           (lambda (duration)
-            (log-delay read-derivation-from-file*
+            (log-delay datastore/read-derivation-from-file
                        duration))))
 
        (let ((submit-build-result

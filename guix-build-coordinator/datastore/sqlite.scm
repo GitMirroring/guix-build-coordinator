@@ -28,6 +28,7 @@
             datastore-update
             make-transaction-rollback-exception
             datastore-call-with-transaction
+            datastore-select-derivation-outputs
             datastore-store-derivation
             datastore-build-exists-for-derivation-outputs?
             datastore-build-required-by-another?
@@ -3757,6 +3758,14 @@ SELECT name, id FROM derivation_outputs WHERE derivation_id = :derivation_id"
 
       outputs)))
 
+(define-method (datastore-select-derivation-outputs
+                (datastore <sqlite-datastore>)
+                derivation-name)
+  (call-with-thread
+   (slot-ref datastore 'reader-thread-pool)
+   (lambda (db)
+     (select-derivation-outputs db derivation-name))))
+
 (define (db-find-derivation-id db name)
   (let ((statement
          (sqlite-prepare
@@ -4178,53 +4187,46 @@ INSERT INTO derivations (name, system_id, fixed_output)
 
       (last-insert-rowid db)))
 
+  (let ((derivation-details
+         (db-find-derivation db derivation-name)))
+    (if derivation-details
+        (begin
+          (let ((derivation-outputs
+                 (select-derivation-outputs db derivation-name)))
 
-  (or (hash-ref %derivation-outputs-cache
-                derivation-name)
-      (let ((derivation-details
-             (db-find-derivation db derivation-name)))
-        (if derivation-details
-            (begin
-              (let ((derivation-outputs
-                     (select-derivation-outputs db derivation-name)))
+            derivation-outputs))
+        (let ((derivation-id (insert-derivation)))
+          (call-with-delay-logging
+           insert-derivation-inputs
+           #:args (list
+                   db
+                   derivation-id
+                   (derivation-inputs derivation)))
 
-                (hash-set! %derivation-outputs-cache
-                           derivation-name
-                           derivation-outputs)
-
-                derivation-outputs))
-            (let ((derivation-id (insert-derivation)))
-              (call-with-delay-logging
-               insert-derivation-inputs
-               #:args (list
-                       db
-                       derivation-id
-                       (derivation-inputs derivation)))
-
-              (let ((derivation-outputs
-                     (call-with-delay-logging
-                      insert-derivation-outputs
-                      #:args (list
-                              db
-                              derivation-id
-                              (derivation-outputs derivation)))))
-                (hash-set! %derivation-outputs-cache
-                           derivation-name
-                           derivation-outputs)
-
-                derivation-outputs))))))
+          (let ((derivation-outputs
+                 (call-with-delay-logging
+                  insert-derivation-outputs
+                  #:args (list
+                          db
+                          derivation-id
+                          (derivation-outputs derivation)))))
+            derivation-outputs)))))
 
 (define (insert-derivation-inputs db derivation-id derivation-inputs)
   (unless (null? derivation-inputs)
     (let ((derivation-output-ids
            (append-map
             (lambda (derivation-input)
-              (let ((output-ids-by-name
-                     (call-with-delay-logging
-                      insert-derivation-and-return-outputs
-                      #:args (list
-                              db
-                              (derivation-input-derivation derivation-input)))))
+              (let* ((drv-or-outputs
+                      (derivation-input-derivation derivation-input))
+                     (output-ids-by-name
+                      (if (derivation? drv-or-outputs)
+                          (call-with-delay-logging
+                           insert-derivation-and-return-outputs
+                           #:args (list
+                                   db
+                                   drv-or-outputs))
+                          drv-or-outputs)))
                 (map
                  (lambda (output-name)
                    (assoc-ref output-ids-by-name output-name))

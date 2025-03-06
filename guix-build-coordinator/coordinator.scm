@@ -729,7 +729,11 @@
                        skip-updating-derived-priorities?
                        (tags '())
                        defer-until
-                       (read-drv read-derivation-from-file*))
+                       (read-drv
+                        (lambda (derivation-name)
+                          (datastore/read-derivation-from-file
+                           (build-coordinator-datastore build-coordinator)
+                           derivation-name))))
   (define datastore (build-coordinator-datastore build-coordinator))
 
   (define (build-for-derivation-exists?)
