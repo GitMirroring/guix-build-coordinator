@@ -506,8 +506,7 @@
 
   (call-with-new-thread
    (lambda ()
-     (set-thread-name
-      (string-append "gc watcher"))
+     (set-thread-name "gc watcher")
 
      (add-hook!
       after-gc-hook
