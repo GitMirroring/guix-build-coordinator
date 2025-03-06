@@ -237,7 +237,7 @@
             ;; Use a minimum of 8 and a maximum of 12 threads
             (min (max (current-processor-count)
                       8)
-                 12)
+                 32)
             #:thread-initializer
             (lambda ()
               (let ((db
