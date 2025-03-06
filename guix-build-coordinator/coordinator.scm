@@ -468,6 +468,8 @@
                                               (pid-file #f)
                                               (trigger-build-allocation? #t)
                                               (parallel-hooks '()))
+  (fluid-set! %file-port-name-canonicalization 'none)
+
   ;; The logger assumes this
   (set-port-encoding! (current-output-port) "UTF-8")
 
@@ -556,168 +558,167 @@
                                   listen-repl)
   (install-suspendable-ports!)
 
-  (with-fluids ((%file-port-name-canonicalization 'none))
-    (perform-coordinator-service-startup
-     build-coordinator
-     #:update-datastore? update-datastore?
-     #:pid-file pid-file
-     #:parallel-hooks parallel-hooks)
+  (perform-coordinator-service-startup
+   build-coordinator
+   #:update-datastore? update-datastore?
+   #:pid-file pid-file
+   #:parallel-hooks parallel-hooks)
 
-    (when listen-repl
-      (parameterize ((%build-coordinator build-coordinator))
-        (cond
-         ((or (eq? #t listen-repl)
-              (number? listen-repl))
-          (let ((listen-repl
-                 (if (eq? #t listen-repl)
-                     %default-repl-server-port
-                     listen-repl)))
-            (format (current-error-port)
-                    "REPL server listening on port ~a~%"
-                    listen-repl)
-            (spawn-server (make-tcp-server-socket
-                           #:port
-                           (if (eq? #t listen-repl)
-                               %default-repl-server-port
-                               listen-repl)))))
-         (else
+  (when listen-repl
+    (parameterize ((%build-coordinator build-coordinator))
+      (cond
+       ((or (eq? #t listen-repl)
+            (number? listen-repl))
+        (let ((listen-repl
+               (if (eq? #t listen-repl)
+                   %default-repl-server-port
+                   listen-repl)))
           (format (current-error-port)
-                  "REPL server listening on ~a~%"
+                  "REPL server listening on port ~a~%"
                   listen-repl)
-          (spawn-server (make-unix-domain-server-socket #:path listen-repl))))))
+          (spawn-server (make-tcp-server-socket
+                         #:port
+                         (if (eq? #t listen-repl)
+                             %default-repl-server-port
+                             listen-repl)))))
+       (else
+        (format (current-error-port)
+                "REPL server listening on ~a~%"
+                listen-repl)
+        (spawn-server (make-unix-domain-server-socket #:path listen-repl))))))
 
-    (let ((utility-thread-pool
-           (make-thread-pool
-            18
-            #:name "utility"
-            #:delay-logger
-            (let ((delay-metric
-                   (make-histogram-metric
-                    (build-coordinator-metrics-registry build-coordinator)
-                    "utility_thread_pool_delay_seconds")))
-              (lambda (seconds-delayed proc)
-                (log-delay "utility thread channel"
-                           seconds-delayed)
-                (metric-observe delay-metric seconds-delayed)
-                (when (> seconds-delayed 0.1)
-                  (format
-                   (current-error-port)
-                   "warning: utility thread channel delayed by ~1,2f seconds~%"
-                   seconds-delayed)))))))
+  (let ((utility-thread-pool
+         (make-thread-pool
+          18
+          #:name "utility"
+          #:delay-logger
+          (let ((delay-metric
+                 (make-histogram-metric
+                  (build-coordinator-metrics-registry build-coordinator)
+                  "utility_thread_pool_delay_seconds")))
+            (lambda (seconds-delayed proc)
+              (log-delay "utility thread channel"
+                         seconds-delayed)
+              (metric-observe delay-metric seconds-delayed)
+              (when (> seconds-delayed 0.1)
+                (format
+                 (current-error-port)
+                 "warning: utility thread channel delayed by ~1,2f seconds~%"
+                 seconds-delayed)))))))
 
-      (let ((metric
-             (make-gauge-metric
-              (build-coordinator-metrics-registry build-coordinator)
-              "utility_thread_pool_thread_total")))
-        (metric-set metric
-                    (vector-length
-                     (thread-pool-proc-vector utility-thread-pool))))
+    (let ((metric
+           (make-gauge-metric
+            (build-coordinator-metrics-registry build-coordinator)
+            "utility_thread_pool_thread_total")))
+      (metric-set metric
+                  (vector-length
+                   (thread-pool-proc-vector utility-thread-pool))))
 
-      (set-build-coordinator-utility-thread-pool!
-       build-coordinator
-       utility-thread-pool)
+    (set-build-coordinator-utility-thread-pool!
+     build-coordinator
+     utility-thread-pool)
 
-      (let ((finished? (make-condition)))
-        (call-with-sigint
-         (lambda ()
-           (run-fibers
-            (lambda ()
-              (let* ((current (current-scheduler))
-                     (schedulers
-                      (cons current (scheduler-remote-peers current))))
-                (for-each
-                 (lambda (i sched)
-                   (spawn-fiber
-                    (lambda ()
-                      (catch 'system-error
-                        (lambda ()
-                          (set-thread-name
-                           (string-append "fibers " (number->string i))))
-                        (const #t)))
-                    sched))
-                 (iota (length schedulers))
-                 schedulers))
+    (let ((finished? (make-condition)))
+      (call-with-sigint
+       (lambda ()
+         (run-fibers
+          (lambda ()
+            (let* ((current (current-scheduler))
+                   (schedulers
+                    (cons current (scheduler-remote-peers current))))
+              (for-each
+               (lambda (i sched)
+                 (spawn-fiber
+                  (lambda ()
+                    (catch 'system-error
+                      (lambda ()
+                        (set-thread-name
+                         (string-append "fibers " (number->string i))))
+                      (const #t)))
+                  sched))
+               (iota (length schedulers))
+               schedulers))
 
-              (define output-hash-channel
-                (make-output-hash-channel
-                 build-coordinator))
+            (define output-hash-channel
+              (make-output-hash-channel
+               build-coordinator))
 
-              (set-build-coordinator-scheduler! build-coordinator
-                                                (current-scheduler))
+            (set-build-coordinator-scheduler! build-coordinator
+                                              (current-scheduler))
 
-              (log-msg (build-coordinator-logger build-coordinator)
-                       'INFO
-                       "initialising metrics")
-              (with-time-logging
-                  "datastore initialise metrics"
-                (datastore-initialise-metrics! (build-coordinator-datastore
-                                                build-coordinator)))
+            (log-msg (build-coordinator-logger build-coordinator)
+                     'INFO
+                     "initialising metrics")
+            (with-time-logging
+                "datastore initialise metrics"
+              (datastore-initialise-metrics! (build-coordinator-datastore
+                                              build-coordinator)))
 
-              (datastore-spawn-fibers
-               (build-coordinator-datastore build-coordinator))
+            (datastore-spawn-fibers
+             (build-coordinator-datastore build-coordinator))
 
-              (set-build-coordinator-hook-condvars!
+            (set-build-coordinator-hook-condvars!
+             build-coordinator
+             (start-hook-processing-threads build-coordinator
+                                            parallel-hooks))
+
+            (set-build-coordinator-background-job-conditions!
+             build-coordinator
+             (start-background-job-processing-fibers build-coordinator))
+
+            (spawn-fiber-to-watch-for-deferred-builds build-coordinator)
+
+            (spawn-build-allocation-plan-management-fiber build-coordinator)
+
+            (let ((events-channel
+                   get-state-id
+                   (make-events-channel
+                    (build-coordinator-datastore build-coordinator))))
+
+              (set-build-coordinator-events-channel!
                build-coordinator
-               (start-hook-processing-threads build-coordinator
-                                              parallel-hooks))
-
-              (set-build-coordinator-background-job-conditions!
+               events-channel)
+              (set-build-coordinator-get-state-id-proc!
                build-coordinator
-               (start-background-job-processing-fibers build-coordinator))
+               get-state-id))
 
-              (spawn-fiber-to-watch-for-deferred-builds build-coordinator)
+            ;; Start the agent messaging server
+            (match (uri-scheme agent-communication-uri)
+              ('http
+               (let ((host (uri-host agent-communication-uri))
+                     (port (uri-port agent-communication-uri)))
+                 (http-agent-messaging-start-server
+                  port
+                  host
+                  secret-key-base
+                  build-coordinator
+                  output-hash-channel)
+                 (log-msg 'INFO "listening on " host ":" port))))
 
-              (spawn-build-allocation-plan-management-fiber build-coordinator)
+            ;; Start the client messaging server
+            (start-client-request-server
+             secret-key-base
+             (uri-host client-communication-uri)
+             (uri-port client-communication-uri)
+             build-coordinator
+             utility-thread-pool)
 
-              (let ((events-channel
-                     get-state-id
-                     (make-events-channel
-                      (build-coordinator-datastore build-coordinator))))
+            (when pid-file
+              (call-with-output-file pid-file
+                (lambda (port)
+                  (simple-format port "~A\n" (getpid)))))
 
-                (set-build-coordinator-events-channel!
-                 build-coordinator
-                 events-channel)
-                (set-build-coordinator-get-state-id-proc!
-                 build-coordinator
-                 get-state-id))
+            ;; Guile seems to just stop listening on ports, so try to
+            ;; monitor that internally and just quit if it happens
+            (spawn-port-monitoring-fiber (uri-port agent-communication-uri)
+                                         finished?)
+            (spawn-port-monitoring-fiber (uri-port client-communication-uri)
+                                         finished?)
 
-              ;; Start the agent messaging server
-              (match (uri-scheme agent-communication-uri)
-                ('http
-                 (let ((host (uri-host agent-communication-uri))
-                       (port (uri-port agent-communication-uri)))
-                   (http-agent-messaging-start-server
-                    port
-                    host
-                    secret-key-base
-                    build-coordinator
-                    output-hash-channel)
-                   (log-msg 'INFO "listening on " host ":" port))))
-
-              ;; Start the client messaging server
-              (start-client-request-server
-               secret-key-base
-               (uri-host client-communication-uri)
-               (uri-port client-communication-uri)
-               build-coordinator
-               utility-thread-pool)
-
-              (when pid-file
-                (call-with-output-file pid-file
-                  (lambda (port)
-                    (simple-format port "~A\n" (getpid)))))
-
-              ;; Guile seems to just stop listening on ports, so try to
-              ;; monitor that internally and just quit if it happens
-              (spawn-port-monitoring-fiber (uri-port agent-communication-uri)
-                                           finished?)
-              (spawn-port-monitoring-fiber (uri-port client-communication-uri)
-                                           finished?)
-
-              (wait finished?))
-            #:hz 0
-            #:parallelism 1))
-         finished?)))))
+            (wait finished?))
+          #:hz 0
+          #:parallelism 1))
+       finished?))))
 
 (define* (submit-build build-coordinator derivation-file
                        #:key

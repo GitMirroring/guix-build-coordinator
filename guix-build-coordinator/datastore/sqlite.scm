@@ -156,6 +156,9 @@
     (slot-set! datastore 'database-file database-file)
     (slot-set! datastore 'metrics-registry metrics-registry)
 
+    ;; Set this here as these threads are created early
+    (fluid-set! %file-port-name-canonicalization 'none)
+
     (let ((writer-thread-pool
            (make-thread-pool
             ;; SQLite doesn't support parallel writes
