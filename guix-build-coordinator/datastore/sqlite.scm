@@ -112,7 +112,8 @@
             datastore-insert-background-job
             datastore-delete-background-job
             datastore-select-background-jobs
-            datastore-check-and-correct-unprocessed-builds-all-inputs-built))
+            datastore-check-and-correct-unprocessed-builds-all-inputs-built
+            datastore/read-derivation-from-file))
 
 (define %transaction-duration-histogram-buckets
   (list 0.1 0.25 0.5 1 2.5 5 10 15 30 45 60 120 240 (inf)))
@@ -3742,12 +3743,15 @@ WHERE build_results.build_id = :build_id"
          (sqlite-prepare
           db
           "
-SELECT name, id FROM derivation_outputs WHERE derivation_id = :derivation_id"
+SELECT derivation_outputs.name, derivation_outputs.id
+FROM derivation_outputs
+INNER JOIN derivations ON derivation_outputs.derivation_id = derivations.id
+WHERE derivations.name = :derivation_name"
           #:cache? #t)))
 
     (sqlite-bind-arguments
      statement
-     #:derivation_id (db-find-derivation-id db derivation-name))
+     #:derivation_name derivation-name)
 
     (let ((outputs (sqlite-map
                     (match-lambda
@@ -3759,14 +3763,6 @@ SELECT name, id FROM derivation_outputs WHERE derivation_id = :derivation_id"
       (if (null? outputs)
           #f
           outputs))))
-
-(define-method (datastore-select-derivation-outputs
-                (datastore <sqlite-datastore>)
-                derivation-name)
-  (call-with-thread
-   (slot-ref datastore 'reader-thread-pool)
-   (lambda (db)
-     (select-derivation-outputs db derivation-name))))
 
 (define (db-find-derivation-id db name)
   (let ((statement
@@ -4777,3 +4773,43 @@ RETURNING 1"
                     (loop (cdr entries)
                           updated-count))))))))
    args))
+
+
+(define-method (datastore/read-derivation-from-file
+                (datastore <sqlite-datastore>)
+                drv-file)
+  (define outputs-cache
+    (make-hash-table))
+
+  (define derivation-cache
+    (make-hash-table))
+
+  (define (read-drv db file)
+    (call-with-input-file file
+      (lambda (port)
+        (read-derivation
+         port
+         (lambda (file)
+           ;; Try to do less by just returning the outputs from the database if
+           ;; it's already there. Then the code to insert the derivation inputs
+           ;; into the database can just use this data.
+           (or (or (hash-ref outputs-cache file)
+                   (let ((outputs
+                          (select-derivation-outputs
+                           db
+                           file)))
+                     (hash-set! outputs-cache file outputs)
+                     outputs))
+               (or (hash-ref derivation-cache file)
+                   (let ((drv
+                          (read-drv
+                           db
+                           file)))
+                     (hash-set! derivation-cache file drv)
+                     drv))))))))
+
+  (call-with-thread
+   (slot-ref datastore 'reader-thread-pool)
+   (lambda (db)
+     (read-drv db drv-file))))
+

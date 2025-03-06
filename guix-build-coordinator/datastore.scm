@@ -8,8 +8,7 @@
   #:duplicates (merge-generics)
   #:export (database-uri->datastore
             datastore-find-build-output
-            datastore-validate-datetime-string
-            datastore/read-derivation-from-file))
+            datastore-validate-datetime-string))
 
 (re-export datastore-optimize)
 (re-export datastore-spawn-fibers)
@@ -102,6 +101,7 @@
 (re-export datastore-delete-background-job)
 (re-export datastore-select-background-jobs)
 (re-export datastore-check-and-correct-unprocessed-builds-all-inputs-built)
+(re-export datastore/read-derivation-from-file)
 
 (define* (database-uri->datastore database
                                   #:key
@@ -132,20 +132,3 @@
 
 (define (datastore-validate-datetime-string s)
   (strftime "%F %T" (car (strptime "%F %T" s))))
-
-(define (datastore/read-derivation-from-file
-          datastore file)
-  (call-with-input-file file
-    (lambda (port)
-      (read-derivation
-       port
-       (lambda (file)
-         ;; Try to do less by just returning the outputs from the database if
-         ;; it's already there. Then the code to insert the derivation inputs
-         ;; into the database can just use this data.
-         (or (datastore-select-derivation-outputs
-              datastore
-              file)
-             (datastore/read-derivation-from-file
-              datastore
-              file)))))))

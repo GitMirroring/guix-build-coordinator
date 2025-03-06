@@ -534,15 +534,10 @@
                                           derivation-file
                                           #:substitute-urls substitute-urls))
                  #:timeout 60)))))
-         ;; Read the derivation in a thread to avoid blocking fibers
-         (call-with-thread
-          utility-thread-pool
-          (lambda ()
-            (datastore/read-derivation-from-file datastore derivation-file))
-          #:duration-logger
-          (lambda (duration)
-            (log-delay datastore/read-derivation-from-file
-                       duration))))
+
+         (call-with-delay-logging
+          datastore/read-derivation-from-file
+          #:args (list datastore derivation-file)))
 
        (let ((submit-build-result
               (call-with-delay-logging
