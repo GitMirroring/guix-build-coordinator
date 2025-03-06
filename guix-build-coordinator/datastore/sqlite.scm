@@ -3756,7 +3756,9 @@ SELECT name, id FROM derivation_outputs WHERE derivation_id = :derivation_id"
                     statement)))
       (sqlite-reset statement)
 
-      outputs)))
+      (if (null? outputs)
+          #f
+          outputs))))
 
 (define-method (datastore-select-derivation-outputs
                 (datastore <sqlite-datastore>)
