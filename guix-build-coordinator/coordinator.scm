@@ -588,7 +588,8 @@
 
   (let ((utility-thread-pool
          (make-thread-pool
-          18
+          ;; Currently unused
+          1
           #:name "utility"
           #:delay-logger
           (let ((delay-metric
