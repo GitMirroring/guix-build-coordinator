@@ -112,7 +112,7 @@
         (render-json
          `((error . 500))
          #:code 500
-         #:extra-headers '(connection . (close)))))))))
+         #:extra-headers '((connection . (close))))))))))
 
 (define (controller request
                     method-and-path-components

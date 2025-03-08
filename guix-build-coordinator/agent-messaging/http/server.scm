@@ -160,7 +160,7 @@
         (render-json
          `((error . ,(simple-format #f "~A" exn)))
          #:code 500
-         #:extra-headers '(connection . (close)))))))))
+         #:extra-headers '((connection . (close))))))))))
 
 (define (base-datastore-metrics-updater build-coordinator)
   (define datastore
