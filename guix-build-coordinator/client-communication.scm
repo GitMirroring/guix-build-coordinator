@@ -533,7 +533,7 @@
                    (substitute-derivation store
                                           derivation-file
                                           #:substitute-urls substitute-urls))
-                 #:timeout 60)))))
+                 #:timeout 240)))))
 
          (call-with-delay-logging
           datastore/read-derivation-from-file

@@ -334,6 +334,10 @@
            `(,@(if substitute-urls
                    `(#:substitute-urls ,substitute-urls)
                    '())
+             #:verbosity 10
+             #:print-build-trace #t
+             #:build-verbosity 10
+             #:print-extended-build-trace? #t
              #:max-silent-time 60
              #:timeout ,(* 10 60)))
 
