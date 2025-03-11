@@ -122,45 +122,62 @@
 
   (run-knots-web-server
    (lambda (request)
-     (log-msg (build-coordinator-logger build-coordinator)
-              'INFO
-              (format #f "~4a ~a\n"
-                      (request-method request)
-                      (uri-path (request-uri request))))
-     (apply values
-            (controller request
-                        (cons (request-method request)
-                              (split-and-decode-uri-path
-                               (uri-path (request-uri request))))
-                        secret-key-base
-                        build-coordinator
-                        output-hash-channel
-                        update-managed-metrics!
-                        plain-metrics-registry)))
+     (with-exception-handler
+         (lambda (exn)
+           (apply
+            values
+            (cond
+             ((agent-error? exn)
+              (render-json
+               `((error . ,(agent-error-details exn)))
+               #:code 400))
+             ((thread-pool-timeout-error? exn)
+              (render-json
+               `((error . ,(simple-format #f "~A" exn)))
+               #:code 503))
+             (else
+              (render-json
+               `((error . ,(simple-format #f "~A" exn)))
+               #:code 500
+               #:extra-headers '((connection . (close))))))))
+       (lambda ()
+         (with-exception-handler
+             (lambda (exn)
+               (unless (or (agent-error? exn)
+                           (thread-pool-timeout-error? exn))
+                 (let* ((error-string
+                         (call-with-output-string
+                           (lambda (port)
+                             (simple-format
+                              port
+                              "exception when processing: ~A ~A\n"
+                              (request-method request)
+                              (uri-path (request-uri request)))
+                             (print-backtrace-and-exception/knots
+                              exn
+                              #:port port)))))
+                   (display error-string
+                            (current-error-port))))
+               (raise-exception exn))
+           (lambda ()
+             (log-msg (build-coordinator-logger build-coordinator)
+                      'INFO
+                      (format #f "~4a ~a\n"
+                              (request-method request)
+                              (uri-path (request-uri request))))
+             (apply values
+                    (controller request
+                                (cons (request-method request)
+                                      (split-and-decode-uri-path
+                                       (uri-path (request-uri request))))
+                                secret-key-base
+                                build-coordinator
+                                output-hash-channel
+                                update-managed-metrics!
+                                plain-metrics-registry)))))
+       #:unwind? #t))
    #:host host
-   #:port port
-   #:exception-handler
-   (lambda (exn request)
-     (unless (or (agent-error? exn)
-                 (thread-pool-timeout-error? exn))
-       (default-exception-handler exn request))
-
-     (apply
-      values
-      (cond
-       ((agent-error? exn)
-        (render-json
-         `((error . ,(agent-error-details exn)))
-         #:code 400))
-       ((thread-pool-timeout-error? exn)
-        (render-json
-         `((error . ,(simple-format #f "~A" exn)))
-         #:code 503))
-       (else
-        (render-json
-         `((error . ,(simple-format #f "~A" exn)))
-         #:code 500
-         #:extra-headers '((connection . (close))))))))))
+   #:port port))
 
 (define (base-datastore-metrics-updater build-coordinator)
   (define datastore
