@@ -648,9 +648,11 @@
                                              (build-coordinator-get-agent-latest-status
                                               build-coordinator
                                               agent-id)))
-                                        (cons (cons "timestamp"
-                                                    (time-second update-time))
-                                              details)))
+                                        (and details
+                                             update-time
+                                             (cons (cons "timestamp"
+                                                         (time-second update-time))
+                                                   details))))
                                   (requested_systems
                                    . ,(list->vector
                                        (datastore-agent-requested-systems
