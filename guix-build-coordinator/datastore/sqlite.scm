@@ -61,8 +61,6 @@
             datastore-new-agent
             datastore-list-agents
             datastore-set-agent-active
-            datastore-find-agent-status
-            datastore-update-agent-status
             datastore-find-agent
             datastore-find-agent-by-name
             datastore-insert-dynamic-auth-token
@@ -947,77 +945,6 @@ UPDATE agents SET active = :active WHERE id = :uuid"
 
        (sqlite-step-and-reset statement))))
   active?)
-
-(define-method (datastore-find-agent-status
-                (datastore <sqlite-datastore>)
-                agent-id)
-  (call-with-thread
-   (slot-ref datastore 'reader-thread-pool)
-   (lambda (db)
-     (let ((statement
-            (sqlite-prepare
-             db
-             "
-SELECT status, load_average_1min, system_uptime,
-       timestamp, processor_count
-FROM agent_status
-WHERE agent_id = :agent_id"
-             #:cache? #t)))
-
-       (sqlite-bind-arguments
-        statement
-        #:agent_id agent-id)
-
-       (match (sqlite-step-and-reset statement)
-         (#(status 1min_load_average
-                   system_uptime timestamp
-                   processor_count)
-          `((status            . ,status)
-            (1min_load_average . ,1min_load_average)
-            (system_uptime . ,system_uptime)
-            (timestamp         . ,timestamp)
-            (processor_count   . ,processor_count)))
-         (_ #f))))))
-
-(define-method (datastore-update-agent-status
-                (datastore <sqlite-datastore>)
-                agent-uuid
-                status
-                1min-load-average
-                system-uptime
-                processor-count)
-  (call-with-writer-thread
-   datastore
-   (lambda (db)
-     (let ((statement
-            (sqlite-prepare
-             db
-             "
-DELETE FROM agent_status WHERE agent_id = :uuid"
-             #:cache? #t)))
-
-       (sqlite-bind-arguments statement
-                              #:uuid agent-uuid)
-       (sqlite-step-and-reset statement))
-
-     (let ((statement
-            (sqlite-prepare
-             db
-             "
-INSERT INTO agent_status (agent_id, status, load_average_1min, system_uptime, processor_count)
-  VALUES (:uuid, :status, :load, :system_uptime, :processor_count)"
-             #:cache? #t)))
-
-       (sqlite-bind-arguments statement
-                              #:uuid agent-uuid
-                              #:status status
-                              #:load 1min-load-average
-                              #:system_uptime system-uptime
-                              #:processor_count processor-count)
-
-       (sqlite-step-and-reset statement))))
-
-  #t)
 
 (define-method (datastore-new-agent-password
                 (datastore <sqlite-datastore>)

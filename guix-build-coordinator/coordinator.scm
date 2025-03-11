@@ -108,6 +108,7 @@
             new-agent-password
             set-agent-active
             update-agent-status
+            build-coordinator-get-agent-latest-status
             fetch-builds
             agent-details
             trigger-build-allocation
@@ -169,6 +170,8 @@
                         set-build-coordinator-get-state-id-proc!)
   (scheduler            build-coordinator-scheduler
                         set-build-coordinator-scheduler!)
+  (agent-status-channel build-coordinator-agent-status-channel
+                        set-build-coordinator-agent-status-channel!)
   (utility-thread-pool  build-coordinator-utility-thread-pool
                         set-build-coordinator-utility-thread-pool!))
 
@@ -334,6 +337,35 @@
 
     (values submission-channel
             get-state-id)))
+
+(define (spawn-agent-status-fiber build-coordinator)
+  (let ((channel (make-channel)))
+    (spawn-fiber
+     (lambda ()
+       (let loop ((agent-statuses '())
+                  (agent-status-update-times '()))
+         (match (get-message channel)
+           (('status-update reply agent-uuid details)
+            (put-message reply #t)
+            (loop
+             (cons (cons agent-uuid
+                         details)
+                   (alist-delete agent-uuid
+                                 agent-statuses
+                                 string=?))
+             (cons (cons agent-uuid
+                         (current-time time-utc))
+                   (alist-delete agent-uuid
+                                 agent-status-update-times
+                                 string=?))))
+           (('get-agent-status reply agent-uuid)
+            (let ((response
+                   (list (assoc-ref agent-statuses agent-uuid)
+                         (assoc-ref agent-status-update-times agent-uuid))))
+              (put-message reply response))
+            (loop agent-statuses
+                  agent-status-update-times))))))
+    channel))
 
 (define (build-coordinator-send-event build-coordinator event-name data)
   (and=>
@@ -645,6 +677,10 @@
 
             (set-build-coordinator-scheduler! build-coordinator
                                               (current-scheduler))
+
+            (set-build-coordinator-agent-status-channel!
+             build-coordinator
+             (spawn-agent-status-fiber build-coordinator))
 
             (log-msg (build-coordinator-logger build-coordinator)
                      'INFO
@@ -1097,14 +1133,11 @@
                               active?)
   (trigger-build-allocation coordinator))
 
-(define* (update-agent-status coordinator agent-uuid
-                              status 1min-load-average
-                              system-uptime processor-count
-                              #:key initial-status-update?)
+(define* (update-agent-status coordinator agent-uuid details)
   (define datastore
     (build-coordinator-datastore coordinator))
 
-  (when initial-status-update?
+  (when (assoc-ref details "initial-status-update?")
     (datastore-call-with-transaction
      datastore
      (lambda _
@@ -1119,23 +1152,29 @@
          datastore
          agent-uuid)))))
 
-  (datastore-update-agent-status
-   datastore
-   agent-uuid
-   status
-   1min-load-average
-   system-uptime
-   processor-count)
+  (let ((reply (make-channel)))
+    (put-message (build-coordinator-agent-status-channel
+                  coordinator)
+                 (list 'status-update
+                       reply
+                       agent-uuid
+                       details))
+    (get-message reply))
 
   (build-coordinator-send-event
    coordinator
    "agent-status-update"
-   `((agent_id . ,agent-uuid)
-     (status   . ,status)
-     (load_average
-      . ((1 . ,1min-load-average)))
-     (system_uptime . ,system-uptime)
-     (processor_count . ,processor-count))))
+   details))
+
+(define (build-coordinator-get-agent-latest-status coordinator agent-uuid)
+  (let ((reply (make-channel)))
+    (put-message (build-coordinator-agent-status-channel
+                  coordinator)
+                 (list 'get-agent-status reply agent-uuid))
+    (match (get-message reply)
+      ((details update-time)
+       (values details
+               update-time)))))
 
 (define (trigger-build-allocation build-coordinator)
   ((build-coordinator-trigger-build-allocation build-coordinator)))

@@ -626,8 +626,9 @@
                                      (assq-ref agent-details 'uuid)))
                                 `(,@agent-details
                                   (last_status_update
-                                   . ,(datastore-find-agent-status datastore
-                                                                   agent-id))
+                                   . ,(build-coordinator-get-agent-latest-status
+                                       build-coordinator
+                                       agent-id))
                                   (requested_systems
                                    . ,(list->vector
                                        (datastore-agent-requested-systems

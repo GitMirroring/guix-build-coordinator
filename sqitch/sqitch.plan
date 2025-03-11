@@ -49,3 +49,4 @@ build_starts_index 2023-11-24T16:30:13Z Chris <chris@felis> # build_starts index
 background-jobs-queue 2025-02-06T10:49:08Z Chris <chris@fang> # Add background_jobs_queue
 builds_replace_unprocessed_index 2025-02-19T11:19:42Z Chris <chris@fang> # Replace builds_unprocessed
 allocated_builds_submit_outputs 2025-03-02T08:22:48Z Chris <chris@fang> # Add allocated_builds.submit_outputs
+remove_agent_status 2025-03-11T08:24:37Z Chris <chris@fang> # Remove agent_status
