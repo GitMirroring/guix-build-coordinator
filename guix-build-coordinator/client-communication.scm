@@ -651,7 +651,10 @@
                                         (and details
                                              update-time
                                              (cons (cons "timestamp"
-                                                         (time-second update-time))
+                                                         (date->string
+                                                          (time-utc->date
+                                                           update-time)
+                                                          "~1 ~3"))
                                                    details))))
                                   (requested_systems
                                    . ,(list->vector
