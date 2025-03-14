@@ -895,6 +895,18 @@ tags:
                      "success")
            (display "successfully deactivated agent\n")
            (display "error activating agent\n")))))
+  (("agent" agent-id "unallocate-builds" rest ...)
+   (let ((opts (parse-options %base-options
+                              (append %client-option-defaults
+                                      %base-option-defaults)
+                              rest)))
+     (let ((response (send-agent-unallocate-builds-request
+                      (assq-ref opts 'coordinator)
+                      agent-id)))
+       (if (string=? (assoc-ref response "result")
+                     "success")
+           (display "successfully unallocated agent builds\n")
+           (display "error unallocating agent builds\n")))))
   (("agent" agent-id "password" "new" rest ...)
    (let ((opts (parse-options %base-options
                               (append %client-option-defaults

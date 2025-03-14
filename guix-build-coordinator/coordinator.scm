@@ -106,6 +106,7 @@
             update-build-priority
             new-agent
             new-agent-password
+            build-coordinator-unallocate-agent-builds
             set-agent-active
             update-agent-status
             build-coordinator-get-agent-latest-status
@@ -1131,6 +1132,25 @@
   (datastore-set-agent-active (build-coordinator-datastore coordinator)
                               agent-uuid
                               active?)
+  (trigger-build-allocation coordinator))
+
+(define (build-coordinator-unallocate-agent-builds coordinator agent-uuid)
+  (define datastore
+    (build-coordinator-datastore coordinator))
+
+  (datastore-call-with-transaction
+   datastore
+   (lambda _
+     (let ((builds (datastore-list-agent-builds
+                    datastore
+                    agent-uuid)))
+       (for-each
+        (lambda (build-details)
+          (datastore-remove-build-allocation
+           datastore
+           (assq-ref build-details 'uuid)
+           agent-uuid))
+        builds))))
   (trigger-build-allocation coordinator))
 
 (define* (update-agent-status coordinator agent-uuid details)

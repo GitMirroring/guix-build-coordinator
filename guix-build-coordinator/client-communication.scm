@@ -63,6 +63,7 @@
             request-setup-failures
             send-create-agent-request
             send-agent-set-active-request
+            send-agent-unallocate-builds-request
             send-create-agent-password-request
             send-create-dynamic-auth-token-request
             send-replace-agent-tags-request))
@@ -388,6 +389,17 @@
                  (render-json
                   `((error . "active must be a boolean"))
                   #:code 400)))
+           (render-json
+            `((error . 404))
+            #:code 404))))
+    (('POST "agent" agent-id "unallocate-builds")
+     (let ((agent-details (datastore-find-agent datastore agent-id)))
+       (if agent-details
+           (begin
+             (build-coordinator-unallocate-agent-builds build-coordinator
+                                                        agent-id)
+             (render-json
+              `((result . success))))
            (render-json
             `((error . 404))
             #:code 404))))
@@ -1058,6 +1070,11 @@
                 'POST
                 (simple-format #f "/agent/~A/active" agent-uuid)
                 `((active . ,active?))))
+
+(define* (send-agent-unallocate-builds-request coordinator-uri agent-uuid)
+  (send-request coordinator-uri
+                'POST
+                (simple-format #f "/agent/~A/unallocate-builds" agent-uuid)))
 
 (define (send-create-agent-password-request coordinator-uri
                                             agent-id)
