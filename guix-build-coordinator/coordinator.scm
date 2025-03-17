@@ -1431,50 +1431,6 @@
                  (list 'replace plan reply))
     (get-message reply)))
 
-(define (build-coordinator-fetch-build-to-allocate coordinator
-                                                   agent-id)
-  (define datastore
-    (build-coordinator-datastore coordinator))
-
-  (let ((all-planned-builds
-         (build-coordinator-fetch-agent-allocation-plan coordinator
-                                                        agent-id)))
-
-    (log-msg (build-coordinator-logger coordinator)
-             'DEBUG
-             "fetching build to allocate to " agent-id ", "
-             (length all-planned-builds) " to consider")
-
-    (let loop ((planned-builds all-planned-builds))
-      (if (null? planned-builds)
-          #f
-          (match (datastore-fetch-build-to-allocate datastore
-                                                    (first planned-builds))
-            (#f
-             (log-msg (build-coordinator-logger coordinator)
-                      'DEBUG
-                      agent-id ": ignoring " (first planned-builds))
-             (loop (cdr planned-builds)))
-            (#(uuid derivation-id derivation-name derived_priority)
-
-             (if (datastore-check-if-derivation-conflicts?
-                  datastore
-                  agent-id
-                  derivation-id)
-                 (begin
-                   (log-msg (build-coordinator-logger coordinator)
-                            'DEBUG
-                            agent-id ": " uuid " conflicts with allocated build")
-                   (loop (cdr planned-builds)))
-                 (begin
-                   (log-msg (build-coordinator-logger coordinator)
-                            'DEBUG
-                            agent-id ": " uuid " selected")
-
-                   `((uuid . ,uuid)
-                     (derivation_name . ,derivation-name)
-                     (derived_priority . ,derived_priority))))))))))
-
 (define* (build-coordinator-list-allocation-plan-builds coordinator
                                                         agent-id
                                                         #:key limit
@@ -1824,58 +1780,88 @@
 (define (fetch-builds build-coordinator agent systems max-builds)
   (define datastore
     (build-coordinator-datastore build-coordinator))
+  (define logger
+    (build-coordinator-logger build-coordinator))
 
-  (define (allocate-one-build agent-id)
-    (let ((build-details (build-coordinator-fetch-build-to-allocate
-                          build-coordinator agent-id)))
-      (if build-details
-          (let ((build-id (assq-ref build-details 'uuid)))
-            (datastore-insert-to-allocated-builds
-             datastore
-             agent-id
-             build-id)
-            (build-coordinator-remove-build-from-allocation-plan
-             build-coordinator build-id)
-            `(,@build-details
-              (submit_outputs . null)))
-          #f)))
+  (define (fetch-build-to-allocate build-id)
+    (match (datastore-fetch-build-to-allocate datastore build-id)
+      (#f
+       (log-msg logger
+                'DEBUG
+                agent ": ignoring " build-id)
+       #f)
+      (#(uuid derivation-id derivation-name derived_priority)
+       (if (datastore-check-if-derivation-conflicts?
+            datastore
+            agent
+            derivation-id)
+           (begin
+             (log-msg logger
+                      'DEBUG
+                      agent ": " uuid " conflicts with allocated build")
+             #f)
+           (begin
+             (log-msg logger
+                      'DEBUG
+                      agent ": " uuid " selected")
 
-  (define (allocate-several-builds agent-id count)
-    (let loop ((builds '()))
-      (if (= (length builds) count)
+             `((uuid . ,uuid)
+               (derivation_name . ,derivation-name)
+               (derived_priority . ,derived_priority)))))))
+
+  (define (allocate-several-builds all-planned-builds count)
+    (let loop ((builds '())
+               (planned-builds all-planned-builds))
+      (if (or (= (length builds) count)
+              (null? planned-builds))
           builds
-          (let ((build-details (allocate-one-build agent-id)))
+          (let* ((build-id (car planned-builds))
+                 (build-details
+                  (fetch-build-to-allocate build-id)))
             (if build-details
-                (loop (cons build-details builds))
-                builds)))))
+                (begin
+                  (datastore-insert-to-allocated-builds
+                   datastore
+                   agent
+                   build-id)
+
+                  (loop (cons `(,@build-details
+                                (submit_outputs . null))
+                              builds)
+                        (cdr planned-builds)))
+                (loop builds
+                      (cdr planned-builds)))))))
 
   (define build-submit-outputs-hook
     (assq-ref (build-coordinator-hooks build-coordinator)
               'build-submit-outputs))
 
   (define (get-builds)
-    (datastore-call-with-transaction
-     datastore
-     (lambda _
-       (let* ((initially-allocated-builds
-               (datastore-list-agent-builds datastore agent))
-              (start-count
-               (length initially-allocated-builds))
-              (target-count max-builds))
-         (if (< start-count target-count)
-             (let ((new-builds
-                    (allocate-several-builds agent
-                                             (- target-count start-count))))
-               (if (null? new-builds)
-                   (values initially-allocated-builds
-                           #f)
-                   (values (append initially-allocated-builds
-                                   new-builds)
-                           #t)))
-             (values initially-allocated-builds
-                     #f))))
-     #:duration-metric-name "allocate_builds_to_agent"
-     #:duration-metric-buckets %command-duration-histogram-buckets))
+    (let ((all-planned-builds
+           (build-coordinator-fetch-agent-allocation-plan build-coordinator
+                                                          agent)))
+      (datastore-call-with-transaction
+       datastore
+       (lambda _
+         (let* ((initially-allocated-builds
+                 (datastore-list-agent-builds datastore agent))
+                (start-count
+                 (length initially-allocated-builds))
+                (target-count max-builds))
+           (if (< start-count target-count)
+               (let ((new-builds
+                      (allocate-several-builds all-planned-builds
+                                               (- target-count start-count))))
+                 (if (null? new-builds)
+                     (values initially-allocated-builds
+                             new-builds)
+                     (values (append initially-allocated-builds
+                                     new-builds)
+                             new-builds)))
+               (values initially-allocated-builds
+                       '()))))
+       #:duration-metric-name "allocate_builds_to_agent"
+       #:duration-metric-buckets %command-duration-histogram-buckets)))
 
   (define (send-agent-builds-allocated-event builds)
     (build-coordinator-send-event
@@ -1938,18 +1924,27 @@
             (trigger-build-allocation build-coordinator)))
 
         (let ((builds
-               new-builds-allocated?
+               new-builds
                (if (= 0
                       (build-coordinator-count-allocation-plan-builds
                        build-coordinator
                        agent))
                    (values
                     (datastore-list-agent-builds datastore agent)
-                    #f)
+                    '())
                    (get-builds))))
 
-          (when new-builds-allocated?
-            (send-agent-builds-allocated-event builds))
+          (when (not (null? new-builds))
+            (send-agent-builds-allocated-event builds)
+
+            (spawn-fiber
+             (lambda ()
+               (for-each
+                (lambda (build-details)
+                  (build-coordinator-remove-build-from-allocation-plan
+                   build-coordinator
+                   (assq-ref build-details 'uuid)))
+                new-builds))))
 
           (map
            (lambda (build)
