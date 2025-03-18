@@ -421,16 +421,9 @@
                                                   #f)
                                      (raise-exception exn))
                                  (lambda ()
-                                   ;; This poorly handles cases where the
-                                   ;; connection to the daemon fails, or other
-                                   ;; errors occur
-                                   (retry-on-error
-                                    (lambda ()
-                                      (process-job build
-                                                   perform-post-build-actions
-                                                   uploads-updater))
-                                    #:times 3
-                                    #:delay 10))))
+                                   (process-job build
+                                                perform-post-build-actions
+                                                uploads-updater))))
                              #:thread-start-delay
                              (make-time
                               time-duration
