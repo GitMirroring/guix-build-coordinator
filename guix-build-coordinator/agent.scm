@@ -168,7 +168,19 @@
                              (/ total-bytes 1000000)))))))
          upload-progress-records))))
 
+  (define build-jobs-by-thread-id
+    (make-vector max-parallel-builds #f))
+
+  (define build-requisites-by-thread-id
+    (make-vector max-parallel-builds #f))
+
+  (define build-outputs-by-thread-id
+    (make-vector max-parallel-builds #f))
+
   (define (process-job build perform-post-build-actions uploads-updater)
+    (vector-set! build-jobs-by-thread-id
+                 (%work-queue-thread-index)
+                 build)
     (let ((build-id (assoc-ref build "uuid"))
           (derivation-name (or (assoc-ref build "derivation_name")
                                (assoc-ref build "derivation-name")))
@@ -241,6 +253,9 @@
                   (pre-build-process lgr
                                      store
                                      build-id
+                                     build-jobs-by-thread-id
+                                     build-outputs-by-thread-id
+                                     build-requisites-by-thread-id
                                      derivation-substitute-urls
                                      non-derivation-substitute-urls
                                      derivation-name))
@@ -293,6 +308,17 @@
                                               coordinator-interface
                                               build-id
                                               end-time))
+
+                      (vector-set! build-jobs-by-thread-id
+                                   (%work-queue-thread-index)
+                                   #f)
+                      (vector-set! build-requisites-by-thread-id
+                                   (%work-queue-thread-index)
+                                   #f)
+                      (vector-set! build-outputs-by-thread-id
+                                   (%work-queue-thread-index)
+                                   #f)
+
                       (log-msg lgr 'INFO
                                build-id
                                ": finished processing: "
@@ -382,16 +408,29 @@
           list-jobs
           (create-work-queue current-max-builds
                              (lambda (build)
-                               ;; This poorly handles cases where the
-                               ;; connection to the daemon fails, or other
-                               ;; errors occur
-                               (retry-on-error
-                                (lambda ()
-                                  (process-job build
-                                               perform-post-build-actions
-                                               uploads-updater))
-                                #:times 3
-                                #:delay 10))
+                               (with-exception-handler
+                                   (lambda (exn)
+                                     (vector-set! build-jobs-by-thread-id
+                                                  (%work-queue-thread-index)
+                                                  #f)
+                                     (vector-set! build-requisites-by-thread-id
+                                                  (%work-queue-thread-index)
+                                                  #f)
+                                     (vector-set! build-outputs-by-thread-id
+                                                  (%work-queue-thread-index)
+                                                  #f)
+                                     (raise-exception exn))
+                                 (lambda ()
+                                   ;; This poorly handles cases where the
+                                   ;; connection to the daemon fails, or other
+                                   ;; errors occur
+                                   (retry-on-error
+                                    (lambda ()
+                                      (process-job build
+                                                   perform-post-build-actions
+                                                   uploads-updater))
+                                    #:times 3
+                                    #:delay 10))))
                              #:thread-start-delay
                              (make-time
                               time-duration
@@ -604,25 +643,108 @@
      #:times 12
      #:delay 10)))
 
+(define (check-outputs-conflict-with-current-builds
+         lgr
+         build-id
+         build-jobs-by-thread-id
+         build-requisites-by-thread-id
+         outputs)
+  (vector-fold
+   (lambda (thread-index
+            result
+            build-job
+            build-requisites)
+     (if (= thread-index
+            (%work-queue-thread-index))
+         result
+         (or result
+             (and=> (any (lambda (output)
+                           (and build-requisites
+                                (hash-ref build-requisites
+                                          output)
+                                output))
+                         outputs)
+                    (lambda (output)
+                      (log-msg lgr 'INFO
+                               build-id ": conflict with build "
+                               (assoc-ref build-job "uuid")
+                               " requiring " output " as a requisite")
+                      output)))))
+   #f
+   build-jobs-by-thread-id
+   build-requisites-by-thread-id))
+
+(define (check-input-requisites-conflict-with-current-builds
+         lgr
+         build-id
+         build-jobs-by-thread-id
+         build-outputs-by-thread-id
+         build-requisites)
+  (vector-fold
+   (lambda (thread-index
+            result
+            build-job
+            build-outputs)
+     (if (= thread-index
+            (%work-queue-thread-index))
+         result
+         (or result
+             (and=> (and build-outputs
+                         (any (lambda (output)
+                                (and (hash-ref build-requisites
+                                               output)
+                                     output))
+                              build-outputs))
+                    (lambda (output)
+                      (log-msg lgr 'INFO
+                               build-id ": conflict with build "
+                               (assoc-ref build-job "uuid")
+                               " requiring " output " as a output")
+                      output)))))
+   #f
+   build-jobs-by-thread-id
+   build-outputs-by-thread-id))
+
+(define (substitutable-requisites store items)
+  "Return the list of requisites of ITEMS based on information available in
+substitutes."
+  (let loop ((items  items)
+             (result '()))
+    (match items
+      (()
+       (delete-duplicates result))
+      (items
+       (let ((info (substitutable-path-info store
+                                            (delete-duplicates items))))
+         (loop (remove (lambda (item)             ;XXX: complexity
+                         (member item result))
+                       (append-map substitutable-references info))
+               (append (append-map substitutable-references info)
+                       result)))))))
+
 (define (pre-build-process lgr
                            store
                            build-id
+                           build-jobs-by-thread-id
+                           build-outputs-by-thread-id
+                           build-requisites-by-thread-id
                            derivation-substitute-urls
                            non-derivation-substitute-urls
                            derivation-name)
-  (define (find-missing-inputs derivation inputs)
+  (define (check-missing-inputs derivation inputs)
     (log-msg lgr 'DEBUG
              build-id ": checking the availability of build inputs")
     (let* ((output-paths
             (append-map derivation-input-output-paths inputs))
-           (missing-paths
-            (remove (lambda (path)
-                      (if (valid-path? store path)
-                          (begin
-                            (add-temp-root store path)
-                            #t)
-                          #f))
-                    output-paths))
+           (present-paths
+            missing-paths
+            (partition (lambda (path)
+                         (if (valid-path? store path)
+                             (begin
+                               (add-temp-root store path)
+                               #t)
+                             #f))
+                       output-paths))
            (path-substitutes
             (begin
               (with-store/non-blocking substitute-store
@@ -678,118 +800,178 @@ but the guix-daemon claims it's unavailable"
                                     #f)))))))
                      missing-paths)))))
 
-      (if (null? missing-paths)
-          '()
-          (if (member #f path-substitutes)
-              (fold (lambda (file substitute-available? result)
-                      (if substitute-available?
-                          result
-                          (cons file result)))
-                    '()
-                    missing-paths
-                    path-substitutes)
-              (begin
-                (log-msg lgr 'DEBUG
-                         build-id ": fetching " (length missing-paths)
-                         " missing paths")
-                (retry-on-error
+      (cond
+       ((null? missing-paths)
+        (vector-set! build-requisites-by-thread-id
+                     (%work-queue-thread-index)
+                     (let ((hash-table (make-hash-table))
+                           (paths
+                            (with-store/non-blocking substitute-store
+                              (requisites store present-paths))))
+                       (for-each
+                        (lambda (path)
+                          (hash-set! hash-table
+                                     path
+                                     #t))
+                        paths)
+                       hash-table))
+        '((result . success)))
+       ((member #f path-substitutes)
+        (let ((missing-inputs
+               (fold (lambda (file substitute-available? result)
+                       (if substitute-available?
+                           result
+                           (cons file result)))
+                     '()
+                     missing-paths
+                     path-substitutes)))
+          (log-msg lgr 'DEBUG
+                   build-id ": missing inputs: "
+                   missing-inputs)
+
+          `((result         . failure)
+            (failure_reason . missing_inputs)
+            (missing_inputs . ,(list->vector missing-inputs)))))
+       ((check-input-requisites-conflict-with-current-builds
+         lgr
+         build-id
+         build-jobs-by-thread-id
+         build-outputs-by-thread-id
+         (let ((hash-table (make-hash-table))
+               (paths
+                (delete-duplicates
+                 (with-store/non-blocking substitute-store
+                   (append
+                    (substitutable-requisites store
+                                              missing-paths)
+                    (requisites store present-paths))))))
+           (for-each
+            (lambda (path)
+              (hash-set! hash-table
+                         path
+                         #t))
+            paths)
+           hash-table))
+        `((failure . failure)
+          (failure_reason . conflict_with_current_build)))
+       (else
+        (log-msg lgr 'DEBUG
+                 build-id ": fetching " (length missing-paths)
+                 " missing paths")
+        (retry-on-error
+         (lambda ()
+           (with-store/non-blocking fetch-substitute-store
+             ;; Download the substitutes
+             (apply set-build-options
+                    fetch-substitute-store
+                    `(,@(if non-derivation-substitute-urls
+                            (list #:substitute-urls
+                                  non-derivation-substitute-urls)
+                            '())
+                      #:max-silent-time 120
+                      #:timeout ,(* 60 60)))
+
+             (let ((log-port (open-output-string)))
+               (with-exception-handler
+                   (lambda (exn)
+                     (log-msg lgr 'ERROR
+                              "exception when fetching missing paths: "
+                              exn)
+                     (display/safe (get-output-string log-port))
+                     (display/safe "\n")
+                     (close-output-port log-port)
+                     (raise-exception exn))
                  (lambda ()
-                   (with-store/non-blocking fetch-substitute-store
-                     ;; Download the substitutes
-                     (apply set-build-options
-                            fetch-substitute-store
-                            `(,@(if non-derivation-substitute-urls
-                                    (list #:substitute-urls
-                                          non-derivation-substitute-urls)
-                                    '())
-                              #:max-silent-time 120
-                              #:timeout ,(* 60 60)))
+                   (with-port-timeouts
+                    (lambda ()
+                      (parameterize
+                          ((current-build-output-port log-port))
+                        (build-things fetch-substitute-store
+                                      missing-paths)))
+                    #:timeout (* 60 10))))))
+           (for-each (lambda (missing-path)
+                       (add-temp-root store missing-path))
+                     missing-paths))
+         #:times 12
+         #:delay (random 15))
 
-                     (let ((log-port (open-output-string)))
-                       (with-exception-handler
-                           (lambda (exn)
-                             (log-msg lgr 'ERROR
-                                      "exception when fetching missing paths: "
-                                      exn)
-                             (display/safe (get-output-string log-port))
-                             (display/safe "\n")
-                             (close-output-port log-port)
-                             (raise-exception exn))
-                         (lambda ()
-                           (with-port-timeouts
-                            (lambda ()
-                              (parameterize
-                                  ((current-build-output-port log-port))
-                                (build-things fetch-substitute-store
-                                              missing-paths)))
-                            #:timeout (* 60 10))))))
-                   (for-each (lambda (missing-path)
-                               (add-temp-root store missing-path))
-                             missing-paths))
-                 #:times 12
-                 #:delay (random 15))
+        ;; Double check everything is actually present.
+        (let ((missing-files (remove (lambda (path)
+                                       (valid-path? store path))
+                                     output-paths)))
+          (if (null? missing-files)
+              (begin
+                (vector-set! build-requisites-by-thread-id
+                             (%work-queue-thread-index)
+                             (let ((hash-table (make-hash-table))
+                                   (paths
+                                    (with-store/non-blocking substitute-store
+                                      (requisites store present-paths))))
+                               (for-each
+                                (lambda (path)
+                                  (hash-set! hash-table
+                                             path
+                                             #t))
+                                paths)
+                               hash-table))
 
-                ;; Double check everything is actually present.
-                (let ((missing-files (remove (lambda (path)
-                                               (valid-path? store path))
-                                             output-paths)))
-                  (if (null? missing-files)
-                      '()
-                      (begin
-                        (log-msg lgr 'WARN
-                                 "failed to fetch substitutes for "
-                                 missing-files)
+                '((result . success)))
+              (begin
+                (log-msg lgr 'WARN
+                         "failed to fetch substitutes for "
+                         missing-files)
 
-                        (let ((unavailable-outputs
-                               (delete-duplicates
-                                (append-map
-                                 (lambda (missing-output)
-                                   (find-missing-substitutes-for-output
-                                    store
-                                    non-derivation-substitute-urls
-                                    missing-output))
-                                 missing-files))))
+                (let ((unavailable-outputs
+                       (delete-duplicates
+                        (append-map
+                         (lambda (missing-output)
+                           (find-missing-substitutes-for-output
+                            store
+                            non-derivation-substitute-urls
+                            missing-output))
+                         missing-files))))
 
-                          (log-msg lgr 'WARN
-                                   "the following outputs are missing: "
-                                   (string-join
-                                    (map (lambda (output)
-                                           (string-append
-                                            " - " output))
-                                         unavailable-outputs)))
+                  (log-msg lgr 'WARN
+                           "the following outputs are missing: "
+                           (string-join
+                            (map (lambda (output)
+                                   (string-append
+                                    " - " output))
+                                 unavailable-outputs)))
 
-                          (if (null? unavailable-outputs) ; TODO This probably
-                                                          ; shouldn't happen
-                              missing-files
-                              unavailable-outputs))))))))))
+                  `((result         . failure)
+                    (failure_reason . missing_inputs)
+                    (missing_inputs
+                     . ,(list->vector
+                         ;; TODO This probably shouldn't happen
+                         (if (null? unavailable-outputs)
+                             missing-files
+                             unavailable-outputs))))))))))))
 
-  (define (delete-outputs store derivation)
-    (let* ((outputs (derivation-outputs derivation))
-           (output-file-names
-            (map derivation-output-path (map cdr outputs))))
-      (if (any file-exists? output-file-names)
-          (let ((log-port (open-output-string)))
-            (catch
-              #t
-              (lambda ()
-                (log-msg lgr 'DEBUG build-id ": deleting "
-                         (if (= (length output-file-names) 1)
-                             "output"
-                             "outputs"))
-                ;; There can be issues deleting links when collecting garbage
-                ;; from multiple threads
-                (monitor
-                 ;; TODO Do something with the logged output
-                 (parameterize ((current-build-output-port log-port))
-                   (delete-paths store output-file-names)))
-                #t)
-              (lambda (key args)
-                (display/safe (get-output-string log-port))
-                (log-msg lgr 'ERROR
-                         "delete-outputs: "
-                         key args)
-                #f)))
-          #t)))
+  (define (delete-outputs store output-file-names)
+    (if (any file-exists? output-file-names)
+        (let ((log-port (open-output-string)))
+          (catch
+            #t
+            (lambda ()
+              (log-msg lgr 'DEBUG build-id ": deleting "
+                       (if (= (length output-file-names) 1)
+                           "output"
+                           "outputs"))
+              ;; There can be issues deleting links when collecting garbage
+              ;; from multiple threads
+              (monitor
+               ;; TODO Do something with the logged output
+               (parameterize ((current-build-output-port log-port))
+                 (delete-paths store output-file-names)))
+              #t)
+            (lambda (key args)
+              (display/safe (get-output-string log-port))
+              (log-msg lgr 'ERROR
+                       "delete-outputs: "
+                       key args)
+              #f)))
+        #t))
 
   (let ((derivation
          (if (valid-path? store derivation-name)
@@ -828,23 +1010,29 @@ but the guix-daemon claims it's unavailable"
         (begin
           (log-msg lgr 'DEBUG
                    build-id ": derivation read from file")
-          (match (delete-outputs store derivation)
-            (#t
-             (let ((missing-inputs
-                    (find-missing-inputs derivation (derivation-inputs derivation))))
-               (if (null? missing-inputs)
-                   '((result . success))
-                   (begin
-                     (log-msg lgr 'DEBUG
-                              build-id ": missing inputs: "
-                              missing-inputs)
-
-                     `((result         . failure)
-                       (failure_reason . missing_inputs)
-                       (missing_inputs . ,(list->vector missing-inputs)))))))
-            (failure
-             '((result         . failure)
-               (failure_reason . could_not_delete_outputs)))))
+          (let ((output-paths
+                 (map derivation-output-path
+                      (map cdr (derivation-outputs
+                                derivation)))))
+            (if (check-outputs-conflict-with-current-builds
+                 lgr
+                 build-id
+                 build-jobs-by-thread-id
+                 build-requisites-by-thread-id
+                 output-paths)
+                `((failure . failure)
+                  (failure_reason . conflict_with_current_build))
+                (begin
+                  (vector-set! build-outputs-by-thread-id
+                               (%work-queue-thread-index)
+                               output-paths)
+                  (match (delete-outputs store output-paths)
+                    (#t
+                     (check-missing-inputs derivation
+                                           (derivation-inputs derivation)))
+                    (failure
+                     '((result         . failure)
+                       (failure_reason . could_not_delete_outputs))))))))
         '((result         . failure)
           (failure_reason . error_fetching_derivation)))))
 

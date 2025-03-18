@@ -172,6 +172,11 @@
             ;; again for now.
             (string=? (assq-ref setup-failure 'agent-id)
                       agent-id))
+           ((string=? failure-reason "conflict_with_current_build")
+            ;; This problem should go away, but just don't try the same agent
+            ;; again for now.
+            (string=? (assq-ref setup-failure 'agent-id)
+                      agent-id))
            (else
             (error "Unknown setup failure " failure-reason)))))
 
@@ -527,6 +532,11 @@
                         agent-id))
              ((string=? failure-reason "error_fetching_derivation")
               ;; This problem might go away, but just don't try the same agent
+              ;; again for now.
+              (string=? (assq-ref setup-failure 'agent-id)
+                        agent-id))
+             ((string=? failure-reason "conflict_with_current_build")
+              ;; This problem should go away, but just don't try the same agent
               ;; again for now.
               (string=? (assq-ref setup-failure 'agent-id)
                         agent-id))

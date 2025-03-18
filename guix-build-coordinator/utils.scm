@@ -70,6 +70,7 @@
 
             with-time-logging
 
+            %work-queue-thread-index
             create-work-queue
             create-thread-pool
 
@@ -568,7 +569,13 @@ References: ~a~%"
               (current-error-port)
               "error: ~A:\n  ~A,\n  attempt ~A of ~A, last retry in ~A\n"
               f
-              exn
+              (call-with-output-string
+                (lambda (port)
+                  (print-exception
+                   port
+                   #f
+                   '%exception
+                   (list exn))))
               attempt
               times
               delay)
@@ -586,7 +593,13 @@ References: ~a~%"
               (current-error-port)
               "error: ~A:\n  ~A,\n  attempt ~A of ~A, retrying in ~A\n"
               f
-              exn
+              (call-with-output-string
+                (lambda (port)
+                  (print-exception
+                   port
+                   #f
+                   '%exception
+                   (list exn))))
               attempt
               times
               delay)
@@ -738,6 +751,9 @@ References: ~a~%"
   "Log under NAME the time taken to evaluate EXP."
   (call-with-time-logging name (lambda () exp ...)))
 
+(define %work-queue-thread-index
+  (make-parameter #f))
+
 (define* (create-work-queue thread-count-parameter proc
                             #:key thread-start-delay
                             (thread-stop-delay
@@ -865,6 +881,8 @@ References: ~a~%"
               (string-append name " q t "
                              (number->string thread-index))))
            (const #t))
+
+         (%work-queue-thread-index thread-index)
 
          (let loop ((last-job-finished-at (current-time time-monotonic)))
            (lock-mutex queue-mutex)
