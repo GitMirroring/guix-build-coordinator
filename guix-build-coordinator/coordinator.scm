@@ -2277,15 +2277,13 @@
                                    id "): " exn)
                           #f)
                       (lambda ()
-                        (apply process-in-fiber args))
+                        (apply process-in-fiber args)
+                        #t)
                       #:unwind? #t)))
+
                (if success?
-                   (begin
-                     (datastore-delete-background-job
-                      (build-coordinator-datastore build-coordinator)
-                      id)
-                     (put-message coordination-channel
-                                  (list 'job-finished id)))
+                   (put-message coordination-channel
+                                (list 'job-finished id))
                    (begin
                      (metric-increment job-exception-counter-metric
                                        #:label-values `((name . ,type)))
@@ -2295,25 +2293,23 @@
       (spawn-fiber
        (lambda ()
          (while #t
-           (let ((job-details
-                  (datastore-select-background-jobs
-                   (build-coordinator-datastore build-coordinator)
-                   type
-                   #:limit (* 2 parallelism))))
+           (put-message coordination-channel
+                        (list 'fetch-jobs))
 
-             (unless (null? job-details)
-               (put-message coordination-channel
-                            (list 'process job-details)))
-
-             (reusable-condition-wait condition
-                                      #:timeout 30)))))
+           (reusable-condition-wait condition
+                                    #:timeout 30))))
 
       (spawn-fiber
        (lambda ()
          (let loop ((running-job-ids '()))
            (match (get-message coordination-channel)
-             (('process jobs)
-              (let* ((job-ids (map (lambda (job)
+             (('fetch-jobs)
+              (let* ((jobs
+                      (datastore-select-background-jobs
+                       (build-coordinator-datastore build-coordinator)
+                       type
+                       #:limit (* 2 parallelism)))
+                     (job-ids (map (lambda (job)
                                      (assq-ref job 'id))
                                    jobs))
                      (new-ids
@@ -2336,6 +2332,10 @@
                 (loop (append running-job-ids
                               jobs-to-start))))
              (('job-finished id)
+              (datastore-delete-background-job
+               (build-coordinator-datastore build-coordinator)
+               id)
+
               ;; Maybe not very efficient, but should work
               (signal-reusable-condition! condition)
               (log-msg (build-coordinator-logger build-coordinator)
