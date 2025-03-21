@@ -4624,9 +4624,20 @@ GROUP BY type"
                "
 SELECT build_id, builds.derivation_id
 FROM unprocessed_builds_with_derived_priorities
-INNER JOIN builds ON builds.id = build_id
+INNER JOIN builds
+  ON unprocessed_builds_with_derived_priorities.build_id = builds.id
+INNER JOIN derivations
+  ON builds.derivation_id = derivations.id
 WHERE all_inputs_built = 0
-ORDER BY build_id DESC"
+  AND NOT EXISTS (
+  SELECT 1
+  FROM derivation_inputs
+  INNER JOIN derivation_outputs
+    ON derivation_inputs.derivation_output_id = derivation_outputs.id
+  INNER JOIN unbuilt_outputs
+    ON derivation_outputs.output_id = unbuilt_outputs.output_id
+  WHERE derivation_inputs.derivation_id = derivations.id
+);"
                #:cache? #t)))
          (let ((result (sqlite-map identity statement)))
            (sqlite-reset statement)
