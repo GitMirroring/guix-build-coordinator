@@ -2169,13 +2169,26 @@
 (define (handle-build-start-report build-coordinator
                                    agent-id
                                    build-id)
+  (define datastore
+    (build-coordinator-datastore build-coordinator))
+
   (call-with-duration-metric
    (build-coordinator-metrics-registry build-coordinator)
    "coordinator_handle_build_start_report_duration_seconds"
    (lambda ()
-     (datastore-store-build-start (build-coordinator-datastore build-coordinator)
-                                  build-id
-                                  agent-id)
+     (datastore-call-with-transaction
+      datastore
+      (lambda _
+        (let ((build-started-id
+               (datastore-store-build-start
+                datastore
+                build-id
+                agent-id)))
+          (datastore-insert-unprocessed-hook-event
+           datastore
+           "build-started"
+           (list build-started-id)))))
+
      (build-coordinator-prompt-hook-processing-for-event build-coordinator
                                                          'build-started)
 

@@ -39,6 +39,7 @@
 (re-export datastore-delete-relevant-outputs-from-unbuilt-outputs)
 (re-export datastore-store-output-metadata)
 (re-export datastore-store-build-start)
+(re-export datastore-find-build-start)
 (re-export datastore-find-build-starts)
 (re-export datastore-count-setup-failures)
 (re-export datastore-list-setup-failures-for-build)

@@ -66,10 +66,18 @@
    (simple-format #f "build ~A submtited\n" build-id)
    (current-error-port)))
 
-(define (default-build-started-hook build-coordinator build-id agent-id)
-  (display
-   (simple-format #f "build ~A started on agent ~A\n" build-id agent-id)
-   (current-error-port)))
+(define (default-build-started-hook build-coordinator build-start-id)
+  (define datastore
+    (build-coordinator-datastore build-coordinator))
+
+  (let ((details
+         (datastore-find-build-start datastore
+                                     build-start-id)))
+    (display
+     (simple-format #f "build ~A started on agent ~A\n"
+                    (assq-ref details 'build-id)
+                    (assq-ref details 'agent-id))
+     (current-error-port))))
 
 (define (default-build-success-hook build-coordinator build-id)
   (define datastore
@@ -764,29 +772,25 @@
                  '())))))))
 
 (define (build-started-send-event-to-guix-data-service-hook target-url)
-  (lambda (build-coordinator build-id agent-id)
+  (lambda (build-coordinator build-start-id)
     (define datastore
       (build-coordinator-datastore build-coordinator))
 
-    (let ((build-details
-           (datastore-find-build datastore build-id))
-          (timestamp
-           (string->number
-            (strftime
-             "%s"
-             (assq-ref
-              (first
-               (filter (lambda (start-time-and-agent)
-                         (string=? agent-id
-                                   (assq-ref start-time-and-agent 'agent-id)))
-                       (datastore-find-build-starts datastore build-id)))
-              'start-time)))))
+    (let* ((details
+            (datastore-find-build-start datastore
+                                        build-start-id))
+           (build-details
+            (datastore-find-build datastore
+                                  (assq-ref details 'build-id)))
+           (timestamp
+            (string->number
+             (strftime "%s" (assq-ref details 'start-time)))))
 
       (send-build-event-to-guix-data-service
        target-url
        `((type       . build)
          (event      . started)
-         (build_id   . ,build-id)
+         (build_id   . ,(assq-ref details 'build-id))
          (derivation . ,(assq-ref build-details 'derivation-name))
          (timestamp  . ,timestamp))))))
 

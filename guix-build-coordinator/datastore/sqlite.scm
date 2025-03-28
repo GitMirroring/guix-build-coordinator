@@ -67,6 +67,7 @@
             datastore-dynamic-auth-token-exists?
             datastore-fetch-agent-tags
             datastore-store-build-start
+            datastore-find-build-start
             datastore-find-build-starts
             datastore-count-setup-failures
             datastore-list-setup-failures-for-build
@@ -2136,35 +2137,30 @@ VALUES "
                 (datastore <sqlite-datastore>)
                 build-uuid
                 agent-id)
-
-  (define (handle-inserting-unprocessed-hook-event db build-uuid agent-id)
-    (insert-unprocessed-hook-event
-     db
-     "build-started"
-     (list build-uuid agent-id)))
-
-  (datastore-call-with-transaction
+  (call-with-writer-thread
    datastore
    (lambda (db)
-     (sqlite-exec
-      db
-      (string-append
-       "
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
 INSERT INTO build_starts (
   build_id, agent_id, start_time
-) VALUES ("
-       (number->string (db-find-build-id db build-uuid)) ", '"
-       agent-id "', "
-       "datetime('now')"
-       ")"))
+) VALUES (:build_id, :agent_id, datetime('now'))
+RETURNING id"
+             #:cache? #t)))
 
-     (handle-inserting-unprocessed-hook-event db build-uuid agent-id)))
+       (sqlite-bind-arguments
+        statement
+        #:build_id (db-find-build-id db build-uuid)
+        #:agent_id agent-id)
 
-  #t)
+       (match (sqlite-step-and-reset statement)
+         (#(id) id))))))
 
-(define-method (datastore-find-build-starts
+(define-method (datastore-find-build-start
                 (datastore <sqlite-datastore>)
-                build-uuid)
+                build-start-id)
   (call-with-thread
    (slot-ref datastore 'reader-thread-pool)
    (lambda (db)
@@ -2172,27 +2168,74 @@ INSERT INTO build_starts (
             (sqlite-prepare
              db
              "
-SELECT start_time, agent_id
+SELECT build_id, agent_id, start_time
 FROM build_starts
-WHERE build_id = :build_id
-ORDER BY start_time DESC"
+WHERE id = :id"
              #:cache? #t)))
 
        (sqlite-bind-arguments
         statement
-        #:build_id (db-find-build-id db build-uuid))
+        #:id build-start-id)
 
-       (let ((result
-              (sqlite-map
-               (match-lambda
-                 (#(start_time agent_id)
-                  `((start-time . ,(match (strptime "%F %T" start_time)
-                                             ((parts . _) parts)))
-                    (agent-id   . ,agent_id))))
-               statement)))
-         (sqlite-reset statement)
+       (match (sqlite-step-and-reset statement)
+         (#(build_id agent_id start_time)
+          `((build-id   . ,build_id)
+            (agent-id   . ,agent_id)
+            (start-time . ,(match (strptime "%F %T" start_time)
+                             ((parts . _) parts))))))))))
 
-         result)))))
+(define-method (datastore-find-build-starts
+                (datastore <sqlite-datastore>)
+                .
+                args)
+  (apply
+   (lambda* (build-uuid #:key limit agent-id)
+     (call-with-thread
+      (slot-ref datastore 'reader-thread-pool)
+      (lambda (db)
+        (let ((statement
+               (sqlite-prepare
+                db
+                (string-append
+                 "
+SELECT start_time, agent_id
+FROM build_starts
+WHERE build_id = :build_id"
+                 (if agent-id
+                     "
+  AND agent_id = :agent_id"
+                     "")
+                 "
+ORDER BY start_time DESC"
+                 (if limit
+                     "
+LIMIT :limit"
+                     ""))
+                #:cache? #t)))
+
+          (apply sqlite-bind-arguments
+                 statement
+                 (append
+                  (list #:build_id (db-find-build-id db build-uuid))
+                  (if agent-id
+                      (list #:agent_id agent-id)
+                      '())
+                  (if limit
+                      (list #:limit limit)
+                      '())))
+
+          (let ((result
+                 (sqlite-map
+                  (match-lambda
+                    (#(start_time agent_id)
+                     `((start-time . ,(match (strptime "%F %T" start_time)
+                                        ((parts . _) parts)))
+                       (agent-id   . ,agent_id))))
+                  statement)))
+            (sqlite-reset statement)
+
+            result)))))
+   args))
 
 (define (insert-setup-failure-and-remove-allocation
          db
