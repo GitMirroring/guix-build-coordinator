@@ -4476,31 +4476,33 @@ VALUES (:build_id, :derived_priority, :all_inputs_built)"
      (call-with-writer-thread/delay-logging
       datastore
       (lambda (db)
-        (let* ((build-id          (insert-build db drv-name uuid priority
-                                                defer-until))
-               (derived-priority  (max (or (call-with-delay-logging
-                                            get-derived-priority
-                                            #:args (list db build-id))
-                                           priority)
-                                       priority))
-               (all-inputs-built? (all-inputs-built? db build-id)))
-
+        (let* ((build-id (insert-build db drv-name uuid priority
+                                       defer-until)))
           (increment-builds-counts db system-id)
 
-          (insert-unprocessed-builds-with-derived-priorities-entry
-           db
-           build-id
-           derived-priority
-           all-inputs-built?)
+          ;; TODO Split this out across transactions and make it eventually
+          ;; consistent
+          (let ((derived-priority  (max (or (call-with-delay-logging
+                                             get-derived-priority
+                                             #:args (list db build-id))
+                                            priority)
+                                        priority))
+                (all-inputs-built? (all-inputs-built? db build-id)))
 
-          (unless (or all-inputs-built?
-                      skip-updating-other-build-derived-priorities)
-            (call-with-delay-logging
-             update-unprocessed-builds-with-higher-derived-priorities
-             #:args
-             (list db
-                   build-id
-                   derived-priority)))))
+            (insert-unprocessed-builds-with-derived-priorities-entry
+             db
+             build-id
+             derived-priority
+             all-inputs-built?)
+
+            (unless (or all-inputs-built?
+                        skip-updating-other-build-derived-priorities)
+              (call-with-delay-logging
+               update-unprocessed-builds-with-higher-derived-priorities
+               #:args
+               (list db
+                     build-id
+                     derived-priority))))))
       #:priority 'low))
    rest)
   #t)
