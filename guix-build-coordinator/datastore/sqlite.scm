@@ -234,9 +234,9 @@
     (let ((reader-thread-pool
            (make-thread-pool
             ;; Use a minimum of 8 and a maximum of 12 threads
-            (min (max (current-processor-count)
+            (min (max (* 2 (current-processor-count))
                       8)
-                 32)
+                 64)
             #:thread-initializer
             (lambda ()
               (let ((db
