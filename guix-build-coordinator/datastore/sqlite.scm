@@ -2168,9 +2168,10 @@ RETURNING id"
             (sqlite-prepare
              db
              "
-SELECT build_id, agent_id, start_time
+SELECT builds.uuid, agent_id, start_time
 FROM build_starts
-WHERE id = :id"
+INNER JOIN builds ON build_starts.build_id = builds.id
+WHERE build_starts.id = :id"
              #:cache? #t)))
 
        (sqlite-bind-arguments
