@@ -72,6 +72,7 @@
             datastore-count-setup-failures
             datastore-list-setup-failures-for-build
             datastore-fetch-setup-failures
+            datastore-clear-setup-failures
             datastore-store-setup-failure
             datastore-store-setup-failure/missing-inputs
             datastore-list-setup-failure-missing-inputs
@@ -3020,7 +3021,7 @@ WHERE build_id = :build_id"
                 .
                 args)
   (apply
-   (lambda* (#:key agent-id)
+   (lambda* (#:key agent-id build-uuid)
      (call-with-thread
       (slot-ref datastore 'reader-thread-pool)
       (lambda (db)
@@ -3041,13 +3042,23 @@ WHERE builds.processed = 0
                  (if agent-id
                      "
   AND agent_id = :agent_id"
+                     "")
+                 (if build-uuid
+                     "
+  AND setup_failures.build_id = :build_id"
                      ""))
                 #:cache? #t)))
 
-          (when agent-id
-            (sqlite-bind-arguments
-             statement
-             #:agent_id agent-id))
+          (when (or agent-id build-uuid)
+            (apply
+             sqlite-bind-arguments
+             `(,statement
+               ,@(if agent-id
+                     (list #:agent_id agent-id)
+                     '())
+               ,@(if build-uuid
+                     (list #:build_id (db-find-build-id db build-uuid))
+                     '()))))
 
           (let ((result (sqlite-fold
                          (lambda (row result)
@@ -3065,6 +3076,180 @@ WHERE builds.processed = 0
                                        failures-for-build-id)))))
                            result)
                          (make-hash-table)
+                         statement)))
+            (sqlite-reset statement)
+
+            result)))))
+   args))
+
+(define-method (datastore-clear-setup-failures
+                (datastore <sqlite-datastore>)
+                .
+                args)
+  (define* (delete-from-related db table #:key agent-id build-uuid)
+    (let* ((criteria
+            (filter
+             identity
+             (list
+              (if agent-id
+                  "agent_id = :agent_id"
+                  #f)
+              (if build-uuid
+                  "build_id = :build_id"
+                  #f))))
+           (statement
+            (sqlite-prepare
+             db
+             (string-append
+              "
+DELETE FROM " table "
+WHERE setup_failure_id IN (
+  SELECT id
+  FROM setup_failures" (match criteria
+            (() "")
+            ((single)
+             (string-append
+              "
+WHERE " single))
+            ((first . rest)
+             (string-append
+              "
+WHERE " first " AND " (string-join rest " AND ")))) "
+)"))))
+
+      (unless (null? criteria)
+        (apply
+         sqlite-bind-arguments
+         `(,statement
+           ,@(if agent-id
+                 (list #:agent_id agent-id)
+                 '())
+           ,@(if build-uuid
+                 (list #:build_id (db-find-build-id db build-uuid))
+                 '()))))
+
+      (sqlite-fold
+       (const #f)
+       #f
+       statement)
+      (sqlite-reset statement)))
+
+  (define* (update-metrics db #:key agent-id build-uuid)
+    (let* ((criteria
+            (filter
+             identity
+             (list
+              (if agent-id
+                  "agent_id = :agent_id"
+                  #f)
+              (if build-uuid
+                  "build_id = :build_id"
+                  #f))))
+           (statement
+            (sqlite-prepare
+             db
+             (string-append
+              "
+SELECT agent_id, failure_reason, COUNT(*)
+FROM setup_failures "
+              (match criteria
+                (() "")
+                ((single)
+                 (string-append
+                  "
+WHERE " single))
+                ((first . rest)
+                 (string-append
+                  "
+WHERE " first " AND " (string-join rest " AND ")))) "
+GROUP BY 1, 2")
+             #:cache? #t)))
+
+      (apply
+       sqlite-bind-arguments
+       `(,statement
+         ,@(if agent-id
+               (list #:agent_id agent-id)
+               '())
+         ,@(if build-uuid
+               (list #:build_id (db-find-build-id db build-uuid))
+               '())))
+
+      (sqlite-fold
+       (lambda (row _)
+         (match row
+           (#(agent_id failure_reason count)
+            (unless (= count 0)
+              (metric-set
+               (metrics-registry-fetch-metric
+                (slot-ref datastore 'metrics-registry)
+                "setup_failures_total")
+               0
+               #:label-values `((agent_id . ,agent_id)
+                                (reason   . ,failure_reason))))))
+         #f)
+       #f
+       statement)
+      (sqlite-reset statement)))
+
+  (apply
+   (lambda* (#:key agent-id build-uuid)
+     (call-with-writer-thread
+      datastore
+      (lambda (db)
+        (delete-from-related
+         db
+         "setup_failure_missing_inputs"
+         #:agent-id agent-id
+         #:build-uuid build-uuid)
+
+        (update-metrics db
+                        #:agent-id agent-id
+                        #:build-uuid build-uuid)
+
+        (let* ((criteria
+                (filter
+                 identity
+                 (list
+                  (if agent-id
+                     "agent_id = :agent_id"
+                     #f)
+                  (if build-uuid
+                     "build_id = :build_id"
+                     #f))))
+               (statement
+                (sqlite-prepare
+                 db
+                 (string-append
+                  "
+DELETE FROM setup_failures"
+                  (match criteria
+                    (() "")
+                    ((single)
+                     (string-append
+                      "
+WHERE " single))
+                    ((first . rest)
+                     (string-append
+                      "
+WHERE " first " AND " (string-join rest " AND ")))))
+                 #:cache? #t)))
+
+          (unless (null? criteria)
+            (apply
+             sqlite-bind-arguments
+             `(,statement
+               ,@(if agent-id
+                     (list #:agent_id agent-id)
+                     '())
+               ,@(if build-uuid
+                     (list #:build_id (db-find-build-id db build-uuid))
+                     '()))))
+
+          (let ((result (sqlite-fold
+                         (lambda (row result)
+                           (+ 1 result))
+                         0
                          statement)))
             (sqlite-reset statement)
 

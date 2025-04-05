@@ -160,10 +160,16 @@
            (lambda (opt name arg result)
              (alist-cons 'agent-id
                          arg
-                         (alist-delete 'agent-id result))))))
+                         (alist-delete 'agent-id result))))
+   (option '("build-id") #t #f
+           (lambda (opt name arg result)
+             (alist-cons 'build-id
+                         arg
+                         (alist-delete 'build-id result))))))
 
 (define %setup-failure-option-defaults
-  `((agent-id . #f)))
+  `((agent-id . #f)
+    (build-id . #f)))
 
 (define %common-build-filtering-options
   (list
@@ -1073,8 +1079,24 @@ tags:
           (vector->list setup-failures))))
       (assoc-ref
        (request-setup-failures (assq-ref opts 'coordinator)
-                               #:agent-id (assq-ref opts 'agent-id))
+                               #:agent-id (assq-ref opts 'agent-id)
+                               #:build-id (assq-ref opts 'build-id))
        "setup_failures"))))
+  (("setup-failures" "clear" rest ...)
+   (let ((opts (parse-options (append %client-options
+                                      %base-options
+                                      %setup-failure-options)
+                              (append %client-option-defaults
+                                      %base-option-defaults
+                                      %setup-failure-option-defaults)
+                              rest)))
+     (let ((response
+            (send-clear-setup-failures-request
+             (assq-ref opts 'coordinator)
+             #:agent-id (assq-ref opts 'agent-id)
+             #:build-id (assq-ref opts 'build-id))))
+       (simple-format #t "cleared ~A setup failures\n"
+                      (assoc-ref response "deleted_count")))))
   (("dynamic-auth" "create-token")
    (let ((opts (parse-options (append %client-options
                                       %base-options)

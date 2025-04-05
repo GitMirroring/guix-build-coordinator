@@ -66,7 +66,8 @@
             send-agent-unallocate-builds-request
             send-create-agent-password-request
             send-create-dynamic-auth-token-request
-            send-replace-agent-tags-request))
+            send-replace-agent-tags-request
+            send-clear-setup-failures-request))
 
 (define (start-client-request-server secret-key-base
                                      host
@@ -412,7 +413,17 @@
                  (cons k (list->vector v)))
                (datastore-fetch-setup-failures
                 datastore
-                #:agent-id (assq-ref query-parameters 'agent-id))))))))
+                #:agent-id (assq-ref query-parameters 'agent-id)
+                #:build-uuid (assq-ref query-parameters 'build-id))))))))
+    (('DELETE "setup-failures")
+     (let* ((query-parameters (request-query-parameters request))
+            (deleted-count
+             (datastore-clear-setup-failures
+              datastore
+              #:agent-id (assq-ref query-parameters 'agent-id)
+              #:build-uuid (assq-ref query-parameters 'build-id))))
+       (render-json
+        `((deleted_count . ,deleted-count)))))
     (('GET "builds")
      (let* ((query-parameters (request-query-parameters request))
             (fold-builds-args
@@ -1042,13 +1053,30 @@
                           "false"))
                      ""))))
 
-(define* (request-setup-failures coordinator-uri #:key agent-id)
+(define* (request-setup-failures coordinator-uri #:key agent-id
+                                 build-id)
   (send-request coordinator-uri
                 'GET
                 (string-append
                  "/setup-failures"
                  (if agent-id
                      (simple-format #f "?agent-id=~A" agent-id)
+                     "")
+                 (if build-id
+                     (simple-format #f "?build-id=~A" build-id)
+                     ""))))
+
+(define* (send-clear-setup-failures-request coordinator-uri
+                                            #:key build-id agent-id)
+  (send-request coordinator-uri
+                'DELETE
+                (string-append
+                 "/setup-failures"
+                 (if agent-id
+                     (simple-format #f "?agent-id=~A" agent-id)
+                     "")
+                 (if build-id
+                     (simple-format #f "?build-id=~A" build-id)
                      ""))))
 
 (define* (send-create-agent-request coordinator-uri

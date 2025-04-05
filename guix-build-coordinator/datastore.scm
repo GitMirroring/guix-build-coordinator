@@ -44,6 +44,7 @@
 (re-export datastore-count-setup-failures)
 (re-export datastore-list-setup-failures-for-build)
 (re-export datastore-fetch-setup-failures)
+(re-export datastore-clear-setup-failures)
 (re-export datastore-list-unbuilt-derivation-outputs)
 (re-export datastore-list-build-outputs)
 (re-export datastore-build-exists-for-derivation-outputs?)
