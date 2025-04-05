@@ -521,8 +521,14 @@ References: ~a~%"
                                           compressed-size)))
                  compressed-files))))
 
-(define* (retry-on-error f #:key times delay ignore no-retry error-hook
+(define* (retry-on-error f #:key times delay (delay-seconds 0)
+                         ignore no-retry error-hook
                          (sleep-impl sleep))
+  ;; TODO Remove delay
+  (define delay-seconds
+    (or delay-seconds
+        delay))
+
   (let loop ((attempt 1))
     (match (with-exception-handler
                (lambda (exn)
@@ -578,10 +584,10 @@ References: ~a~%"
                    (list exn))))
               attempt
               times
-              delay)
+              delay-seconds)
              (when error-hook
                (error-hook attempt exn))
-             (sleep-impl delay)
+             (sleep-impl delay-seconds)
              (simple-format/safe
               (current-error-port)
               "running last retry of ~A after ~A failed attempts\n"
@@ -602,10 +608,10 @@ References: ~a~%"
                    (list exn))))
               attempt
               times
-              delay)
+              delay-seconds)
              (when error-hook
                (error-hook attempt exn))
-             (sleep-impl delay)
+             (sleep-impl delay-seconds)
              (loop (+ 1 attempt))))))))
 
 (define* (s3-list-objects s3-bucket prefix
