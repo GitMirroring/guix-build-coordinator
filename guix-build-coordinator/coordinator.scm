@@ -1157,7 +1157,7 @@
   (define datastore
     (build-coordinator-datastore coordinator))
 
-  (when (assoc-ref details "initial-status-update?")
+  (when (assoc-ref details "initial_status_update")
     (datastore-call-with-transaction
      datastore
      (lambda _
