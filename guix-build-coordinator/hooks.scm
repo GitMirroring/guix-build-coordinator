@@ -216,8 +216,12 @@
                                  (lambda (port)
                                    (write-file source-filename port))
                                  #:level 9)))
+                           (let ((dirfd (open-fdes tmp-nar-destination O_RDONLY)))
+                             (fsync dirfd)
+                             (close-fdes dirfd))
 
                            (rename-file tmp-nar-destination nar-destination)
+                           (fsync-directory (dirname nar-destination))
 
                            (call-with-output-file narinfo-location
                              (lambda (port)
@@ -314,32 +318,38 @@
                                'lzip
                                source-port
                              (lambda (decompressed-source-port)
-                               (let ((call-with-compressed-output-port*
+                               (let ((make-compressed-output-port
                                       (match target-compression
                                         ('gzip
-                                         (@ (zlib) call-with-gzip-output-port))
+                                         (@ (zlib) make-gzip-output-port))
                                         ('lzip
-                                         (@ (lzlib) call-with-lzip-output-port))
+                                         (@ (lzlib) make-lzip-output-port))
                                         ('zstd
-                                         (@ (zstd) call-with-zstd-output-port))
+                                         (@ (zstd) make-zstd-output-port))
                                         ('none
-                                         (lambda (port proc)
-                                           (proc port)
-                                           (close-port port))))))
+                                         identity))))
                                  (when (file-exists? temporary-destination)
                                    (delete-file temporary-destination))
-                                 (apply
-                                  call-with-compressed-output-port*
-                                  (open-output-file temporary-destination
-                                                    #:binary #t)
-                                  (lambda (compressed-port)
-                                    (dump-port decompressed-source-port
-                                               compressed-port))
-                                  (if (pair? compression)
-                                      (cdr compression)
-                                      '())))))))
+                                 (call-with-port
+                                     (open-output-file temporary-destination
+                                                       #:binary #t)
+                                   (lambda (raw-port)
+                                     (let ((compressed-port
+                                            (apply
+                                             make-compressed-output-port
+                                             raw-port
+                                             (if (pair? compression)
+                                                 (cdr compression)
+                                                 '()))))
+                                       (dump-port decompressed-source-port
+                                                  compressed-port)
+                                       (force-output compressed-port)
+                                       (unless (eq? target-compression 'none)
+                                         (close-port compressed-port))
+                                       (fsync raw-port)))))))))
                        (rename-file temporary-destination
-                                    nar-destination))))
+                                    nar-destination)
+                       (fsync-directory (dirname nar-destination)))))
                compressions)
 
               (call-with-output-file narinfo-location
@@ -645,6 +655,7 @@
               (dump-port input-port output-port)))))
         (rename-file tmp-output-log-file
                      output-log-file)
+        (fsync-directory (dirname output-log-file))
         (delete-file source-log-file)))))
 
 (define* (default-build-missing-inputs-hook

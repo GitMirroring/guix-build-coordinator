@@ -2474,6 +2474,7 @@
 
            (rename-file filename
                         output-filename)
+           (fsync-directory (dirname output-filename))
 
            hash))
        #:unwind? #t))

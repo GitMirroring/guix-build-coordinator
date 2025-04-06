@@ -95,7 +95,9 @@
 
             rate-limited
 
-            make-delimited-input-port))
+            make-delimited-input-port
+
+            fsync-directory))
 
 (eval-when (eval load compile)
   (begin
@@ -1408,3 +1410,8 @@ closes PORT, unless KEEP-ALIVE? is true."
            (close-port port))))
 
   (make-custom-binary-input-port "delimited input port" read! #f #f close))
+
+(define (fsync-directory path)
+  (let ((dirfd (open-fdes path O_RDONLY)))
+    (fsync dirfd)
+    (close-fdes dirfd)))

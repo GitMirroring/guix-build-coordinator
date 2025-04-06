@@ -310,6 +310,8 @@
            (output-progress bytes-transfered)
            (continue-thunk)))
 
+        (fsync output-port)
+
         (when length
           (let* ((end-time (current-time time-utc))
                  (elapsed (time-difference end-time
@@ -510,9 +512,11 @@
                  (lambda (output-port)
                    (dump-port body-port
                               output-port
-                              (request-content-length request)))))
+                              (request-content-length request))
+                   (fsync output-port))))
              (rename-file tmp-output-file-name
                           output-file-name)
+             (fsync-directory (dirname output-file-name))
              (no-content))
            (render-json
             '(("error" . "access denied"))
