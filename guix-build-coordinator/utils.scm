@@ -527,7 +527,7 @@ References: ~a~%"
                          ignore no-retry error-hook
                          (sleep-impl sleep))
   ;; TODO Remove delay
-  (define delay-seconds
+  (define real-delay-seconds
     (or delay-seconds
         delay))
 
@@ -586,10 +586,10 @@ References: ~a~%"
                    (list exn))))
               attempt
               times
-              delay-seconds)
+              real-delay-seconds)
              (when error-hook
                (error-hook attempt exn))
-             (sleep-impl delay-seconds)
+             (sleep-impl real-delay-seconds)
              (simple-format/safe
               (current-error-port)
               "running last retry of ~A after ~A failed attempts\n"
@@ -610,10 +610,10 @@ References: ~a~%"
                    (list exn))))
               attempt
               times
-              delay-seconds)
+              real-delay-seconds)
              (when error-hook
                (error-hook attempt exn))
-             (sleep-impl delay-seconds)
+             (sleep-impl real-delay-seconds)
              (loop (+ 1 attempt))))))))
 
 (define* (s3-list-objects s3-bucket prefix
