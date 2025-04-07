@@ -1034,6 +1034,10 @@
             #:duration-metric-buckets %command-duration-histogram-buckets)))
 
       (when (eq? val 'build-canceled)
+        (datastore-clear-setup-failures
+         datastore
+         #:build-uuid uuid)
+
         (unless skip-updating-derived-priorities?
           (datastore-update-unprocessed-builds-with-lower-derived-priorities
            datastore
@@ -2158,6 +2162,10 @@
             'build-failure)
         `((build_id  . ,build-id)
           (agent_id  . ,agent-id)))
+
+       (datastore-clear-setup-failures
+        datastore
+        #:build-uuid build-id)
 
        ;; Trigger build allocation, as the result of this build
        ;; could change the allocation
