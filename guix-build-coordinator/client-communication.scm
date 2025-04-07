@@ -414,7 +414,8 @@
                (datastore-fetch-setup-failures
                 datastore
                 #:agent-id (assq-ref query-parameters 'agent-id)
-                #:build-uuid (assq-ref query-parameters 'build-id))))))))
+                #:build-uuid (assq-ref query-parameters 'build-id)
+                #:failure-reason (assq-ref query-parameters 'failure-reason))))))))
     (('DELETE "setup-failures")
      (let* ((query-parameters (request-query-parameters request))
             (deleted-count
@@ -1054,7 +1055,8 @@
                      ""))))
 
 (define* (request-setup-failures coordinator-uri #:key agent-id
-                                 build-id)
+                                 build-id
+                                 failure-reason)
   (send-request coordinator-uri
                 'GET
                 (string-append
@@ -1064,6 +1066,9 @@
                      "")
                  (if build-id
                      (simple-format #f "?build-id=~A" build-id)
+                     "")
+                 (if failure-reason
+                     (simple-format #f "?failure-reason=~A" failure-reason)
                      ""))))
 
 (define* (send-clear-setup-failures-request coordinator-uri

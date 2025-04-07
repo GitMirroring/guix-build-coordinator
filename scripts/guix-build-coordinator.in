@@ -165,7 +165,12 @@
            (lambda (opt name arg result)
              (alist-cons 'build-id
                          arg
-                         (alist-delete 'build-id result))))))
+                         (alist-delete 'build-id result))))
+   (option '("failure-reason") #t #f
+           (lambda (opt name arg result)
+             (alist-cons 'failure-reason
+                         arg
+                         (alist-delete 'failure-reason result))))))
 
 (define %setup-failure-option-defaults
   `((agent-id . #f)
@@ -1080,7 +1085,9 @@ tags:
       (assoc-ref
        (request-setup-failures (assq-ref opts 'coordinator)
                                #:agent-id (assq-ref opts 'agent-id)
-                               #:build-id (assq-ref opts 'build-id))
+                               #:build-id (assq-ref opts 'build-id)
+                               #:failure-reason
+                               (assq-ref opts 'failure-reason))
        "setup_failures"))))
   (("setup-failures" "clear" rest ...)
    (let ((opts (parse-options (append %client-options

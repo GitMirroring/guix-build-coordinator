@@ -3021,7 +3021,7 @@ WHERE build_id = :build_id"
                 .
                 args)
   (apply
-   (lambda* (#:key agent-id build-uuid)
+   (lambda* (#:key agent-id build-uuid failure-reason)
      (call-with-thread
       (slot-ref datastore 'reader-thread-pool)
       (lambda (db)
@@ -3046,10 +3046,14 @@ WHERE builds.processed = 0
                  (if build-uuid
                      "
   AND setup_failures.build_id = :build_id"
+                     "")
+                 (if failure-reason
+                     "
+  AND setup_failures.failure_reason = :failure_reason"
                      ""))
                 #:cache? #t)))
 
-          (when (or agent-id build-uuid)
+          (when (or agent-id build-uuid failure-reason)
             (apply
              sqlite-bind-arguments
              `(,statement
@@ -3058,6 +3062,9 @@ WHERE builds.processed = 0
                      '())
                ,@(if build-uuid
                      (list #:build_id (db-find-build-id db build-uuid))
+                     '())
+               ,@(if failure-reason
+                     (list #:failure_reason failure-reason)
                      '()))))
 
           (let ((result (sqlite-fold
