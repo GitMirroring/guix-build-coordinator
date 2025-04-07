@@ -3093,7 +3093,7 @@ WHERE builds.processed = 0
                 (datastore <sqlite-datastore>)
                 .
                 args)
-  (define* (delete-from-related db table #:key agent-id build-uuid)
+  (define* (delete-from-related db table #:key agent-id build-uuid failure-reason)
     (let* ((criteria
             (filter
              identity
@@ -3103,6 +3103,9 @@ WHERE builds.processed = 0
                   #f)
               (if build-uuid
                   "build_id = :build_id"
+                  #f)
+              (if build-uuid
+                  "failure_reason = :failure_reason"
                   #f))))
            (statement
             (sqlite-prepare
@@ -3133,6 +3136,9 @@ WHERE " first " AND " (string-join rest " AND ")))) "
                  '())
            ,@(if build-uuid
                  (list #:build_id (db-find-build-id db build-uuid))
+                 '())
+           ,@(if failure-reason
+                 (list #:failure_reason failure-reason)
                  '()))))
 
       (sqlite-fold
@@ -3141,7 +3147,7 @@ WHERE " first " AND " (string-join rest " AND ")))) "
        statement)
       (sqlite-reset statement)))
 
-  (define* (update-metrics db #:key agent-id build-uuid)
+  (define* (update-metrics db #:key agent-id build-uuid failure-reason)
     (let* ((criteria
             (filter
              identity
@@ -3151,6 +3157,9 @@ WHERE " first " AND " (string-join rest " AND ")))) "
                   #f)
               (if build-uuid
                   "build_id = :build_id"
+                  #f)
+              (if failure-reason
+                  "failure_reason = :failure_reason"
                   #f))))
            (statement
             (sqlite-prepare
@@ -3180,6 +3189,9 @@ GROUP BY 1, 2")
                '())
          ,@(if build-uuid
                (list #:build_id (db-find-build-id db build-uuid))
+               '())
+         ,@(if failure-reason
+               (list #:failure_reason failure-reason)
                '())))
 
       (sqlite-fold
@@ -3200,7 +3212,7 @@ GROUP BY 1, 2")
       (sqlite-reset statement)))
 
   (apply
-   (lambda* (#:key agent-id build-uuid)
+   (lambda* (#:key agent-id build-uuid failure-reason)
      (call-with-writer-thread
       datastore
       (lambda (db)
@@ -3212,7 +3224,8 @@ GROUP BY 1, 2")
 
         (update-metrics db
                         #:agent-id agent-id
-                        #:build-uuid build-uuid)
+                        #:build-uuid build-uuid
+                        #:failure-reason failure-reason)
 
         (let* ((criteria
                 (filter
@@ -3223,6 +3236,9 @@ GROUP BY 1, 2")
                      #f)
                   (if build-uuid
                      "build_id = :build_id"
+                     #f)
+                  (if failure-reason
+                     "failure_reason = :failure_reason"
                      #f))))
                (statement
                 (sqlite-prepare
@@ -3251,6 +3267,9 @@ WHERE " first " AND " (string-join rest " AND ")))))
                      '())
                ,@(if build-uuid
                      (list #:build_id (db-find-build-id db build-uuid))
+                     '())
+               ,@(if failure-reason
+                     (list #:failure_reason failure-reason)
                      '()))))
 
           (let ((result (sqlite-fold

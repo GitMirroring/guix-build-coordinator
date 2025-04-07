@@ -704,7 +704,7 @@
              (start-background-job-processing-fibers build-coordinator))
 
             (spawn-fiber-to-watch-for-deferred-builds build-coordinator)
-
+            (spawn-fiber-to-automatically-clear-setup-failures build-coordinator)
             (spawn-build-allocation-plan-management-fiber build-coordinator)
 
             (let ((events-channel
@@ -1523,6 +1523,29 @@
                    (trigger-build-allocation coordinator)
                    (sleep 10))
                  (sleep 60))))
+         #:unwind? #t)))
+   #:parallel? #t))
+
+
+(define (spawn-fiber-to-automatically-clear-setup-failures coordinator)
+  (spawn-fiber
+   (lambda ()
+     (while #t
+       (with-exception-handler
+           (lambda (exn)
+             (simple-format
+              (current-error-port)
+              "exception when automatically clearing setup-failures: ~A\n"
+              exn))
+         (lambda ()
+           (sleep (* 60 20))
+           (datastore-clear-setup-failures
+            (build-coordinator-datastore coordinator)
+            #:failure-reason "conflict_with_current_build")
+           (trigger-build-allocation coordinator)
+           (log-msg (build-coordinator-logger coordinator)
+                    'INFO
+                    "cleared conflict_with_current_build setup failures"))
          #:unwind? #t)))
    #:parallel? #t))
 
