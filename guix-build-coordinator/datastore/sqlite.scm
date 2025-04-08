@@ -620,7 +620,7 @@ PRAGMA optimize;")
   transaction-rollback-exception?
   (return-value transaction-rollback-exception-return-value))
 
-(define %current-transaction-proc
+(define %current-transaction-db
   (make-parameter #f))
 
 (define* (datastore-call-with-transaction datastore proc
@@ -695,7 +695,7 @@ PRAGMA optimize;")
                           (backtrace))
                         (raise-exception exn))
                     (lambda ()
-                      (parameterize ((%current-transaction-proc proc)
+                      (parameterize ((%current-transaction-db db)
                                      ;; Set the arguments parameter for the
                                      ;; reader thread pool so that any nested
                                      ;; calls to call-with-thread for the
@@ -716,39 +716,41 @@ PRAGMA optimize;")
         ;; Database is busy, so retry
         (run-proc-within-transaction db)))
 
-  (call-with-thread
-   (slot-ref datastore (if readonly?
-                           'reader-thread-pool
-                           'writer-thread-pool))
-   (lambda (db)
-     (if (%current-transaction-proc)
-         (call-with-delay-logging proc #:args (list db)) ; already in transaction
-         (run-proc-within-transaction db)))
-   #:channel
-   (if readonly?
-       (thread-pool-channel
-        (slot-ref datastore 'reader-thread-pool))
-       (slot-ref datastore
-                 (assq-ref
-                  '((high    . high-priority-writer-thread-channel)
-                    (default . default-priority-writer-thread-channel)
-                    (low     . low-priority-writer-thread-channel))
-                  (or priority 'default))))
-   #:duration-logger
-   (lambda (duration-seconds)
-     (when (and (not readonly?)
-                (> duration-seconds 2))
-       (format/safe
-        (current-error-port)
-        "warning: ~a:\n  took ~4f seconds in transaction\n"
-        proc
-        duration-seconds))
+  (or (let ((db (%current-transaction-db)))
+        ;; If already in a transaction
+        (if db
+            (call-with-delay-logging proc #:args (list db))
+            #f))
+      (call-with-thread
+       (slot-ref datastore (if readonly?
+                               'reader-thread-pool
+                               'writer-thread-pool))
+       run-proc-within-transaction
+       #:channel
+       (if readonly?
+           (thread-pool-channel
+            (slot-ref datastore 'reader-thread-pool))
+           (slot-ref datastore
+                     (assq-ref
+                      '((high    . high-priority-writer-thread-channel)
+                        (default . default-priority-writer-thread-channel)
+                        (low     . low-priority-writer-thread-channel))
+                      (or priority 'default))))
+       #:duration-logger
+       (lambda (duration-seconds)
+         (when (and (not readonly?)
+                    (> duration-seconds 2))
+           (format/safe
+            (current-error-port)
+            "warning: ~a:\n  took ~4f seconds in transaction\n"
+            proc
+            duration-seconds))
 
-     (when duration-metric-name
-       (metric-observe-duration datastore
-                                duration-metric-name
-                                duration-seconds
-                                #:buckets duration-metric-buckets)))))
+         (when duration-metric-name
+           (metric-observe-duration datastore
+                                    duration-metric-name
+                                    duration-seconds
+                                    #:buckets duration-metric-buckets))))))
 
 (define-method (datastore-find-agent
                 (datastore <sqlite-datastore>)
