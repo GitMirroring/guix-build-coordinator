@@ -99,6 +99,7 @@
             datastore-count-unprocessed-hook-events
             datastore-list-unprocessed-hook-events
             datastore-find-unprocessed-hook-event
+            datastore-unprocessed-hook-event-exists?
             datastore-delete-unprocessed-hook-event
             datastore-list-agent-builds
             datastore-agent-for-build
@@ -3571,6 +3572,33 @@ WHERE id = :id"
                 (call-with-input-string arguments
                   (lambda (port)
                     (read port))))))))))
+
+(define-method (datastore-unprocessed-hook-event-exists?
+                (datastore <sqlite-datastore>)
+                event
+                arguments)
+  (call-with-thread
+   (slot-ref datastore 'reader-thread-pool)
+   (lambda (db)
+     (let ((statement
+            (sqlite-prepare
+             db
+             "
+SELECT 1
+FROM unprocessed_hook_events
+WHERE event = :event AND arguments = :arguments"
+             #:cache? #t)))
+
+       (sqlite-bind-arguments statement
+                              #:event event
+                              #:arguments
+                              (call-with-output-string
+                                (lambda (port)
+                                  (write arguments port))))
+
+       (match (sqlite-step-and-reset statement)
+         (#f #f)
+         (_ #t))))))
 
 (define-method (datastore-delete-unprocessed-hook-event
                 (datastore <sqlite-datastore>)

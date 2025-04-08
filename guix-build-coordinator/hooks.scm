@@ -663,8 +663,10 @@
            build-id missing-inputs
            #:key (submit-build? (lambda* (missing-input
                                           #:key successful-builds
+                                          successful-builds-with-pending-hook-events
                                           pending-builds)
                                   (and (null? successful-builds)
+                                       (null? successful-builds-with-pending-hook-events)
                                        (null? pending-builds)))))
   (define datastore
     (build-coordinator-datastore build-coordinator))
@@ -691,7 +693,23 @@
                                         (and
                                          (assq-ref build-details 'processed)
                                          (string=? (assq-ref build-details 'result)
-                                                   "success")))
+                                                   "success")
+                                         (not
+                                          (datastore-unprocessed-hook-event-exists?
+                                           datastore
+                                           "build-success"
+                                           (list (assq-ref build-details 'uuid))))))
+                                      builds-for-output))
+                             (successful-builds-with-pending-hook-events
+                              (filter (lambda (build-details)
+                                        (and
+                                         (assq-ref build-details 'processed)
+                                         (string=? (assq-ref build-details 'result)
+                                                   "success")
+                                         (datastore-unprocessed-hook-event-exists?
+                                          datastore
+                                          "build-success"
+                                          (list (assq-ref build-details 'uuid)))))
                                       builds-for-output))
                              (pending-builds
                               (filter (lambda (build-details)
@@ -701,6 +719,8 @@
                                       builds-for-output)))
                         (if (submit-build? missing-input
                                            #:successful-builds successful-builds
+                                           #:successful-build-with-pending-hook-events
+                                           successful-builds-with-pending-hook-events
                                            #:pending-builds pending-builds)
                             (begin
                               (simple-format #t

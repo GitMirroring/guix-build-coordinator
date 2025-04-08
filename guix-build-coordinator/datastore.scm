@@ -79,6 +79,7 @@
 (re-export datastore-count-unprocessed-hook-events)
 (re-export datastore-list-unprocessed-hook-events)
 (re-export datastore-find-unprocessed-hook-event)
+(re-export datastore-unprocessed-hook-event-exists?)
 (re-export datastore-delete-unprocessed-hook-event)
 (re-export datastore-list-agent-builds)
 (re-export datastore-find-derivation)
