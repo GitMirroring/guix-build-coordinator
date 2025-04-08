@@ -89,6 +89,10 @@
               (render-json
                `((error . ,(simple-format #f "~A" exn)))
                #:code 503))
+             ((build-coordinator-datastore-excessive-write-delays-error? exn)
+              (render-json
+               '((error . "datastore write delays"))
+               #:code 503))
              (else
               (render-json
                `((error . 500))
@@ -579,6 +583,9 @@
          (call-with-delay-logging
           datastore/read-derivation-from-file
           #:args (list datastore derivation-file)))
+
+       (build-coordinator-check-for-datastore-excessive-write-delays
+        build-coordinator)
 
        (let ((submit-build-result
               (call-with-delay-logging

@@ -26,6 +26,7 @@
             datastore-initialise-metrics!
             datastore-update-metrics!
             datastore-update
+            datastore-excessive-write-delays?
             make-transaction-rollback-exception
             datastore-call-with-transaction
             datastore-select-derivation-outputs
@@ -619,6 +620,15 @@ PRAGMA optimize;")
   make-transaction-rollback-exception
   transaction-rollback-exception?
   (return-value transaction-rollback-exception-return-value))
+
+(define (datastore-excessive-write-delays? datastore)
+  (let ((total-length
+         (apply +
+                (map
+                 (lambda (stats)
+                   (assq-ref stats 'length))
+                 ((slot-ref datastore 'writer-thread-channel-queue-stats))))))
+    (> total-length 100)))
 
 (define %current-transaction-db
   (make-parameter #f))

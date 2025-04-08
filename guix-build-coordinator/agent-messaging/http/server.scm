@@ -135,6 +135,10 @@
               (render-json
                `((error . ,(simple-format #f "~A" exn)))
                #:code 503))
+             ((build-coordinator-datastore-excessive-write-delays-error? exn)
+              (render-json
+               '((error . "datastore write delays"))
+               #:code 503))
              (else
               (render-json
                `((error . ,(simple-format #f "~A" exn)))
@@ -426,13 +430,16 @@
             (json->scm
              (get-request-body-port request))))
        (if (authenticated? uuid request)
-           (let* ((target-count (assoc-ref json-body "target_count"))
-                  (systems (assoc-ref json-body "systems"))
-                  (builds (fetch-builds build-coordinator uuid
-                                        (vector->list systems)
-                                        target-count)))
-             (render-json
-              `((builds . ,(list->vector builds)))))
+           (begin
+             (build-coordinator-check-for-datastore-excessive-write-delays
+              build-coordinator)
+             (let* ((target-count (assoc-ref json-body "target_count"))
+                    (systems (assoc-ref json-body "systems"))
+                    (builds (fetch-builds build-coordinator uuid
+                                          (vector->list systems)
+                                          target-count)))
+               (render-json
+                `((builds . ,(list->vector builds))))))
            (render-json
             '(("error" . "access denied"))
             #:code 403))))

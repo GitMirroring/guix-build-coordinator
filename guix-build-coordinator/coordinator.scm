@@ -101,6 +101,9 @@
             perform-coordinator-service-startup
             run-coordinator-service
 
+            build-coordinator-datastore-excessive-write-delays-error?
+            build-coordinator-check-for-datastore-excessive-write-delays
+
             submit-build
             cancel-build
             update-build-priority
@@ -756,6 +759,24 @@
           #:hz 0
           #:parallelism 1))
        finished?))))
+
+(define &build-coordinator-datastore-excessive-write-delays
+  (make-exception-type '&build-coordinator-datastore-excessive-write-delays
+                       &error
+                       '()))
+
+(define make-build-coordinator-datastore-excessive-write-delays-error
+  (record-constructor &build-coordinator-datastore-excessive-write-delays))
+
+(define build-coordinator-datastore-excessive-write-delays-error?
+  (record-predicate &build-coordinator-datastore-excessive-write-delays))
+
+(define (build-coordinator-check-for-datastore-excessive-write-delays
+         build-coordinator)
+  (when (datastore-excessive-write-delays?
+         (build-coordinator-datastore build-coordinator))
+    (raise-exception
+     (make-build-coordinator-datastore-excessive-write-delays-error))))
 
 (define* (submit-build build-coordinator derivation-file
                        #:key
