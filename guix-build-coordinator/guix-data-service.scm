@@ -22,12 +22,15 @@
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-11)
   #:use-module (srfi srfi-71)
+  #:use-module (ice-9 match)
   #:use-module (ice-9 exceptions)
   #:use-module (rnrs bytevectors)
   #:use-module (json)
+  #:use-module (web uri)
   #:use-module (web client)
   #:use-module (web response)
   #:use-module (knots timeout)
+  #:use-module (knots non-blocking)
   #:use-module (guix-build-coordinator utils)
   #:use-module (guix-build-coordinator datastore)
   #:export (send-build-event-to-guix-data-service
@@ -35,34 +38,121 @@
             send-events-for-all-builds
             send-events-for-selected-builds))
 
-(define (send-build-event-to-guix-data-service target-url event)
+(define (at-most max-length lst)
+  "If LST is shorter than MAX-LENGTH, return it and the empty list; otherwise
+return its MAX-LENGTH first elements and its tail."
+  (let loop ((len 0)
+             (lst lst)
+             (result '()))
+    (match lst
+      (()
+       (values (reverse result) '()))
+      ((head . tail)
+       (if (>= len max-length)
+           (values (reverse result) lst)
+           (loop (+ 1 len) tail (cons head result)))))))
+
+(define %max-cached-connections
+  ;; Maximum number of connections kept in cache by
+  ;; 'open-connection-for-uri/cached'.
+  16)
+
+(define* (open-socket-for-uri/cached
+          uri #:key fresh? verify-certificate? (cache '()))
+  "Return a connection for URI, possibly reusing a cached
+ connection.
+When FRESH? is true, delete any cached connections for URI and open a new one.
+Return #f if URI's scheme is 'file' or #f.
+
+When VERIFY-CERTIFICATE? is true, verify HTTPS server certificates."
+  (define host (uri-host uri))
+  (define scheme (uri-scheme uri))
+  (define key (list host scheme (uri-port uri)))
+
+  (and (not (memq scheme '(file #f)))
+       (match (assoc-ref cache key)
+         (#f
+          ;; Open a new connection to URI and evict old entries from
+          ;; CACHE, if any.
+          (let ((socket
+                 (non-blocking-open-socket-for-uri
+                  uri
+                  #:verify-certificate? verify-certificate?))
+                (new-cache evicted
+                           (at-most (- %max-cached-connections 1) cache)))
+            (for-each (match-lambda
+                        ((_ . port)
+                         (false-if-exception (close-port port))))
+                      evicted)
+            (set! cache (alist-cons key socket new-cache))
+            socket))
+         (socket
+          (if (or fresh? (port-closed? socket))
+              (begin
+                (false-if-exception (close-port socket))
+                (set! cache (alist-delete key cache))
+                (open-socket-for-uri/cached uri
+                                            #:verify-certificate?
+                                            verify-certificate?
+                                            #:cache cache))
+              (begin
+                ;; Drain input left from the previous use.
+                (drain-input socket)
+                socket))))))
+
+(define* (call-with-cached-connection uri proc #:key cache)
+  (let ((port (open-socket-for-uri/cached uri #:cache cache)))
+    (with-exception-handler
+        (lambda (exn)
+          (close-port port)
+          (raise-exception exn))
+      (lambda ()
+        (proc port)))))
+
+(define* (send-build-event-to-guix-data-service target-url event
+                                                #:key (connection-cache '())
+                                                keep-alive?)
   (send-build-events-to-guix-data-service target-url
-                                          (list event)))
+                                          (list event)
+                                          #:connection-cache connection-cache
+                                          #:keep-alive? keep-alive?))
 
-(define (send-build-events-to-guix-data-service target-url events)
-  (define body
-    (scm->json-string
-     `((items . ,(list->vector events)))))
+(define* (send-build-events-to-guix-data-service
+          target-url events
+          #:key (connection-cache '())
+          keep-alive?)
+  (with-port-timeouts
+   (lambda ()
+     (call-with-cached-connection
+      (string->uri target-url)
+      (lambda (port)
+        (let* ((response
+                body
+                (http-post target-url
+                           #:body
+                           (scm->json-string
+                            `((items . ,(list->vector events))))
+                           #:port port
+                           ;; Guile doesn't treat JSON as text, so decode the
+                           ;; body manually
+                           #:decode-body? #f
+                           #:keep-alive? keep-alive?))
+               (code
+                (response-code response)))
+          (match (assq 'connection (response-headers response))
+            (('connection 'close)
+             (close-port port))
+            (_ #f))
 
-  (let* ((response
-          body
-          (with-port-timeouts
-           (lambda ()
-             (http-post target-url
-                        #:body body
-                        ;; Guile doesn't treat JSON as text, so decode the
-                        ;; body manually
-                        #:decode-body? #f))
-           #:timeout 10))
-         (code
-          (response-code response)))
-    (unless (and (>= code 200)
-                 (< code 300))
-      (raise-exception
-       (make-exception-with-message
-        (simple-format #f "code: ~A response: ~A"
-                       code
-                       (utf8->string body)))))))
+          (unless (and (>= code 200)
+                       (< code 300))
+            (raise-exception
+             (make-exception-with-message
+              (simple-format #f "code: ~A response: ~A"
+                             code
+                             (utf8->string body)))))))
+      #:cache connection-cache))
+   #:timeout 10))
 
 (define (events-for-build datastore build-details)
   (define build-id
@@ -137,6 +227,8 @@
             '()))))
 
 (define (send-events-for-all-builds datastore target-url)
+  (define connection-cache '())
+
   (datastore-for-each-build
    datastore
    (lambda (build-id)
@@ -145,11 +237,19 @@
             (events-for-build
              datastore
              (datastore-find-build datastore build-id))))
-       (send-build-events-to-guix-data-service target-url
-                                               events)))))
+       (retry-on-error
+        (lambda ()
+          (send-build-events-to-guix-data-service
+           target-url
+           events
+           #:connection-cache connection-cache
+           #:keep-alive? #t))
+        #:times 3
+        #:delay-seconds 20)))))
 
 (define (send-events-for-selected-builds datastore target-url . criteria)
-  (let ((all-build-details
+  (let ((connection-cache '())
+        (all-build-details
          (apply
           datastore-fold-builds
           datastore
@@ -157,12 +257,20 @@
           '()
           criteria)))
 
-    (fold
-     (lambda (build-details result)
-       (simple-format #t "~A\n" (assq-ref build-details 'uuid))
-       (let ((events (events-for-build datastore build-details)))
-         (send-build-events-to-guix-data-service target-url
-                                                 events))
-       (+ 1 result))
+    (pair-fold
+     (lambda (p result)
+       (let ((build-details (car p)))
+         (simple-format #t "~A\n" (assq-ref build-details 'uuid))
+         (let ((events (events-for-build datastore build-details)))
+           (retry-on-error
+            (lambda ()
+              (send-build-events-to-guix-data-service
+               target-url
+               events
+               #:connection-cache connection-cache
+               #:keep-alive? (not (null? (cdr p)))))
+            #:times 3
+            #:delay-seconds 20))
+         (+ 1 result)))
      0
      all-build-details)))
