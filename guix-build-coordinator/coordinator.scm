@@ -134,7 +134,8 @@
 
             build-coordinator-check-and-correct-unprocessed-builds-all-inputs-built
 
-            start-computing-output-hash-via-channel))
+            start-computing-output-hash-via-channel
+            call-with-utility-thread))
 
 (define-exception-type &agent-error &error
   make-agent-error
@@ -624,8 +625,7 @@
 
   (let ((utility-thread-pool
          (make-thread-pool
-          ;; Currently unused
-          1
+          4
           #:name "utility"
           #:delay-logger
           (let ((delay-metric
@@ -2664,3 +2664,8 @@
            channel))
 
     channel))
+
+(define (call-with-utility-thread build-coordinator thunk)
+  (call-with-thread
+   (build-coordinator-utility-thread-pool build-coordinator)
+   thunk))

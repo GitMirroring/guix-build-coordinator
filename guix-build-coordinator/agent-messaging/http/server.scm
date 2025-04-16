@@ -272,7 +272,8 @@
              (loop previous-bytes-processed
                    (get-message channel))))))))
 
-(define* (receive-file body
+(define* (receive-file build-coordinator
+                       body
                        length
                        output-file-name
                        #:key append?)
@@ -314,7 +315,10 @@
            (output-progress bytes-transfered)
            (continue-thunk)))
 
-        (fsync output-port)
+        (call-with-utility-thread
+         build-coordinator
+         (lambda ()
+           (fsync output-port)))
 
         (when length
           (let* ((end-time (current-time time-utc))
@@ -498,20 +502,23 @@
                    (build-log-file-destination uuid format))
                   (tmp-output-file-name
                    (string-append output-file-name ".tmp")))
-             (mkdir-p (dirname output-file-name))
-             (when (file-exists? tmp-output-file-name)
-               (delete-file tmp-output-file-name))
+             (call-with-utility-thread
+              build-coordinator
+              (lambda ()
+                (mkdir-p (dirname output-file-name))
+                (when (file-exists? tmp-output-file-name)
+                  (delete-file tmp-output-file-name))
 
-             (for-each
-              (lambda (file)
-                (log-msg logger 'WARN uuid ": removing stale log file " file)
+                (for-each
+                 (lambda (file)
+                   (log-msg logger 'WARN uuid ": removing stale log file " file)
 
-                (delete-file (string-append (dirname output-file-name)
-                                            "/"
-                                            file)))
-              (scandir (dirname output-file-name)
-                       (lambda (file)
-                         (not (member file '("." ".."))))))
+                   (delete-file (string-append (dirname output-file-name)
+                                               "/"
+                                               file)))
+                 (scandir (dirname output-file-name)
+                          (lambda (file)
+                            (not (member file '("." ".."))))))))
 
              (let ((body-port
                     (get-request-body-port request)))
@@ -520,10 +527,16 @@
                    (dump-port body-port
                               output-port
                               (request-content-length request))
-                   (fsync output-port))))
-             (rename-file tmp-output-file-name
-                          output-file-name)
-             (fsync-directory (dirname output-file-name))
+                   (call-with-utility-thread
+                    build-coordinator
+                    (lambda ()
+                      (fsync output-port))))))
+             (call-with-utility-thread
+              build-coordinator
+              (lambda ()
+                (rename-file tmp-output-file-name
+                             output-file-name)
+                (fsync-directory (dirname output-file-name))))
              (no-content))
            (render-json
             '(("error" . "access denied"))
@@ -554,25 +567,29 @@
                    (build-output-file-location datastore uuid output-name))
                   (tmp-output-file-name
                    (string-append output-file-name ".tmp")))
-             (mkdir-p (dirname output-file-name))
+             (call-with-utility-thread
+              build-coordinator
+              (lambda ()
+                (mkdir-p (dirname output-file-name))
 
-             (when (file-exists? output-file-name)
-               (log-msg logger
-                        'WARN
-                        "PUT /build/" uuid "/output/" output-name ": "
-                        "deleting " output-file-name)
-               (delete-file output-file-name))
-             (when (file-exists? tmp-output-file-name)
-               (log-msg logger
-                        'WARN
-                        "PUT /build/" uuid "/output/" output-name ": "
-                        "deleting " tmp-output-file-name)
-               (delete-file tmp-output-file-name))
+                (when (file-exists? output-file-name)
+                  (log-msg logger
+                           'WARN
+                           "PUT /build/" uuid "/output/" output-name ": "
+                           "deleting " output-file-name)
+                  (delete-file output-file-name))
+                (when (file-exists? tmp-output-file-name)
+                  (log-msg logger
+                           'WARN
+                           "PUT /build/" uuid "/output/" output-name ": "
+                           "deleting " tmp-output-file-name)
+                  (delete-file tmp-output-file-name))))
 
              (let ((content-length
                     (request-content-length request)))
                (when (> content-length 0)
-                 (receive-file (get-request-body-port request)
+                 (receive-file build-coordinator
+                               (get-request-body-port request)
                                content-length
                                tmp-output-file-name)))
 
@@ -658,7 +675,8 @@
                           "deleting " output-file-name)
                  (delete-file output-file-name))
 
-               (receive-file (get-request-body-port request)
+               (receive-file build-coordinator
+                             (get-request-body-port request)
                              content-length
                              tmp-output-file-name
                              #:append? #t))
