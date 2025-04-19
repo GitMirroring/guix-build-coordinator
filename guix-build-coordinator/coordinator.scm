@@ -381,6 +381,9 @@
                0
                (* 60 60 24)))
 
+  (define coordinator-start-time
+    (current-time time-utc))
+
   (spawn-fiber
    (lambda ()
      (while #t
@@ -393,13 +396,15 @@
                   update-time
                   (build-coordinator-get-agent-latest-status
                    build-coordinator
-                   uuid)))
-            (when (and (assq-ref agent-details 'active)
-                       update-time)
+                   uuid))
+                 (last-update-time-or-coordinator-start-time
+                  (or update-time
+                      coordinator-start-time)))
+            (when (assq-ref agent-details 'active)
               (let ((time-since-last-status-update
                      (time-difference
                       (current-time time-utc)
-                      update-time)))
+                      last-update-time-or-coordinator-start-time)))
                 (when (and
                        (time>=?
                         time-since-last-status-update
