@@ -372,6 +372,52 @@
                   agent-status-update-times))))))
     channel))
 
+(define (spawn-unallocate-builds-from-offline-agents-fiber build-coordinator)
+  (define datastore
+    (build-coordinator-datastore build-coordinator))
+
+  (define offline-duration
+    (make-time time-duration
+               0
+               (* 60 60 24)))
+
+  (spawn-fiber
+   (lambda ()
+     (while #t
+       (sleep (* 5 60))
+
+       (for-each
+        (lambda (agent-details)
+          (let* ((uuid (assq-ref agent-details 'uuid))
+                 (status
+                  update-time
+                  (build-coordinator-get-agent-latest-status
+                   build-coordinator
+                   uuid)))
+            (when (and (assq-ref agent-details 'active)
+                       update-time)
+              (let ((time-since-last-status-update
+                     (time-difference
+                      (current-time time-utc)
+                      update-time)))
+                (when (and
+                       (time>=?
+                        time-since-last-status-update
+                        offline-duration)
+                       (not
+                        (null?
+                         (datastore-list-agent-builds
+                          datastore
+                          uuid))))
+                  (log-msg (build-coordinator-logger build-coordinator)
+                           'INFO
+                           "unallocating builds from agent "
+                           uuid ", since last status update is from "
+                           time-since-last-status-update " ago")
+                  (build-coordinator-unallocate-agent-builds build-coordinator
+                                                             uuid))))))
+          (datastore-list-agents datastore))))))
+
 (define (build-coordinator-send-event build-coordinator event-name data)
   (and=>
    (build-coordinator-scheduler build-coordinator)
@@ -709,6 +755,7 @@
             (spawn-fiber-to-watch-for-deferred-builds build-coordinator)
             (spawn-fiber-to-automatically-clear-setup-failures build-coordinator)
             (spawn-build-allocation-plan-management-fiber build-coordinator)
+            (spawn-unallocate-builds-from-offline-agents-fiber build-coordinator)
 
             (let ((events-channel
                    get-state-id
