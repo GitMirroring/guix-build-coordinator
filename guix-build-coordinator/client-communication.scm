@@ -35,6 +35,7 @@
   #:use-module (knots)
   #:use-module (knots timeout)
   #:use-module (knots web-server)
+  #:use-module (knots non-blocking)
   #:use-module (knots thread-pool)
   #:use-module (prometheus)
   #:use-module (web uri)
@@ -773,14 +774,15 @@
 (define* (send-request coordinator-uri
                        method
                        path
-                       #:optional
-                       request-body)
+                       #:key
+                       request-body
+                       port)
   (let* ((uri
           (string->uri
            (string-append coordinator-uri path)))
          (port
-          socket
-          (open-socket-for-uri* uri)))
+          (or port
+              (non-blocking-open-socket-for-uri uri))))
 
     (let ((response
            body
@@ -847,10 +849,13 @@
           tags
           #:key
           defer-until
-          skip-updating-derived-priorities?)
+          skip-updating-derived-priorities?
+          port)
   (send-request coordinator-uri
                 'POST
                 "/builds"
+                #:port port
+                #:request-body
                 `((derivation      . ,derivation-file-name)
                   (priority        . ,priority)
                   ,@(if substitute-urls
@@ -880,7 +885,8 @@
           build-id
           #:key
           (ignore-if-build-required-by-another? #t)
-          skip-updating-derived-priorities?)
+          skip-updating-derived-priorities?
+          port)
   (send-request coordinator-uri
                 'POST
                 (string-append "/build/" build-id "/cancel"
@@ -890,31 +896,37 @@
                                    "false")
                                (if skip-updating-derived-priorities?
                                    "&skip-updating-derived-priorities=true"
-                                   ""))))
+                                   ""))
+                #:port port))
 
 (define* (send-update-build-priority-request
           coordinator-uri
           build-id
           new-priority
           #:key skip-updating-derived-priorities?
-          override-derived-priority)
+          override-derived-priority
+          port)
   (send-request coordinator-uri
                 'POST
                 (string-append "/build/" build-id "/update-priority"
                                (if skip-updating-derived-priorities?
                                    "?skip-updating-derived-priorities=true"
                                    ""))
+                #:port port
+                #:request-body
                 `((new_priority . ,new-priority)
                   ,@(if override-derived-priority
                         `((override_derived_priority
                            . ,override-derived-priority))
                         '()))))
 
-(define (request-build-details coordinator-uri
-                               uuid)
+(define* (request-build-details coordinator-uri
+                                uuid
+                                #:key port)
   (send-request coordinator-uri
                 'GET
-                (string-append "/build/" uuid)))
+                (string-append "/build/" uuid)
+                #:port port))
 
 (define* (fold-builds coordinator-uri
                       proc
@@ -932,7 +944,8 @@
                       (created-at-< 'unset)
                       (relationship 'unset)
                       (after-id #f)
-                      (limit #f))
+                      (limit #f)
+                      port)
   (let ((query-parameters
          `(,@(if (null? tags)
                  '()
@@ -1003,7 +1016,8 @@
                                   ""
                                   (string-append
                                    "?"
-                                   (string-join query-parameters "&")))))))
+                                   (string-join query-parameters "&"))))
+                             #:port port)))
           (with-exception-handler
               (lambda (exn)
                 (close-port
@@ -1019,32 +1033,41 @@
                   (apply values vals))))
             #:unwind? #t))))
 
-(define (request-output-details coordinator-uri
-                                output)
+(define* (request-output-details coordinator-uri
+                                 output
+                                 #:key port)
   (send-request coordinator-uri
                 'GET
-                (string-append "/output" output)))
+                (string-append "/output" output)
+                #:port port))
 
-(define (request-agent-details coordinator-uri agent-id)
+(define* (request-agent-details coordinator-uri agent-id
+                                #:key port)
   (send-request coordinator-uri
                 'GET
-                (string-append "/agent/" agent-id)))
+                (string-append "/agent/" agent-id)
+                #:port port))
 
-(define (request-agent-build-allocation-plan coordinator-uri agent-id)
+(define* (request-agent-build-allocation-plan coordinator-uri agent-id
+                                              #:key port)
   (send-request coordinator-uri
                 'GET
-                (string-append "/agent/" agent-id "/build-allocation-plan")))
+                (string-append "/agent/" agent-id "/build-allocation-plan")
+                #:port port))
 
-(define (request-agents-list coordinator-uri)
+(define* (request-agents-list coordinator-uri
+                              #:key port)
   (send-request coordinator-uri
                 'GET
-                (string-append "/agents")))
+                (string-append "/agents")
+                #:port port))
 
 
 (define* (request-failed-builds-with-blocking-count-list
           coordinator-uri
           system
-          #:key include-cancelled?)
+          #:key include-cancelled?
+          port)
   (send-request coordinator-uri
                 'GET
                 (string-append
@@ -1059,11 +1082,13 @@
                       (if include-cancelled?
                           "true"
                           "false"))
-                     ""))))
+                     ""))
+                #:port port))
 
 (define* (request-setup-failures coordinator-uri #:key agent-id
                                  build-id
-                                 failure-reason)
+                                 failure-reason
+                                 port)
   (send-request coordinator-uri
                 'GET
                 (string-append
@@ -1076,10 +1101,12 @@
                      "")
                  (if failure-reason
                      (simple-format #f "?failure-reason=~A" failure-reason)
-                     ""))))
+                     ""))
+                #:port port))
 
 (define* (send-clear-setup-failures-request coordinator-uri
-                                            #:key build-id agent-id)
+                                            #:key build-id agent-id
+                                            port)
   (send-request coordinator-uri
                 'DELETE
                 (string-append
@@ -1089,15 +1116,19 @@
                      "")
                  (if build-id
                      (simple-format #f "?build-id=~A" build-id)
-                     ""))))
+                     ""))
+                #:port port))
 
 (define* (send-create-agent-request coordinator-uri
                                     #:key
                                     requested-uuid
-                                    description)
+                                    description
+                                    port)
   (send-request coordinator-uri
                 'POST
                 "/agents"
+                #:port port
+                #:request-body
                 `(,@(if requested-uuid
                         `((requested-uuid . ,requested-uuid))
                         '())
@@ -1105,32 +1136,44 @@
                         `((description . ,description))
                         '()))))
 
-(define* (send-agent-set-active-request coordinator-uri agent-uuid active?)
+(define* (send-agent-set-active-request coordinator-uri agent-uuid active?
+                                        #:key port)
   (send-request coordinator-uri
                 'POST
                 (simple-format #f "/agent/~A/active" agent-uuid)
+                #:port port
+                #:request-body
                 `((active . ,active?))))
 
-(define* (send-agent-unallocate-builds-request coordinator-uri agent-uuid)
+(define* (send-agent-unallocate-builds-request coordinator-uri agent-uuid
+                                               #:key port)
   (send-request coordinator-uri
                 'POST
-                (simple-format #f "/agent/~A/unallocate-builds" agent-uuid)))
+                (simple-format #f "/agent/~A/unallocate-builds" agent-uuid)
+                #:port port))
 
-(define (send-create-agent-password-request coordinator-uri
-                                            agent-id)
+(define* (send-create-agent-password-request coordinator-uri
+                                             agent-id
+                                             #:key port)
   (send-request coordinator-uri
                 'POST
-                (string-append "/agent/" agent-id "/passwords")))
+                (string-append "/agent/" agent-id "/passwords")
+                #:port port))
 
-(define (send-create-dynamic-auth-token-request coordinator-uri)
+(define* (send-create-dynamic-auth-token-request coordinator-uri
+                                                 #:key port)
   (send-request coordinator-uri
                 'POST
-                "/dynamic-auth-tokens"))
+                "/dynamic-auth-tokens"
+                #:port port))
 
-(define (send-replace-agent-tags-request coordinator-uri
-                                         agent-id
-                                         tags)
+(define* (send-replace-agent-tags-request coordinator-uri
+                                          agent-id
+                                          tags
+                                          #:key port)
   (send-request coordinator-uri
                 'POST
                 (string-append "/agent/" agent-id "/tags")
+                #:port port
+                #:request-body
                 `((tags . ,tags))))
