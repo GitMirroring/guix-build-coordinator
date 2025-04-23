@@ -112,16 +112,17 @@
        method " " path " "
        (response-code response))
 
-  (catch #t
+  (with-exception-handler
+      (lambda (exn)
+        (log 'ERROR
+             "error decoding body " exn)
+        #f)
     (lambda ()
       (if (equal? '(application/json (charset . "utf-8"))
                   (response-content-type response))
           (json-string->scm (utf8->string body))
           (utf8->string body)))
-    (lambda (key . args)
-      (log 'ERROR
-           "error decoding body " key " " args)
-      #f)))
+    #:unwind? #t))
 
 (define* (coordinator-http-request log
                                    interface

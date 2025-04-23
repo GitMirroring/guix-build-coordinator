@@ -800,19 +800,20 @@
              "error: coordinator-http-request: ~A ~A: ~A\n"
              method path (response-code response))
             (let ((parsed-body
-                   (catch #t
+                   (with-exception-handler
+                       (lambda (exn)
+                         (simple-format
+                          (current-error-port)
+                          "error decoding body ~A\n"
+                          exn)
+                         #f)
                      (lambda ()
                        (if (equal? '(application/json (charset . "utf-8"))
                                    (response-content-type response))
                            (json->scm body)
                            (utf8->string
                             (read-response-body response))))
-                     (lambda (key . args)
-                       (simple-format
-                        (current-error-port)
-                        "error decoding body ~A ~A\n"
-                        key args)
-                       #f))))
+                     #:unwind? #t)))
               (close-port body)
               (raise-exception
                (make-exception-with-message

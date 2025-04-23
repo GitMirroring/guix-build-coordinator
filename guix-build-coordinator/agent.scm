@@ -944,8 +944,13 @@ but the guix-daemon claims it's unavailable"
   (define (delete-outputs store output-file-names)
     (if (any file-exists? output-file-names)
         (let ((log-port (open-output-string)))
-          (catch
-            #t
+          (with-exception-handler
+              (lambda (exn)
+                (display/safe (get-output-string log-port))
+                (log-msg lgr 'ERROR
+                         "delete-outputs: "
+                         exn)
+                #f)
             (lambda ()
               (log-msg lgr 'DEBUG build-id ": deleting "
                        (if (= (length output-file-names) 1)
@@ -958,12 +963,7 @@ but the guix-daemon claims it's unavailable"
                (parameterize ((current-build-output-port log-port))
                  (delete-paths store output-file-names)))
               #t)
-            (lambda (key args)
-              (display/safe (get-output-string log-port))
-              (log-msg lgr 'ERROR
-                       "delete-outputs: "
-                       key args)
-              #f)))
+            #:unwind? #t))
         #t))
 
   (let ((derivation
