@@ -879,10 +879,17 @@ but the guix-daemon claims it's unavailable"
                     (lambda ()
                       (parameterize
                           ((current-build-output-port log-port))
+                        (log-msg lgr 'DEBUG
+                                 build-id ": calling build-things for "
+                                 (length missing-paths)
+                                 " missing paths")
                         (build-things fetch-substitute-store
                                       missing-paths)))
                     #:timeout (* 60 10))))))
            (for-each (lambda (missing-path)
+                       (log-msg lgr 'DEBUG
+                                build-id ": adding temp root for "
+                                missing-path)
                        (add-temp-root store missing-path))
                      missing-paths))
          #:times 12
