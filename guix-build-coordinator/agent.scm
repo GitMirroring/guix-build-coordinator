@@ -905,8 +905,7 @@ but the guix-daemon claims it's unavailable"
                              (%work-queue-thread-index)
                              (let ((hash-table (make-hash-table))
                                    (paths
-                                    (with-store/non-blocking substitute-store
-                                      (requisites store present-paths))))
+                                    (requisites store present-paths)))
                                (for-each
                                 (lambda (path)
                                   (hash-set! hash-table
